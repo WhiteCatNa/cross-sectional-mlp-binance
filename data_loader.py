@@ -1,0 +1,109 @@
+"""数据加载与预处理"""
+import pandas as pd
+import numpy as np
+from pathlib import Path
+from typing import Dict, List
+import config
+
+
+def load_klines(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataFrame:
+    """加载 K 线数据"""
+    file = data_dir / f"{symbol}_klines.csv.gz"
+    if not file.exists():
+        return pd.DataFrame()
+
+    df = pd.read_csv(file, compression='gzip')
+    df['timestamp'] = pd.to_datetime(df['open_time'], unit='ms')
+    df = df.set_index('timestamp')
+    df = df[['open', 'high', 'low', 'close', 'volume', 'quote_volume']]
+    df = df.astype(float)
+    return df
+
+
+def load_funding_rate(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataFrame:
+    """加载资金费率数据"""
+    file = data_dir / f"{symbol}_funding.csv.gz"
+    if not file.exists():
+        return pd.DataFrame()
+
+    df = pd.read_csv(file, compression='gzip')
+    if df.empty:
+        return pd.DataFrame()
+
+    # calc_time 带毫秒级偏移（如 00:00:00.002），取整到小时才能与 K 线对齐
+    df['timestamp'] = pd.to_datetime(df['calc_time'], unit='ms').dt.floor('h')
+    df = df.set_index('timestamp')
+    df['funding_rate'] = df['last_funding_rate'].astype(float)
+    df = df[~df.index.duplicated(keep='last')]
+    return df[['funding_rate']]
+
+
+def load_all_data() -> Dict[str, pd.DataFrame]:
+    """加载所有币种的数据"""
+    data = {}
+    for symbol in config.SYMBOLS:
+        klines = load_klines(symbol)
+        if klines.empty:
+            continue
+
+        funding = load_funding_rate(symbol)
+        if not funding.empty:
+            # 将资金费率合并到 K 线数据（8h 一次，前向填充）
+            klines = klines.join(funding, how='left')
+            # 标记真实结算时点（用于资金费成本），再前向填充作为特征
+            klines['funding_settle'] = klines['funding_rate'].fillna(0.0)
+            klines['funding_rate'] = klines['funding_rate'].ffill()
+        else:
+            klines['funding_rate'] = 0.0
+            klines['funding_settle'] = 0.0
+
+        data[symbol] = klines
+
+    return data
+
+
+def align_dataframes(data: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
+    """对齐所有币种的时间索引"""
+    if not data:
+        return {}
+
+    # 找到共同的时间索引
+    common_index = None
+    for df in data.values():
+        if common_index is None:
+            common_index = df.index
+        else:
+            common_index = common_index.intersection(df.index)
+
+    # 对齐所有数据
+    aligned = {}
+    for symbol, df in data.items():
+        aligned[symbol] = df.loc[common_index]
+
+    return aligned
+
+
+def calculate_returns(data: Dict[str, pd.DataFrame], periods: List[int] = [1]) -> Dict[str, pd.DataFrame]:
+    """计算收益率"""
+    for symbol, df in data.items():
+        for period in periods:
+            df[f'return_{period}'] = df['close'].pct_change(period)
+        df['return_next'] = df['close'].pct_change().shift(-1)  # 下一期收益（预测目标）
+
+    return data
+
+
+if __name__ == "__main__":
+    print("加载数据...")
+    data = load_all_data()
+    print(f"加载了 {len(data)} 个币种")
+
+    print("\n对齐数据...")
+    data = align_dataframes(data)
+
+    print("\n计算收益率...")
+    data = calculate_returns(data)
+
+    for symbol, df in list(data.items())[:3]:
+        print(f"\n{symbol}:")
+        print(df.tail())
