@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+__pycache__/
+*.pyc
+.venv/
+venv/
+.claude/
+# 中间训练 checkpoint 体积大，只保留 best_model.pth
+checkpoints/checkpoint_ep*.pth
