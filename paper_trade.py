@@ -165,7 +165,7 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
         _log(f"回撤熔断已触发（模拟盘回撤 {ks['drawdown']:.1%}）：目标仓位清零，直到手动复位", log_file)
         target = np.zeros_like(target)
 
-    # 纵深防御：平滑与不调仓区间会混入漂移后的旧仓位，净敞口可能略超上限（回测里验证集有 1.4% 的天数超出，最高 0.508），
+    # 纵深防御：平滑与不调仓区间会混入漂移后的旧仓位，净敞口可能略超上限（回测里训练集最高 0.524、验证集 0.9% 的天数超出），
     # 这里在写出订单前再按上限收紧一次
     target = risk.apply_position_caps(target, per_coin_cap=risk.PER_COIN_CAP, gross_cap=config.MAX_LEVERAGE,
                                       net_cap=DEFAULT_CONFIG["max_net"])
