@@ -104,6 +104,8 @@ class CrossSectionalMLPStrategy:
 
 def main():
     """主函数：完整回测流程"""
+    np.random.seed(42)          # 固定随机种子：MLP 初始化与训练批次顺序可复现
+    torch.manual_seed(42)
     print("=" * 60)
     print("横截面 + MLP 策略回测")
     print("=" * 60)
