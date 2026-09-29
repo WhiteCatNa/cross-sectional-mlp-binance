@@ -34,7 +34,10 @@ LEARNING_RATE = 3e-4
 GAMMA = 0.99  # 折扣因子
 GAE_LAMBDA = 0.95  # GAE 参数
 CLIP_EPSILON = 0.2  # PPO clip 参数
-ENTROPY_COEF = 0.01  # 熵正则化
+ENTROPY_COEF = 0.001  # 熵正则化（0.01 时熵项主导，动作 std 越训越大）
+LOG_STD_INIT = -1.0  # 动作标准差初值 exp(-1)≈0.37
+LOG_STD_MIN = -3.0  # std 下限 ≈0.05
+LOG_STD_MAX = -0.5  # std 上限 ≈0.61，防止策略退化为纯噪声
 VALUE_LOSS_COEF = 0.5
 MAX_GRAD_NORM = 0.5
 
@@ -57,15 +60,15 @@ MAX_TOTAL_LONG = 1.0  # 多头总仓位上限 100%
 MAX_TOTAL_SHORT = 1.0  # 空头总仓位上限 100%
 MAX_LEVERAGE = 3.0  # 最大杠杆
 
-# 奖励函数参数: reward = REWARD_SCALE * (净收益 - RISK_AVERSION*净收益² - DRAWDOWN_PENALTY*回撤增量)
+# 奖励函数参数: reward = REWARD_SCALE * (log(1+净收益) - DRAWDOWN_PENALTY*回撤增量)
 REWARD_SCALE = 100.0
-RISK_AVERSION = 5.0  # 均值-方差效用中的方差惩罚
-DRAWDOWN_PENALTY = 2.0  # 回撤加深时的额外惩罚
+DRAWDOWN_PENALTY = 0.0  # 回撤加深时的额外惩罚；>0 会把最优敞口压向空仓（2.0 时任何正敞口期望奖励为负）
 
 # 风控参数
 STOP_LOSS_PCT = 0.04  # 单品种止损 4%
 MAX_DRAWDOWN_LIMIT = 0.05  # 最大回撤限制 5%
 EMERGENCY_STOP_DRAWDOWN = 0.045  # 紧急止损回撤阈值 4.5%
+DRAWDOWN_DELEVER = False  # 回撤超阈值时仓位减半；默认关闭（只在创新高复位，实测几乎永久触发）
 
 # 回测参数
 INITIAL_CAPITAL = 10000

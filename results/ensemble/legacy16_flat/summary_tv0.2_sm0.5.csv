@@ -1,0 +1,2 @@
+split,universe,cost,target_vol,smooth,total_return,annual_return,sharpe_ratio,max_drawdown,volatility,calmar,avg_turnover,avg_gross,cost_per_year,avg_eligible,avg_held
+val,legacy16,flat,0.2,0.5,0.6362391946912658,0.5248444289877228,1.8861846166244303,-0.12867667578131126,0.23875801447546732,4.078784486783813,0.19816543016629456,1.2607533040323717,0.06509734380962776,16.0,16.0
