@@ -1,6 +1,6 @@
 """差距诊断：离"年化 >= 100%、夏普 >= 3、最大回撤 < 5%"还差在哪里
 
-只用训练/验证集做分解（测试集只读取已公布配置的收益序列，不做任何选择）：
+只用训练/验证集做分解（测试集只读取已公布默认配置的收益序列画杠杆前沿，不做任何选择；文件不存在时跳过）：
 1. 目标可行性：三项目标同时成立需要的真实夏普（蒙特卡洛），以及当前收益序列按杠杆缩放后的收益/回撤边界
 2. 信号强度：组合权重与下一持有期收益的横截面相关（IC）、IC 信息比，按主动管理基本定律 IR ≈ IC·√(宽度) 推算上限
 3. 成本：扣成本前后夏普
@@ -15,11 +15,10 @@ import pandas as pd
 
 import config_rl as config
 from download import SYMBOLS
-from ensemble_strategy import Ensemble, metrics, H, SPLITS
+from ensemble_strategy import Ensemble, metrics, H, SPLITS, result_dir
 from universe import DynamicMarket
 
 OUT = config.RESULTS_DIR / "gap"
-DEFAULT = dict(target_vol=0.20, smooth=0.5, cost='tiered', min_dqv=50e6, band=0.005, max_gross=None, max_net=0.5)
 PPY = 365 * 6 / H
 MARKET = None
 
@@ -63,7 +62,7 @@ def decompose(ens: Recorder, split: str) -> dict:
 
 def job(spec):
     name, kw = spec
-    ens = Recorder(MARKET, **DEFAULT, **kw)
+    ens = Recorder(MARKET, **kw)                     # 默认参数即生产配置（ensemble_strategy.DEFAULT_CONFIG）
     out = {'name': name}
     for split in ('train', 'val'):
         if name == 'default':
@@ -116,13 +115,20 @@ def main():
 
     d, z = res['default'], res['zero_cost']
     print("=== 1. 目标可行性 ===")
-    req = required_sharpe(); req.to_csv(OUT / 'required_sharpe.csv', index=False)
+    req = required_sharpe()
+    req.to_csv(OUT / 'required_sharpe.csv', index=False)
     print(req.round(3).to_string(index=False))
-    test = pd.read_csv(config.RESULTS_DIR / 'ensemble' /
-                       'dyn60_tiered_liq50m_band0.005_g3_n0.5' / 'returns_test.csv')['net'].values
-    for split, r in (('val', d['val_returns']), ('test', test)):
-        fr = leverage_frontier(r); fr.to_csv(OUT / f'leverage_frontier_{split}.csv', index=False)
-        print(f"\n当前组合按杠杆缩放（{split}）:"); print(fr.round(3).to_string(index=False))
+    frontiers = [('val', d['val_returns'])]
+    test_file = result_dir() / 'returns_test.csv'      # 只读取已公布的默认配置测试集收益，不做任何选择
+    if test_file.exists():
+        frontiers.append(('test', pd.read_csv(test_file)['net'].values))
+    else:
+        print(f"（未找到 {test_file}，跳过测试集杠杆前沿；先运行 python ensemble_strategy.py）")
+    for split, r in frontiers:
+        fr = leverage_frontier(r)
+        fr.to_csv(OUT / f'leverage_frontier_{split}.csv', index=False)
+        print(f"\n当前组合按杠杆缩放（{split}）:")
+        print(fr.round(3).to_string(index=False))
 
     print("\n=== 2. 信号强度（默认组合）===")
     for s in ('train', 'val'):

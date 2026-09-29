@@ -1,7 +1,8 @@
 """增量更新行情到 data_live/（不改动 data/，保证历史研究结果可复现）
 
 - 首次运行把 data/ 下的历史文件复制到 data_live/
-- 4h K 线：从 data.binance.vision 的每日文件补齐（最新通常到前 1~2 天）
+- 4h K 线：先用 data.binance.vision 的每日文件补齐（每日文件次日才发布，最新通常落后 1~2 天），
+  再用币安公开接口 /fapi/v1/klines 补上最近几根已收盘的 K 线（无需 API Key），模拟盘才能按时决策
 - 资金费：data.binance.vision 只有月度文件，当月的用币安公开接口 /fapi/v1/fundingRate 补齐（无需 API Key）
 - 已下架（历史数据在 STALE_DAYS 天前就截止）的合约跳过
 """
@@ -22,6 +23,8 @@ SRC = Path(__file__).parent / "data"
 DST = Path(__file__).parent / "data_live"
 DAILY = "https://data.binance.vision/data/futures/um/daily/klines"
 FAPI = "https://fapi.binance.com/fapi/v1/fundingRate"
+FAPI_KLINES = "https://fapi.binance.com/fapi/v1/klines"
+BAR_MS = 4 * 3600 * 1000
 STALE_DAYS = 10
 
 
@@ -52,12 +55,36 @@ def update_klines(sym: str, today: pd.Timestamp, ref: pd.Timestamp) -> int:
             continue
         with zipfile.ZipFile(io.BytesIO(r.content)) as z:
             new.append(_read_csv(z.read(z.namelist()[0]), KCOLS))
+    new += _recent_klines(sym, max([int(k["open_time"].max())] + [int(x["open_time"].max()) for x in new]))
     if not new:
         return 0
     merged = pd.concat([k] + new).drop_duplicates("open_time", keep="last").sort_values("open_time")
     added = len(merged) - len(k)
     merged.to_csv(f, index=False)
     return added
+
+
+def _recent_klines(sym: str, last_open_ms: int) -> list:
+    """每日文件之后的最近 K 线，来自公开 REST 接口；只保留已收盘的（close_time 早于当前时刻）"""
+    now_ms = int(pd.Timestamp.now('UTC').timestamp() * 1000)
+    start, out = last_open_ms + BAR_MS, []
+    while start + BAR_MS <= now_ms:
+        r = _get(FAPI_KLINES, {"symbol": sym, "interval": INTERVAL, "startTime": start, "limit": 1500})
+        if r is None or r.status_code != 200:
+            break
+        data = r.json()
+        rows = [row for row in data if int(row[6]) < now_ms]
+        if rows:
+            df = pd.DataFrame(rows, columns=KCOLS)
+            num = [c for c in KCOLS if c not in ("open_time", "close_time", "trades", "ignore")]
+            df[num] = df[num].astype(float)
+            df[["open_time", "close_time", "trades"]] = df[["open_time", "close_time", "trades"]].astype("int64")
+            df["ignore"] = 0
+            out.append(df)
+        if len(data) < 1500:
+            break
+        start = int(data[-1][0]) + BAR_MS
+    return out
 
 
 def update_funding(sym: str, today: pd.Timestamp, ref: pd.Timestamp) -> int:

@@ -41,19 +41,28 @@ ROUND6 = {'trend': 1, 'carry': 2, 'funding_surprise': 1}          # 第六轮：
 PRESETS = {'round5': ROUND5, 'round6': ROUND6}
 FEE = config.TRADING_FEE + config.SLIPPAGE
 H = config.REBALANCE_INTERVAL
+BAR = pd.Timedelta('4h')
+# 决策 K 线的开盘时刻（UTC）：在这根 K 线收盘（04:00 UTC）时按收盘价调仓，训练/验证/测试/前向/模拟盘都用它
+DECISION_HOUR_UTC = 0
+# 生产配置的唯一来源：Ensemble 的构造默认值、命令行默认值、forward_test / gap_analysis / paper_trade 都取自这里
+DEFAULT_CONFIG = dict(target_vol=0.20, smooth=0.5, unit_vol=0.10, cost='tiered', min_dqv=50e6, band=0.005,
+                      max_gross=None, max_net=0.5, budget=None, decision_hour=DECISION_HOUR_UTC)
 SPLITS = {'train': (None, config.TRAIN_END), 'val': (config.TRAIN_END, config.VAL_END), 'test': (config.VAL_END, None)}
 
 
 class Ensemble:
     CARRY_SPEC = ((3, 5 / 16), (7, 5 / 16), (14, 5 / 16), (7, 3 / 16))
 
-    def __init__(self, market, target_vol: float = 0.20, smooth: float = 0.5, unit_vol: float = 0.10,
-                 cost: str = 'flat', min_dqv: float = 0.0, band: float = 0.0,
-                 max_gross: float = None, max_net: float = None, budget: Dict[str, float] = None,
-                 decision_hour: Optional[int] = None):
+    def __init__(self, market, target_vol: float = DEFAULT_CONFIG['target_vol'],
+                 smooth: float = DEFAULT_CONFIG['smooth'], unit_vol: float = DEFAULT_CONFIG['unit_vol'],
+                 cost: str = DEFAULT_CONFIG['cost'], min_dqv: float = DEFAULT_CONFIG['min_dqv'],
+                 band: float = DEFAULT_CONFIG['band'], max_gross: float = DEFAULT_CONFIG['max_gross'],
+                 max_net: float = DEFAULT_CONFIG['max_net'], budget: Dict[str, float] = DEFAULT_CONFIG['budget'],
+                 decision_hour: Optional[int] = DEFAULT_CONFIG['decision_hour']):
         """budget:  各策略族的风险预算（族名 -> 权重），默认 ROUND5（三族等权）
-        decision_hour: 决策 K 线的开盘时刻（UTC 小时）；每个区间的第一个决策对齐到这个时刻，之后每 H 根一次。
-                 None 表示不对齐（旧行为：第一个决策取区间起点之后的第一根 K 线）
+        decision_hour: 决策 K 线的开盘时刻（UTC 小时，默认 0）；每个区间的第一个决策对齐到这个时刻，之后每 H 根一次。
+                 None 表示旧网格（第一个决策取区间起点之后的第一根 K 线：训练集落在 00:00，验证/测试集落在 04:00）
+        默认值即生产配置（DEFAULT_CONFIG）。legacy16（rl_environment.MarketArrays）没有成交额，须显式传 cost='flat', min_dqv=0
         min_dqv: 只交易过去 30 天日成交额中位数 >= min_dqv 的币（需动态币池）
         band:    单币目标权重与当前持仓差小于 band 时不调（不可交易的币仍强制清仓）
         max_gross / max_net: 总杠杆 / 净敞口上限（None 表示总杠杆用 MAX_LEVERAGE、净敞口不限）"""
@@ -85,6 +94,8 @@ class Ensemble:
         missing = [k for k, v in self.budget.items() if v and k not in self.families]
         if missing:
             raise ValueError(f"风险预算里的策略族 {missing} 不可用（funding_surprise 需要 DynamicMarket(extras=True)）")
+        if self.budget.get('funding_surprise') and not np.isfinite(market.premium).any():
+            raise ValueError("funding_surprise 需要溢价指数数据，但当前数据目录里没有（data_live/ 不含 *_premium.csv.gz）")
 
     # ---------------------------------------------------------- 时点上下文（均只看 <= t）
     def context(self, t):
@@ -147,8 +158,10 @@ class Ensemble:
         return fn
 
     def funding_surprise(self, frac=5 / 16):
-        """资金费"意外"：近 1 天平均溢价指数（下一次资金费的预测）减去过去 7 天实际资金费的平均。
-        意外为正（资金费在升温）的币做空、为负的做多；按 1/波动加权。第六轮研究选出，只用 <= t 的数据。"""
+        """资金费"意外"：近 1 天平均溢价指数（下一次资金费的预测）减去过去 7 天资金费按 4h 桶的平均。
+        意外为正（资金费在升温）的币做空、为负的做多；按 1/波动加权。第六轮研究选出，只用 <= t 的数据。
+        单位注意：后一项是每个 4h 桶的平均，对 8 小时结算的币约为每次结算费率的一半、对 4 小时结算的币等于每次费率，
+        两项并不同单位。研究结论针对的正是这个定义，因此保持原样，只在这里注明。"""
         def fn(t, c):
             idx = c['idx']
             with warnings.catch_warnings():
@@ -264,6 +277,44 @@ class Ensemble:
                 'positions': pos, 'history': history}
 
 
+def result_dir(universe: str = 'dyn60', cost: str = DEFAULT_CONFIG['cost'], min_dqv: float = DEFAULT_CONFIG['min_dqv'],
+               band: float = DEFAULT_CONFIG['band'], max_gross=DEFAULT_CONFIG['max_gross'],
+               max_net=DEFAULT_CONFIG['max_net'], preset: str = 'round5',
+               decision_hour=DEFAULT_CONFIG['decision_hour']):
+    """一个配置的结果目录（main() 与 gap_analysis 共用，避免手抄目录名）；旧决策网格的结果带 _grid-legacy 后缀"""
+    tag = f"{universe}_{cost}"
+    if min_dqv or band or max_gross or max_net is not None:
+        tag += f"_liq{min_dqv / 1e6:g}m_band{band:g}_g{max_gross or config.MAX_LEVERAGE:g}_n{max_net}"
+    if preset != 'round5':
+        tag += f"_{preset}"
+    if decision_hour is None:
+        tag += "_grid-legacy"
+    elif decision_hour != DECISION_HOUR_UTC:
+        tag += f"_h{decision_hour:02d}"
+    return OUT_DIR / tag
+
+
+def expected_decision_time(now=None, decision_hour: int = DECISION_HOUR_UTC) -> pd.Timestamp:
+    """按墙上时钟（UTC），此刻应当已经可以作出的最近一个决策：已收盘的、开盘时刻为 decision_hour 的 K 线"""
+    now = pd.Timestamp.now('UTC') if now is None else pd.Timestamp(now)
+    now = now.tz_convert('UTC').tz_localize(None) if now.tzinfo is not None else now
+    t = (now - BAR).floor('D') + pd.Timedelta(hours=decision_hour)
+    if t + BAR > now:
+        t -= pd.Timedelta('1D')
+    return t
+
+
+def write_summary(path, report: pd.DataFrame) -> pd.DataFrame:
+    """按区间更新汇总文件：只替换本次运行的区间，其余区间保留（旧版会用本次的几行整体覆盖）"""
+    if path.exists():
+        old = pd.read_csv(path)
+        report = pd.concat([old[~old['split'].isin(report['split'])], report], ignore_index=True)
+    order = {'train': 0, 'val': 1, 'test': 2}
+    report = report.sort_values('split', key=lambda x: x.map(order).fillna(9)).reset_index(drop=True)
+    report.to_csv(path, index=False)
+    return report
+
+
 def metrics(df: pd.DataFrame) -> Dict[str, float]:
     r = df['net'].values
     ppy = 365 * BARS_PER_DAY / H
@@ -278,21 +329,25 @@ def metrics(df: pd.DataFrame) -> Dict[str, float]:
 
 
 def main():
+    d = DEFAULT_CONFIG
     p = argparse.ArgumentParser()
-    p.add_argument('--target-vol', type=float, default=0.20)
-    p.add_argument('--smooth', type=float, default=0.5, help='目标仓位指数平滑系数，1 表示不平滑')
+    p.add_argument('--target-vol', type=float, default=d['target_vol'])
+    p.add_argument('--smooth', type=float, default=d['smooth'], help='目标仓位指数平滑系数，1 表示不平滑')
     p.add_argument('--preset', choices=list(PRESETS), default='round5',
                    help='风险预算预设；round6 在训练/验证更好但测试集更差（信号衰减 + 换手成本），未取代 round5')
     p.add_argument('--universe', choices=['legacy16', 'dyn16', 'dyn60'], default='dyn60')
-    p.add_argument('--cost', choices=['flat', 'tiered'], default='tiered')
+    p.add_argument('--cost', choices=['flat', 'tiered'], default=d['cost'])
     p.add_argument('--splits', default='train,val,test', help='逗号分隔；测试集只在最终评估时加入')
-    p.add_argument('--min-dqv', type=float, default=50e6, help='最低日成交额（USDT），需动态币池；legacy16 须设 0')
-    p.add_argument('--band', type=float, default=0.005, help='单币不调仓区间（权益占比）')
-    p.add_argument('--max-gross', type=float, default=None)
-    p.add_argument('--max-net', type=float, default=0.5, help='净敞口上限；负数表示不限')
+    p.add_argument('--min-dqv', type=float, default=d['min_dqv'], help='最低日成交额（USDT），需动态币池；legacy16 须设 0')
+    p.add_argument('--band', type=float, default=d['band'], help='单币不调仓区间（权益占比）')
+    p.add_argument('--max-gross', type=float, default=d['max_gross'])
+    p.add_argument('--max-net', type=float, default=d['max_net'], help='净敞口上限；负数表示不限')
+    p.add_argument('--decision-hour', type=int, default=d['decision_hour'],
+                   help='决策 K 线的开盘时刻（UTC 小时）；-1 表示旧决策网格（训练 00:00、验证/测试 04:00）')
     args = p.parse_args()
     if args.max_net is not None and args.max_net < 0:
         args.max_net = None
+    decision_hour = None if args.decision_hour < 0 else args.decision_hour
 
     if args.universe == 'legacy16':
         market = load_market()
@@ -302,23 +357,19 @@ def main():
                                extras=args.preset != 'round5')
     ens = Ensemble(market, target_vol=args.target_vol, smooth=args.smooth, cost=args.cost,
                    min_dqv=args.min_dqv, band=args.band, max_gross=args.max_gross, max_net=args.max_net,
-                   budget=PRESETS[args.preset])
-    tag = f"{args.universe}_{args.cost}"
-    if args.min_dqv or args.band or args.max_gross or args.max_net is not None:
-        tag += f"_liq{args.min_dqv/1e6:g}m_band{args.band:g}_g{args.max_gross or config.MAX_LEVERAGE:g}_n{args.max_net}"
-    if args.preset != 'round5':
-        tag += f"_{args.preset}"
-    out = OUT_DIR / tag
+                   budget=PRESETS[args.preset], decision_hour=decision_hour)
+    out = result_dir(args.universe, args.cost, args.min_dqv, args.band, args.max_gross, args.max_net,
+                     args.preset, decision_hour)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for split in args.splits.split(','):
         df = ens.run(split)
         df.to_csv(out / f"returns_{split}.csv", index=False)
         rows.append({'split': split, 'preset': args.preset, 'universe': args.universe, 'cost': args.cost,
-                     'target_vol': args.target_vol,
-                     'smooth': args.smooth, **metrics(df)})
+                     'target_vol': args.target_vol, 'smooth': args.smooth,
+                     'decision_hour': -1 if decision_hour is None else decision_hour, **metrics(df)})
     report = pd.DataFrame(rows)
-    report.to_csv(out / f"summary_tv{args.target_vol}_sm{args.smooth}.csv", index=False)
+    write_summary(out / f"summary_tv{args.target_vol}_sm{args.smooth}.csv", report)
 
     fmt = report.copy()
     for c in ['total_return', 'annual_return', 'max_drawdown', 'volatility', 'cost_per_year']:
