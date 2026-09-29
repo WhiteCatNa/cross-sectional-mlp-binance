@@ -2,9 +2,12 @@
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
 from pathlib import Path
+from statistics import NormalDist
 import config
+
+plt.rcParams['font.sans-serif'] = ['PingFang SC', 'Arial Unicode MS', 'SimHei', 'DejaVu Sans']  # 中文标签
+plt.rcParams['axes.unicode_minus'] = False
 
 
 def plot_equity_curve(equity_curve: pd.Series, save_path: Path = None):
@@ -58,9 +61,15 @@ def plot_returns_distribution(equity_curve: pd.Series, save_path: Path = None):
     axes[0].legend(fontsize=10)
     axes[0].grid(alpha=0.3)
 
-    # QQ 图
-    from scipy import stats
-    stats.probplot(returns, dist="norm", plot=axes[1])
+    # QQ 图（不依赖 scipy）：样本分位数 vs 标准正态理论分位数，以及最小二乘拟合线
+    sample = np.sort(returns.values)
+    n = len(sample)
+    theory = np.array([NormalDist().inv_cdf((i + 0.5) / n) for i in range(n)])
+    slope, intercept = np.polyfit(theory, sample, 1)
+    axes[1].scatter(theory, sample, s=6, alpha=0.6)
+    axes[1].plot(theory, slope * theory + intercept, color='red', linewidth=1.5)
+    axes[1].set_xlabel('理论分位数', fontsize=12)
+    axes[1].set_ylabel('样本分位数', fontsize=12)
     axes[1].set_title('正态 Q-Q 图', fontsize=14, fontweight='bold')
     axes[1].grid(alpha=0.3)
 
@@ -95,13 +104,15 @@ def plot_positions_heatmap(positions_history: pd.DataFrame, save_path: Path = No
 
     fig, ax = plt.subplots(figsize=(14, max(8, len(active_symbols) * 0.4)))
 
-    sns.heatmap(
-        positions[active_symbols].T,
-        cmap='RdYlGn',
-        center=0,
-        cbar_kws={'label': '仓位 (资金占比)'},
-        ax=ax
-    )
+    mat = positions[active_symbols].T.values.astype(float)
+    lim = float(np.nanmax(np.abs(mat))) or 1.0                       # 以 0 为中心的对称色阶
+    im = ax.imshow(mat, aspect='auto', cmap='RdYlGn', vmin=-lim, vmax=lim, interpolation='nearest')
+    fig.colorbar(im, ax=ax, label='仓位 (资金占比)')
+    ax.set_yticks(range(len(active_symbols)))
+    ax.set_yticklabels(active_symbols)
+    ticks = np.linspace(0, mat.shape[1] - 1, num=min(8, mat.shape[1])).astype(int)
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([str(pd.Timestamp(positions.index[i]).date()) for i in ticks], rotation=30)
 
     ax.set_title('仓位热力图', fontsize=14, fontweight='bold')
     ax.set_xlabel('时间', fontsize=12)

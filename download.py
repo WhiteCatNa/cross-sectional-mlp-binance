@@ -10,7 +10,7 @@ import requests
 
 # 币池（按时点选取，避免幸存者偏差）：2020-12 已在币安 U 本位上市的全部 80 个 USDT 永续合约中，
 # 按 2020-12 的 4h K 线成交额（quote_volume）取前 60。包含之后已下架的合约（如 SRM、BZRX、WAVES），
-# 下架后数据自然截止；不按"现在仍是主流"挑币。选取脚本与排名见 README。
+# 下架后数据自然截止；不按"现在仍是主流"挑币。选取过程见 select_universe.py，排名见 results/universe_rank_2020_12.csv。
 SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "XRPUSDT", "LTCUSDT", "LINKUSDT", "BCHUSDT", "YFIUSDT", "SUSHIUSDT", "XLMUSDT", "ADAUSDT",
     "GRTUSDT", "EOSUSDT", "BNBUSDT", "DOTUSDT", "UNIUSDT", "ZILUSDT", "AAVEUSDT", "EGLDUSDT", "THETAUSDT", "TRXUSDT",
