@@ -8,14 +8,23 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-# 固定币池：2021 年前就已上市的主流永续合约。刻意不用"当前成交量排名"选币，以减少幸存者偏差。
-UNIVERSE = [
-    "BTC", "ETH", "BNB", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT",
-    "LTC", "BCH", "TRX", "ETC", "XLM", "ATOM", "NEAR", "FIL", "UNI", "AAVE",
-    "ALGO", "VET", "SAND", "MANA", "AXS", "EOS", "XTZ", "THETA", "EGLD", "HBAR",
-    "GRT", "CRV", "SNX", "COMP", "RUNE", "KSM", "ZEC", "DASH", "IOTA", "NEO",
+# 币池（按时点选取，避免幸存者偏差）：2020-12 已在币安 U 本位上市的全部 80 个 USDT 永续合约中，
+# 按 2020-12 的 4h K 线成交额（quote_volume）取前 60。包含之后已下架的合约（如 SRM、BZRX、WAVES），
+# 下架后数据自然截止；不按"现在仍是主流"挑币。选取脚本与排名见 README。
+SYMBOLS = [
+    "BTCUSDT", "ETHUSDT", "XRPUSDT", "LTCUSDT", "LINKUSDT", "BCHUSDT", "YFIUSDT", "SUSHIUSDT", "XLMUSDT", "ADAUSDT",
+    "GRTUSDT", "EOSUSDT", "BNBUSDT", "DOTUSDT", "UNIUSDT", "ZILUSDT", "AAVEUSDT", "EGLDUSDT", "THETAUSDT", "TRXUSDT",
+    "ETCUSDT", "COMPUSDT", "WAVESUSDT", "FILUSDT", "CRVUSDT", "VETUSDT", "YFIIUSDT", "XMRUSDT", "SNXUSDT", "SXPUSDT",
+    "1INCHUSDT", "MKRUSDT", "BANDUSDT", "XTZUSDT", "ZECUSDT", "ALGOUSDT", "OMGUSDT", "AVAXUSDT", "DASHUSDT", "KSMUSDT",
+    "ATOMUSDT", "CVCUSDT", "AXSUSDT", "SOLUSDT", "NEOUSDT", "DOGEUSDT", "RSRUSDT", "BZRXUSDT", "TRBUSDT", "RUNEUSDT",
+    "BELUSDT", "NEARUSDT", "CTKUSDT", "DEFIUSDT", "KAVAUSDT", "RENUSDT", "SRMUSDT", "BALUSDT", "SKLUSDT", "ALPHAUSDT",
 ]
-SYMBOLS = [s + "USDT" for s in UNIVERSE]
+# 传统金融（TradFi）永续合约：股票 / ETF / 贵金属 / 大宗商品。历史很短（最早 2025-03），只用于描述性研究。
+TRADFI_SYMBOLS = [
+    "PAXGUSDT", "XAUUSDT", "XAUTUSDT", "XAGUSDT", "XPTUSDT", "XPDUSDT", "COPPERUSDT", "CLUSDT", "NATGASUSDT",
+    "SPYUSDT", "QQQUSDT", "AAPLUSDT", "AMZNUSDT", "GOOGLUSDT", "METAUSDT", "MSFTUSDT", "NVDAUSDT", "TSLAUSDT",
+    "COINUSDT", "HOODUSDT", "MSTRUSDT",
+]
 START, END = "2021-01", "2026-08"
 INTERVAL = "4h"
 BASE = "https://data.binance.vision/data/futures/um/monthly"
@@ -76,7 +85,13 @@ def download_symbol(sym):
 
 
 if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--tradfi", action="store_true", help="同时下载传统金融永续合约")
+    ap.add_argument("--workers", type=int, default=4)
+    args = ap.parse_args()
     OUT.mkdir(exist_ok=True)
-    with ThreadPoolExecutor(4) as ex:
-        for sym, n in ex.map(download_symbol, SYMBOLS):
-            print(f"{sym}: {n} bars")
+    todo = SYMBOLS + (TRADFI_SYMBOLS if args.tradfi else [])
+    with ThreadPoolExecutor(args.workers) as ex:
+        for sym, n in ex.map(download_symbol, todo):
+            print(f"{sym}: {n} bars", flush=True)

@@ -1,0 +1,313 @@
+"""多策略族、参数分散的风险等权组合（规则版，可做空）
+
+三个策略族，每族内部用多组参数等权（减少只挑一组"最好参数"的选择偏差）：
+- trend  时间序列趋势：sign(过去 L 天收益)，L ∈ {30,60,90,120}；均线交叉 (10,50)/(20,100)/(30,150)
+- xsmom  横截面动量：过去 L 天收益 / 单币波动，横截面去均值、多空中性，L ∈ {30,60,90}
+- carry  资金费套利：做多过去 d 天资金费最低的 k 个币、做空最高的 k 个，(d,k) ∈ {(3,5),(7,5),(14,5),(7,3)}
+         （k 按 16 币时的比例随可交易币数缩放：5/16、3/16；16 币时与原定义完全相同）
+每个成员与每个族都先缩放到 10% 年化波动，三族相加后整体缩放到 TARGET_VOL，再对目标仓位做指数平滑（SMOOTH）。
+
+币池（--universe）：
+- legacy16  rl_environment.load_market()：16 币时间交集，与 RL 环境完全一致
+- dyn16 / dyn60  universe.DynamicMarket：动态币池，允许晚上市/下架；每个决策点只在可交易币上计算信号与协方差，
+  不可交易（下架、流动性不足、上市未满 150 天）的币当期清仓
+成本（--cost）：flat = 手续费 + 统一滑点；tiered = 手续费 + 按过去 30 天日成交额分档的滑点（universe.SLIPPAGE_TIERS）
+
+默认配置：dyn60 + tiered + 日成交额 >= 5000 万 + 不调仓区间 0.5% + 净敞口 <= 50%（第五轮），
+          风险预算 --preset round5 = 三族等权（默认）；--preset round6 = 趋势 1 + 资金费套利 2 + 资金费意外 1
+          （第六轮：训练/验证夏普 1.26 / 2.20，但测试集 0.79 < 第五轮 1.80，按"新方案须在样本外胜出"未替换默认）
+复现早期 16 币版本：--universe legacy16 --cost flat --min-dqv 0 --band 0 --max-net -1
+
+时间约定与成本口径与 rl_environment.TradingEnvironment 一致：close[t] 决策（只用 <=t 的数据），
+持有到 close[t+H]，持有期资金费按真实结算点计入，成本 = 换手 ×(手续费+滑点)，总杠杆 <= MAX_LEVERAGE。
+
+子策略与参数只按训练/验证集选择；测试集只用于事先指定候选的最终评估。
+"""
+import argparse
+import warnings
+from typing import Callable, Dict
+
+import numpy as np
+import pandas as pd
+
+import config_rl as config
+from rl_environment import load_market
+from universe import DynamicMarket, SLIPPAGE_TIERS
+
+OUT_DIR = config.RESULTS_DIR / "ensemble"
+ROUND5 = {'trend': 1, 'xsmom': 1, 'carry': 1}                     # 第五轮：三族等权
+ROUND6 = {'trend': 1, 'carry': 2, 'funding_surprise': 1}          # 第六轮：去掉横截面动量，套利加倍，加入资金费意外
+PRESETS = {'round5': ROUND5, 'round6': ROUND6}
+FEE = config.TRADING_FEE + config.SLIPPAGE
+H = config.REBALANCE_INTERVAL
+SPLITS = {'train': (None, config.TRAIN_END), 'val': (config.TRAIN_END, config.VAL_END), 'test': (config.VAL_END, None)}
+
+
+class Ensemble:
+    CARRY_SPEC = ((3, 5 / 16), (7, 5 / 16), (14, 5 / 16), (7, 3 / 16))
+
+    def __init__(self, market, target_vol: float = 0.20, smooth: float = 0.5, unit_vol: float = 0.10,
+                 cost: str = 'flat', min_dqv: float = 0.0, band: float = 0.0,
+                 max_gross: float = None, max_net: float = None, budget: Dict[str, float] = None):
+        """budget:  各策略族的风险预算（族名 -> 权重），默认 ROUND5（三族等权）
+        min_dqv: 只交易过去 30 天日成交额中位数 >= min_dqv 的币（需动态币池）
+        band:    单币目标权重与当前持仓差小于 band 时不调（不可交易的币仍强制清仓）
+        max_gross / max_net: 总杠杆 / 净敞口上限（None 表示总杠杆用 MAX_LEVERAGE、净敞口不限）"""
+        self.m = market
+        self.index, self.close, self.funding = market.index, market.close, market.funding
+        self.settle = getattr(market, 'settle_close', market.close)
+        self.logp = np.log(self.close)
+        self.T, self.N = self.close.shape
+        self.target_vol, self.smooth, self.unit_vol = target_vol, smooth, unit_vol
+        self.dynamic = hasattr(market, 'eligible')
+        if cost == 'tiered' and not self.dynamic:
+            raise ValueError("tiered 成本需要动态币池（dyn16 / dyn60）提供成交额")
+        self.cost = cost
+        if min_dqv > 0 and not self.dynamic:
+            raise ValueError("min_dqv 需要动态币池（dyn16 / dyn60）提供成交额")
+        self.min_dqv, self.band = min_dqv, band
+        self.max_gross = config.MAX_LEVERAGE if max_gross is None else max_gross
+        self.max_net = max_net
+        self.families: Dict[str, list] = {
+            'trend': [self.tsmom(L) for L in (30, 60, 90, 120)]
+                     + [self.ma_cross(f, sl) for f, sl in ((10, 50), (20, 100), (30, 150))],
+            'xsmom': [self.xs_momentum(L) for L in (30, 60, 90)],
+            'carry': [self.carry(d, frac) for d, frac in self.CARRY_SPEC],
+        }
+        if hasattr(market, 'premium'):
+            self.families['funding_surprise'] = [self.funding_surprise()]
+        self.budget = dict(ROUND5 if budget is None else budget)
+        missing = [k for k, v in self.budget.items() if v and k not in self.families]
+        if missing:
+            raise ValueError(f"风险预算里的策略族 {missing} 不可用（funding_surprise 需要 DynamicMarket(extras=True)）")
+
+    # ---------------------------------------------------------- 时点上下文（均只看 <= t）
+    def context(self, t):
+        """可交易子集 E 及其日收益矩阵；窗口内有缺失的币剔除（协方差需要完整样本）"""
+        E = self.m.eligible(t) if self.dynamic else np.ones(self.N, dtype=bool)
+        if self.min_dqv > 0:
+            E = E & (self.m.daily_quote_volume(t) >= self.min_dqv)
+        i = t - 6 * np.arange(61)[::-1]
+        i = i[i >= 0]
+        daily = np.diff(self.logp[i], axis=0)                     # 最近 60 天
+        E = E & np.isfinite(daily).all(axis=0) & np.isfinite(self.logp[t])
+        idx = np.flatnonzero(E)
+        d60 = daily[:, idx]
+        vol30 = np.maximum(d60[-30:].std(axis=0) * np.sqrt(365), 0.05)  # 下限 5% 年化，防止价格停滞的币被除以 ~0 放大
+        return {'E': E, 'idx': idx, 'd60': d60, 'vol30': vol30, 'cov': np.cov(d60, rowvar=False) * 365
+                if len(idx) > 1 else np.eye(len(idx)) * 1e-4}
+
+    @staticmethod
+    def scale(w, cov, target, max_gross):
+        if not np.any(w):
+            return w
+        w = w * (target / np.sqrt(max(w @ cov @ w, 1e-12)))
+        g = np.abs(w).sum()
+        return w * (max_gross / g) if g > max_gross else w
+
+    def past_ret(self, t, days, idx):
+        r = self.logp[t, idx] - self.logp[max(t - 6 * days, 0), idx]
+        return np.nan_to_num(r)
+
+    # ---------------------------------------------------------- 子策略（t, ctx -> 子集 E 上的原始权重）
+    def tsmom(self, days):
+        return lambda t, c: np.sign(self.past_ret(t, days, c['idx'])) / c['vol30']
+
+    def ma_cross(self, fast_days, slow_days):
+        def fn(t, c):
+            fast = np.nanmean(self.logp[max(t - 6 * fast_days + 1, 0):t + 1, c['idx']], axis=0)
+            slow = np.nanmean(self.logp[max(t - 6 * slow_days + 1, 0):t + 1, c['idx']], axis=0)
+            return np.nan_to_num(np.sign(fast - slow)) / c['vol30']
+        return fn
+
+    def xs_momentum(self, days):
+        def fn(t, c):
+            s = self.past_ret(t, days, c['idx']) / c['vol30']
+            s = s - s.mean()
+            a = np.abs(s).sum()
+            return s / a if a > 0 else np.zeros(len(c['idx']))
+        return fn
+
+    def carry(self, days, frac):
+        def fn(t, c):
+            n = len(c['idx'])
+            k = max(1, int(round(frac * n)))
+            w = np.zeros(n)
+            if n < 2 * k:
+                return w
+            f = self.funding[max(t - 6 * days + 1, 0):t + 1, c['idx']].sum(axis=0)
+            order = np.argsort(f)
+            w[order[:k]], w[order[-k:]] = 1.0, -1.0
+            return w / c['vol30']
+        return fn
+
+    def funding_surprise(self, frac=5 / 16):
+        """资金费"意外"：近 1 天平均溢价指数（下一次资金费的预测）减去过去 7 天实际资金费的平均。
+        意外为正（资金费在升温）的币做空、为负的做多；按 1/波动加权。第六轮研究选出，只用 <= t 的数据。"""
+        def fn(t, c):
+            idx = c['idx']
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', RuntimeWarning)
+                predicted = np.nanmean(self.m.premium[max(t - 5, 0):t + 1, idx], axis=0)
+            trailing = self.funding[max(t - 41, 0):t + 1, idx].sum(axis=0) / 42.0
+            score = -(predicted - trailing)
+            n, ok = len(idx), np.isfinite(score)
+            w = np.zeros(n)
+            k = max(1, int(round(frac * ok.sum())))
+            if ok.sum() < 2 * k:
+                return w
+            valid = np.argsort(np.where(ok, score, np.nan))[:ok.sum()]
+            w[valid[-k:]], w[valid[:k]] = 1.0, -1.0
+            return w / c['vol30']
+        return fn
+
+    def target_weights(self, t):
+        c = self.context(t)
+        w = np.zeros(self.N)
+        if len(c['idx']) < 2:
+            return w, c['E']
+        unit = lambda x: self.scale(x, c['cov'], self.unit_vol, max_gross=10.0)
+        total = np.zeros(len(c['idx']))
+        for name, members in self.families.items():
+            b = self.budget.get(name, 0.0)
+            if b:
+                total += b * unit(sum(unit(fn(t, c)) for fn in members) / len(members))
+        w[c['idx']] = self.scale(total, c['cov'], self.target_vol, max_gross=self.max_gross)
+        return self.cap_net(w), c['E']
+
+    def cap_net(self, w):
+        """净敞口超限时按比例缩小多头（或空头）一侧"""
+        if self.max_net is None:
+            return w
+        net = w.sum()
+        if net > self.max_net:
+            longs = w > 0
+            w[longs] *= max(w[longs].sum() - (net - self.max_net), 0.0) / w[longs].sum()
+        elif net < -self.max_net:
+            shorts = w < 0
+            w[shorts] *= max(-w[shorts].sum() - (-net - self.max_net), 0.0) / -w[shorts].sum()
+        return w
+
+    def cost_rate(self, t):
+        """每币单边成本率；不可交易的币（只会被平仓）按最高档滑点计"""
+        if self.cost == 'flat':
+            return np.full(self.N, FEE)
+        slip = self.m.slippage(t)
+        return config.TRADING_FEE + np.where(np.isfinite(slip), slip, max(x for _, x in SLIPPAGE_TIERS))
+
+    # ---------------------------------------------------------- 回测
+    def run(self, split) -> pd.DataFrame:
+        """split: 'train' / 'val' / 'test'，或 (start, end) 元组（end=None 表示到数据末尾）"""
+        start, end = SPLITS[split] if isinstance(split, str) else split
+        lo = max(0 if start is None else int(self.index.searchsorted(pd.Timestamp(start), side='right')),
+                 config.LOOKBACK_BARS)
+        hi = (self.T if end is None else int(self.index.searchsorted(pd.Timestamp(end), side='right'))) - H
+        pos, prev_w, rows = np.zeros(self.N), None, []
+        for t in range(lo, hi, H):
+            target, E = self.target_weights(t)
+            target = np.nan_to_num(target)
+            w = target if prev_w is None else self.smooth * target + (1 - self.smooth) * prev_w
+            if self.band > 0:                                        # 不调仓区间：变化太小就保持当前持仓
+                keep = np.abs(w - pos) < self.band
+                w = np.where(keep, pos, w)
+            w[~E] = 0.0                                              # 不可交易的币必须清仓
+            prev_w = w
+            dw = np.abs(w - pos)
+            cost = float(dw @ self.cost_rate(t))
+            ar = np.nan_to_num(self.settle[t + H] / self.close[t] - 1)  # 持有期内下架按最后价格结算
+            fund = self.funding[t + 1:t + H + 1].sum(axis=0)
+            net = float(w @ ar - w @ fund - cost)
+            pos = w * (1 + ar) / max(1 + net, 1e-6)
+            rows.append({'timestamp': self.index[t], 'net': net, 'turnover': float(dw.sum()), 'cost': cost,
+                         'gross': float(np.abs(w).sum()), 'n_eligible': int(E.sum()),
+                         'n_held': int((np.abs(w) > 1e-6).sum())})
+        self.last_weights, self.last_positions = prev_w, pos      # 最后决策点的目标仓位 / 持有期末漂移后的仓位
+        return pd.DataFrame(rows)
+
+
+def metrics(df: pd.DataFrame) -> Dict[str, float]:
+    r = df['net'].values
+    ppy = 365 * 6 / H
+    eq = np.cumprod(1 + r)
+    years = len(r) / ppy
+    sd = r.std()
+    e = np.concatenate([[1.0], eq])
+    mdd = (e / np.maximum.accumulate(e) - 1).min()
+    ann = eq[-1] ** (1 / years) - 1 if eq[-1] > 0 else -1.0
+    return {
+        'total_return': eq[-1] - 1, 'annual_return': ann,
+        'sharpe_ratio': r.mean() / sd * np.sqrt(ppy) if sd > 0 else 0.0,
+        'max_drawdown': mdd, 'volatility': sd * np.sqrt(ppy),
+        'calmar': ann / abs(mdd) if mdd < 0 else 0.0,
+        'avg_turnover': df['turnover'].mean(), 'avg_gross': df['gross'].mean(),
+        'cost_per_year': df['cost'].sum() / years,
+        'avg_eligible': df['n_eligible'].mean(), 'avg_held': df['n_held'].mean(),
+    }
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--target-vol', type=float, default=0.20)
+    p.add_argument('--smooth', type=float, default=0.5, help='目标仓位指数平滑系数，1 表示不平滑')
+    p.add_argument('--preset', choices=list(PRESETS), default='round5',
+                   help='风险预算预设；round6 在训练/验证更好但测试集更差（信号衰减 + 换手成本），未取代 round5')
+    p.add_argument('--universe', choices=['legacy16', 'dyn16', 'dyn60'], default='dyn60')
+    p.add_argument('--cost', choices=['flat', 'tiered'], default='tiered')
+    p.add_argument('--splits', default='train,val,test', help='逗号分隔；测试集只在最终评估时加入')
+    p.add_argument('--min-dqv', type=float, default=50e6, help='最低日成交额（USDT），需动态币池；legacy16 须设 0')
+    p.add_argument('--band', type=float, default=0.005, help='单币不调仓区间（权益占比）')
+    p.add_argument('--max-gross', type=float, default=None)
+    p.add_argument('--max-net', type=float, default=0.5, help='净敞口上限；负数表示不限')
+    args = p.parse_args()
+    if args.max_net is not None and args.max_net < 0:
+        args.max_net = None
+
+    if args.universe == 'legacy16':
+        market = load_market()
+    else:
+        from download import SYMBOLS
+        market = DynamicMarket(list(config.SYMBOLS) if args.universe == 'dyn16' else SYMBOLS,
+                               extras=args.preset != 'round5')
+    ens = Ensemble(market, target_vol=args.target_vol, smooth=args.smooth, cost=args.cost,
+                   min_dqv=args.min_dqv, band=args.band, max_gross=args.max_gross, max_net=args.max_net,
+                   budget=PRESETS[args.preset])
+    tag = f"{args.universe}_{args.cost}"
+    if args.min_dqv or args.band or args.max_gross or args.max_net is not None:
+        tag += f"_liq{args.min_dqv/1e6:g}m_band{args.band:g}_g{args.max_gross or config.MAX_LEVERAGE:g}_n{args.max_net}"
+    if args.preset != 'round5':
+        tag += f"_{args.preset}"
+    out = OUT_DIR / tag
+    out.mkdir(parents=True, exist_ok=True)
+    rows = []
+    for split in args.splits.split(','):
+        df = ens.run(split)
+        df.to_csv(out / f"returns_{split}.csv", index=False)
+        rows.append({'split': split, 'preset': args.preset, 'universe': args.universe, 'cost': args.cost,
+                     'target_vol': args.target_vol,
+                     'smooth': args.smooth, **metrics(df)})
+    report = pd.DataFrame(rows)
+    report.to_csv(out / f"summary_tv{args.target_vol}_sm{args.smooth}.csv", index=False)
+
+    fmt = report.copy()
+    for c in ['total_return', 'annual_return', 'max_drawdown', 'volatility', 'cost_per_year']:
+        fmt[c] = fmt[c].map('{:.2%}'.format)
+    for c in ['sharpe_ratio', 'calmar', 'avg_turnover', 'avg_gross', 'smooth', 'avg_eligible', 'avg_held']:
+        fmt[c] = fmt[c].map('{:.2f}'.format)
+    pd.set_option('display.width', 200)
+    print(fmt.to_string(index=False))
+
+    if 'test' not in set(report.split):
+        return
+    test = report[report.split == 'test'].iloc[0]
+    print("\n目标达成情况（测试集，样本外）:")
+    for name, ok in [
+        ('跑赢空仓（夏普 > 0）', test.sharpe_ratio > 0),
+        ('年化收益 >= 100%', test.annual_return >= config.TARGET_ANNUAL_RETURN),
+        ('夏普率 >= 3.0', test.sharpe_ratio >= config.TARGET_SHARPE_RATIO),
+        ('最大回撤 < 5%', abs(test.max_drawdown) < config.TARGET_MAX_DRAWDOWN),
+    ]:
+        print(f"  {'✓' if ok else '✗'} {name}")
+
+
+if __name__ == "__main__":
+    main()

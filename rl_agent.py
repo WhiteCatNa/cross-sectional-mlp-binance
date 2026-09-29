@@ -33,8 +33,8 @@ class ActorCritic(nn.Module):
             nn.Tanh()  # 输出范围 [-1, 1]
         )
 
-        # 标准差（可学习），初始 exp(-0.5)≈0.6
-        self.actor_logstd = nn.Parameter(torch.full((action_dim,), -0.5))
+        # 标准差（可学习），前向时限制在 [LOG_STD_MIN, LOG_STD_MAX]
+        self.actor_logstd = nn.Parameter(torch.full((action_dim,), float(config.LOG_STD_INIT)))
 
         # Critic 头（价值网络）
         self.critic = nn.Sequential(
@@ -46,11 +46,13 @@ class ActorCritic(nn.Module):
         self._initialize_weights()
 
     def _initialize_weights(self):
-        """初始化权重"""
+        """初始化权重：隐藏层 gain=√2；策略输出层 gain=0.01（初始动作≈0，即近似空仓起步）；价值输出层 gain=1"""
         for m in self.modules():
             if isinstance(m, nn.Linear):
                 nn.init.orthogonal_(m.weight, gain=np.sqrt(2))
                 nn.init.constant_(m.bias, 0)
+        nn.init.orthogonal_(self.actor_mean[-2].weight, gain=0.01)
+        nn.init.orthogonal_(self.critic[-1].weight, gain=1.0)
 
     def forward(self, state: torch.Tensor) -> Tuple[torch.distributions.Normal, torch.Tensor]:
         """前向传播"""
@@ -58,7 +60,8 @@ class ActorCritic(nn.Module):
 
         # Actor
         action_mean = self.actor_mean(shared_features)
-        action_std = torch.exp(self.actor_logstd.expand_as(action_mean))
+        log_std = torch.clamp(self.actor_logstd, config.LOG_STD_MIN, config.LOG_STD_MAX)
+        action_std = torch.exp(log_std.expand_as(action_mean))
         action_dist = torch.distributions.Normal(action_mean, action_std)
 
         # Critic
@@ -189,6 +192,13 @@ class PPOAgent:
 
         return action, log_prob, value
 
+    def value(self, state: np.ndarray) -> float:
+        """状态价值估计（用于截断时 bootstrap）"""
+        state_tensor = torch.FloatTensor(state).unsqueeze(0).to(self.device)
+        with torch.no_grad():
+            _, value = self.actor_critic(state_tensor)
+        return value.cpu().item()
+
     def store_transition(self, state: np.ndarray, action: np.ndarray, reward: float,
                         value: float, log_prob: float, done: bool):
         """存储转移"""
@@ -217,6 +227,7 @@ class PPOAgent:
         total_policy_loss = 0
         total_value_loss = 0
         total_entropy = 0
+        num_updates = 0
 
         for _ in range(config.UPDATE_EPOCHS):
             # 随机打乱数据
@@ -244,7 +255,7 @@ class PPOAgent:
                 policy_loss = -torch.min(surr1, surr2).mean()
 
                 # 价值函数损失
-                value_loss = nn.MSELoss()(values.squeeze(), batch_returns)
+                value_loss = nn.MSELoss()(values.squeeze(-1), batch_returns)
 
                 # 总损失
                 loss = policy_loss + config.VALUE_LOSS_COEF * value_loss - config.ENTROPY_COEF * entropy.mean()
@@ -258,11 +269,11 @@ class PPOAgent:
                 total_policy_loss += policy_loss.item()
                 total_value_loss += value_loss.item()
                 total_entropy += entropy.mean().item()
+                num_updates += 1
 
         # 清空缓冲区
         self.buffer.reset()
 
-        num_updates = config.UPDATE_EPOCHS * (len(states) // config.BATCH_SIZE)
         return {
             'policy_loss': total_policy_loss / num_updates,
             'value_loss': total_value_loss / num_updates,

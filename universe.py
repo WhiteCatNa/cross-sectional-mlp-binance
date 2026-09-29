@@ -1,0 +1,137 @@
+"""动态币池市场数据（允许币种上市晚、中途下架）
+
+与 data_loader.align_dataframes / rl_environment.MarketArrays 的区别：后两者取所有币的时间交集，
+任何一个币晚上市或下架都会截短整个样本。这里改为统一的 4h 时间网格，缺失处为 NaN：
+
+- close[T,N]       收盘价；上市前/下架后为 NaN，存续期内的短缺口（<= MAX_GAP 根）前向填充
+- funding[T,N]     资金费结算，按 4h 时段求和（2h/4h 结算周期的结算点不会被丢弃）
+- quote_vol[T,N]   成交额（USDT）
+- alive[T,N]       该根 K 线是否有真实成交（成交额为 0 的 K 线视为无数据，下架后的"僵尸"K 线因此被识别为下架）
+
+时点纪律：eligible(t)、cost_rate(t) 只用 <= t 的数据；不知道未来何时下架。
+持有期内下架的币按最后一个可得收盘价结算（settle_close），下一决策点自然被清仓。
+"""
+from pathlib import Path
+from typing import List, Optional
+
+import numpy as np
+import pandas as pd
+
+DATA_DIR = Path(__file__).parent / "data"
+BAR = pd.Timedelta("4h")
+MAX_GAP = 6  # 存续期内最多前向填充 6 根（1 天）缺口
+
+# 分档滑点（单边，按过去 30 天日成交额中位数，单位 USDT/天）；低于最低档视为不可交易
+SLIPPAGE_TIERS = [(200e6, 0.0005), (50e6, 0.0008), (10e6, 0.0015), (2e6, 0.0030)]
+
+
+class DynamicMarket:
+    def __init__(self, symbols: List[str], data_dir: Path = DATA_DIR, start: Optional[str] = None,
+                 end: Optional[str] = None, extras: bool = False):
+        """extras=True 时额外载入溢价指数（premium / premium_hi / premium_lo）与持仓量等衍生指标
+        （oi / oi_value / top_ls_account / top_ls_position / global_ls / taker_ls_vol），见 download_extra.py"""
+        closes, vols, funds = {}, {}, {}
+        for s in symbols:
+            kf = data_dir / f"{s}_klines.csv.gz"
+            if not kf.exists():
+                continue
+            k = pd.read_csv(kf, usecols=["open_time", "close", "quote_volume"])
+            k.index = pd.to_datetime(k["open_time"], unit="ms")
+            k = k[~k.index.duplicated(keep="last")].sort_index()
+            # 成交额为 0 的 K 线视为无数据：下架后数据源仍会发布价格不变、成交为 0 的"僵尸"K 线
+            k = k[k["quote_volume"] > 0]
+            if k.empty:
+                continue
+            closes[s] = k["close"].astype(float)
+            vols[s] = k["quote_volume"].astype(float)
+            ff = data_dir / f"{s}_funding.csv.gz"
+            if ff.exists():
+                f = pd.read_csv(ff)
+                if len(f):
+                    ts = pd.to_datetime(f["calc_time"], unit="ms").dt.floor("4h")
+                    funds[s] = f["last_funding_rate"].astype(float).groupby(ts.values).sum()
+        if not closes:
+            raise ValueError("没有可用的 K 线数据")
+
+        self.symbols = list(closes)
+        lo = min(c.index.min() for c in closes.values())
+        hi = max(c.index.max() for c in closes.values())
+        if start is not None:
+            lo = max(lo, pd.Timestamp(start))
+        if end is not None:
+            hi = min(hi, pd.Timestamp(end))
+        self.index = pd.date_range(lo, hi, freq=BAR)
+
+        raw = pd.DataFrame({s: closes[s] for s in self.symbols}).reindex(self.index)
+        self.alive = raw.notna().values
+        # 只在首尾真实数据之间前向填充短缺口
+        first = raw.apply(pd.Series.first_valid_index)
+        last = raw.apply(pd.Series.last_valid_index)
+        filled = raw.ffill(limit=MAX_GAP)
+        for s in self.symbols:
+            filled.loc[filled.index < first[s], s] = np.nan
+            filled.loc[filled.index > last[s], s] = np.nan
+        self.close = filled.values
+        self.settle_close = raw.ffill().values  # 下架后保持最后价格，用于持有期结算
+        self.quote_vol = pd.DataFrame({s: vols[s] for s in self.symbols}).reindex(self.index).fillna(0.0).values
+        self.funding = pd.DataFrame({s: funds.get(s, pd.Series(dtype=float)) for s in self.symbols}) \
+            .reindex(self.index).fillna(0.0).values
+        self.first_idx = np.array([self.index.searchsorted(first[s]) for s in self.symbols])
+        self.last_idx = np.array([self.index.searchsorted(last[s]) for s in self.symbols])
+        self.T, self.N = self.close.shape
+        self._daily_qv = None
+        self.data_dir = data_dir
+        if extras:
+            self.premium = self._load_extra('premium', 'premium_close')
+            self.premium_hi = self._load_extra('premium', 'premium_high')
+            self.premium_lo = self._load_extra('premium', 'premium_low')
+            for c in ('oi', 'oi_value', 'top_ls_account', 'top_ls_position', 'global_ls', 'taker_ls_vol'):
+                setattr(self, c, self._load_extra('metrics4h', c))
+
+    def _load_extra(self, kind: str, col: str) -> np.ndarray:
+        """补充数据按 open_time 对齐到 4h 网格；无成交（下架/僵尸 K 线）时设为 NaN，与价格保持一致"""
+        out = pd.DataFrame(index=self.index, columns=self.symbols, dtype=float)
+        for s in self.symbols:
+            f = self.data_dir / f"{s}_{kind}.csv.gz"
+            if not f.exists():
+                continue
+            d = pd.read_csv(f, usecols=["open_time", col])
+            d.index = pd.to_datetime(d["open_time"], unit="ms")
+            d = d[~d.index.duplicated(keep="last")]
+            out[s] = d[col].astype(float).reindex(self.index)
+        return out.where(self.alive).values
+
+    # ------------------------------------------------------------------ 时点工具
+    def index_of(self, date: Optional[str], default: int) -> int:
+        if date is None:
+            return default
+        return int(self.index.searchsorted(pd.Timestamp(date), side="right"))
+
+    def daily_quote_volume(self, t: int, days: int = 30) -> np.ndarray:
+        """过去 days 天的日成交额中位数（每币），只用 <= t 的数据"""
+        lo = max(t - 6 * days + 1, 0)
+        qv = self.quote_vol[lo:t + 1]
+        n = (len(qv) // 6) * 6
+        if n == 0:
+            return np.zeros(self.N)
+        daily = qv[-n:].reshape(-1, 6, self.N).sum(axis=1)
+        return np.median(daily, axis=0)
+
+    def slippage(self, t: int) -> np.ndarray:
+        """每币单边滑点；不可交易为 NaN"""
+        dqv = self.daily_quote_volume(t)
+        out = np.full(self.N, np.nan)
+        for threshold, slip in reversed(SLIPPAGE_TIERS):
+            out[dqv >= threshold] = slip
+        return out
+
+    def eligible(self, t: int, min_history_days: int = 150) -> np.ndarray:
+        """t 时刻可交易：当根有真实价格、上市满 min_history_days、流动性达到最低档"""
+        hist_ok = (t - self.first_idx) >= 6 * min_history_days
+        return self.alive[t] & hist_ok & np.isfinite(self.slippage(t))
+
+
+def load_universe(symbols: Optional[List[str]] = None, **kw) -> DynamicMarket:
+    if symbols is None:
+        from download import SYMBOLS as symbols
+    return DynamicMarket(symbols, **kw)
