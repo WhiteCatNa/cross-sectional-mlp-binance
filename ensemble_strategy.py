@@ -25,12 +25,13 @@
 """
 import argparse
 import warnings
-from typing import Callable, Dict
+from typing import Callable, Dict, Optional
 
 import numpy as np
 import pandas as pd
 
 import config_rl as config
+from accounting import BARS_PER_DAY, hold, performance
 from rl_environment import load_market
 from universe import DynamicMarket, SLIPPAGE_TIERS
 
@@ -48,8 +49,11 @@ class Ensemble:
 
     def __init__(self, market, target_vol: float = 0.20, smooth: float = 0.5, unit_vol: float = 0.10,
                  cost: str = 'flat', min_dqv: float = 0.0, band: float = 0.0,
-                 max_gross: float = None, max_net: float = None, budget: Dict[str, float] = None):
+                 max_gross: float = None, max_net: float = None, budget: Dict[str, float] = None,
+                 decision_hour: Optional[int] = None):
         """budget:  各策略族的风险预算（族名 -> 权重），默认 ROUND5（三族等权）
+        decision_hour: 决策 K 线的开盘时刻（UTC 小时）；每个区间的第一个决策对齐到这个时刻，之后每 H 根一次。
+                 None 表示不对齐（旧行为：第一个决策取区间起点之后的第一根 K 线）
         min_dqv: 只交易过去 30 天日成交额中位数 >= min_dqv 的币（需动态币池）
         band:    单币目标权重与当前持仓差小于 band 时不调（不可交易的币仍强制清仓）
         max_gross / max_net: 总杠杆 / 净敞口上限（None 表示总杠杆用 MAX_LEVERAGE、净敞口不限）"""
@@ -68,6 +72,7 @@ class Ensemble:
         self.min_dqv, self.band = min_dqv, band
         self.max_gross = config.MAX_LEVERAGE if max_gross is None else max_gross
         self.max_net = max_net
+        self.decision_hour = decision_hour
         self.families: Dict[str, list] = {
             'trend': [self.tsmom(L) for L in (30, 60, 90, 120)]
                      + [self.ma_cross(f, sl) for f, sl in ((10, 50), (20, 100), (30, 150))],
@@ -196,53 +201,80 @@ class Ensemble:
         return config.TRADING_FEE + np.where(np.isfinite(slip), slip, max(x for _, x in SLIPPAGE_TIERS))
 
     # ---------------------------------------------------------- 回测
-    def run(self, split) -> pd.DataFrame:
-        """split: 'train' / 'val' / 'test'，或 (start, end) 元组（end=None 表示到数据末尾）"""
-        start, end = SPLITS[split] if isinstance(split, str) else split
+    def decision_bars(self, start=None, end=None, include_open: bool = False) -> range:
+        """决策 K 线的下标。起点取 max(start 之后的第一根, LOOKBACK_BARS)，再对齐到开盘时刻为 decision_hour 的 K 线，
+        之后每 H 根一次。include_open=False 时只含持有期在 end 之前结束的决策；True 时还含最后一个持有期尚未结束的决策点"""
         lo = max(0 if start is None else int(self.index.searchsorted(pd.Timestamp(start), side='right')),
                  config.LOOKBACK_BARS)
-        hi = (self.T if end is None else int(self.index.searchsorted(pd.Timestamp(end), side='right'))) - H
+        end_idx = self.T if end is None else int(self.index.searchsorted(pd.Timestamp(end), side='right'))
+        hi = end_idx if include_open else end_idx - H
+        if self.decision_hour is not None and lo < hi:
+            off = np.flatnonzero(np.asarray(self.index[lo:hi].hour) == self.decision_hour)
+            if len(off) == 0:
+                return range(0)
+            lo += int(off[0])
+        return range(lo, hi, H)
+
+    def _decide(self, t, prev_w, pos):
+        """第 t 根 K 线的执行权重：目标权重 -> 指数平滑 -> 不调仓区间 -> 不可交易的币清仓。返回 (权重, 可交易掩码)"""
+        target, E = self.target_weights(t)
+        target = np.nan_to_num(target)
+        w = target if prev_w is None else self.smooth * target + (1 - self.smooth) * prev_w
+        if self.band > 0:                                        # 不调仓区间：变化太小就保持当前持仓
+            keep = np.abs(w - pos) < self.band
+            w = np.where(keep, pos, w)
+        w[~E] = 0.0                                              # 不可交易的币必须清仓
+        return w, E
+
+    def run(self, split, on_step: Optional[Callable] = None) -> pd.DataFrame:
+        """split: 'train' / 'val' / 'test'，或 (start, end) 元组（end=None 表示到数据末尾）
+        on_step: 可选回调，每个决策点调用一次 on_step(t=, w=, E=, ar=, fund=, net=, pos=)，pos 为调仓前的漂移仓位"""
+        start, end = SPLITS[split] if isinstance(split, str) else split
         pos, prev_w, rows = np.zeros(self.N), None, []
-        for t in range(lo, hi, H):
-            target, E = self.target_weights(t)
-            target = np.nan_to_num(target)
-            w = target if prev_w is None else self.smooth * target + (1 - self.smooth) * prev_w
-            if self.band > 0:                                        # 不调仓区间：变化太小就保持当前持仓
-                keep = np.abs(w - pos) < self.band
-                w = np.where(keep, pos, w)
-            w[~E] = 0.0                                              # 不可交易的币必须清仓
+        for t in self.decision_bars(start, end):
+            w, E = self._decide(t, prev_w, pos)
             prev_w = w
-            dw = np.abs(w - pos)
-            cost = float(dw @ self.cost_rate(t))
             ar = np.nan_to_num(self.settle[t + H] / self.close[t] - 1)  # 持有期内下架按最后价格结算
             fund = self.funding[t + 1:t + H + 1].sum(axis=0)
-            net = float(w @ ar - w @ fund - cost)
-            pos = w * (1 + ar) / max(1 + net, 1e-6)
-            rows.append({'timestamp': self.index[t], 'net': net, 'turnover': float(dw.sum()), 'cost': cost,
+            net, new_pos, turnover, cost = hold(w, pos, ar, fund, self.cost_rate(t))
+            if on_step is not None:
+                on_step(t=t, w=w, E=E, ar=ar, fund=fund, net=net, pos=pos)
+            pos = new_pos
+            rows.append({'timestamp': self.index[t], 'net': net, 'turnover': turnover, 'cost': cost,
                          'gross': float(np.abs(w).sum()), 'n_eligible': int(E.sum()),
                          'n_held': int((np.abs(w) > 1e-6).sum())})
         self.last_weights, self.last_positions = prev_w, pos      # 最后决策点的目标仓位 / 持有期末漂移后的仓位
         return pd.DataFrame(rows)
 
+    def latest_decision(self, start=None) -> dict:
+        """回放 start 之后的全部网格决策，再在最后一个网格点 t*（持有期可能尚未结束）上作出决策。
+        实盘 / 模拟盘应按这个结果调仓：它与连续回测在 t* 上会作出的决策完全一致（平滑、不调仓区间的状态都连续）"""
+        history = self.run((start, None))
+        bars = self.decision_bars(start, None, include_open=True)
+        if len(bars) == 0:
+            raise ValueError("数据不足以作出任何决策")
+        t_star = bars[-1]
+        if len(history):
+            prev_w, pos = self.last_weights, self.last_positions
+            assert int(self.index.get_loc(history['timestamp'].iloc[-1])) + H == t_star
+        else:
+            prev_w, pos = None, np.zeros(self.N)
+        w, E = self._decide(t_star, prev_w, pos)
+        return {'t': t_star, 'timestamp': self.index[t_star], 'weights': w, 'eligible': E,
+                'positions': pos, 'history': history}
+
 
 def metrics(df: pd.DataFrame) -> Dict[str, float]:
     r = df['net'].values
-    ppy = 365 * 6 / H
-    eq = np.cumprod(1 + r)
+    ppy = 365 * BARS_PER_DAY / H
     years = len(r) / ppy
-    sd = r.std()
-    e = np.concatenate([[1.0], eq])
-    mdd = (e / np.maximum.accumulate(e) - 1).min()
-    ann = eq[-1] ** (1 / years) - 1 if eq[-1] > 0 else -1.0
-    return {
-        'total_return': eq[-1] - 1, 'annual_return': ann,
-        'sharpe_ratio': r.mean() / sd * np.sqrt(ppy) if sd > 0 else 0.0,
-        'max_drawdown': mdd, 'volatility': sd * np.sqrt(ppy),
-        'calmar': ann / abs(mdd) if mdd < 0 else 0.0,
+    out = performance(r, ppy)
+    out.update({
         'avg_turnover': df['turnover'].mean(), 'avg_gross': df['gross'].mean(),
         'cost_per_year': df['cost'].sum() / years,
         'avg_eligible': df['n_eligible'].mean(), 'avg_held': df['n_held'].mean(),
-    }
+    })
+    return out
 
 
 def main():

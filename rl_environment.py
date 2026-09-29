@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from typing import Dict, Tuple, Optional
 import config_rl as config
+from accounting import BARS_PER_DAY, hold, performance
 
 FEATURE_COLS = [
     'momentum_6', 'momentum_12', 'momentum_24', 'momentum_48',
@@ -37,17 +38,18 @@ class MarketArrays:
         self.funding = np.nan_to_num(np.stack(settle, axis=1))
 
         feats = []
-        warnings.filterwarnings('ignore', category=RuntimeWarning)  # 早期全 NaN 行
-        for col in FEATURE_COLS:
-            m = np.stack([frames[s][col].values.astype(float) for s in self.symbols], axis=1)
-            if col in RANK_COLS:
-                m = m - 0.5  # 横截面分位数 [0,1] -> [-0.5,0.5]
-            else:
-                # 横截面 z-score：每个时间点只用当期各币种数据，无未来信息
-                mu = np.nanmean(m, axis=1, keepdims=True)
-                sd = np.nanstd(m, axis=1, keepdims=True) + 1e-8
-                m = (m - mu) / sd
-            feats.append(np.clip(np.nan_to_num(m), -5, 5))
+        with warnings.catch_warnings():                   # 只在这里屏蔽早期全 NaN 行的警告，不影响进程其他部分
+            warnings.simplefilter('ignore', RuntimeWarning)
+            for col in FEATURE_COLS:
+                m = np.stack([frames[s][col].values.astype(float) for s in self.symbols], axis=1)
+                if col in RANK_COLS:
+                    m = m - 0.5  # 横截面分位数 [0,1] -> [-0.5,0.5]
+                else:
+                    # 横截面 z-score：每个时间点只用当期各币种数据，无未来信息
+                    mu = np.nanmean(m, axis=1, keepdims=True)
+                    sd = np.nanstd(m, axis=1, keepdims=True) + 1e-8
+                    m = (m - mu) / sd
+                feats.append(np.clip(np.nan_to_num(m), -5, 5))
         self.features = np.stack(feats, axis=2).astype(np.float32)  # [T, N, F]
 
     def index_of(self, date: Optional[str], default: int) -> int:
@@ -150,18 +152,11 @@ class TradingEnvironment:
         t = self.steps[self.current_step]
         target = self._action_to_positions(np.asarray(action, dtype=float))
 
-        turnover = np.abs(target - self.positions).sum()
-        cost = turnover * (config.TRADING_FEE + config.SLIPPAGE)
-
         asset_ret = self.m.close[t + self.h] / self.m.close[t] - 1
         funding = self.m.funding[t + 1:t + self.h + 1].sum(axis=0)
-        gross_ret = float(np.dot(target, asset_ret))
-        funding_cost = float(np.dot(target, funding))
-        net_ret = gross_ret - funding_cost - cost
-
-        # 持有期结束后仓位随价格漂移（用于下一步计算换手）
-        grown = target * (1 + asset_ret)
-        self.positions = grown / max(1 + net_ret, 1e-6)
+        # 记账口径与组合策略相同；持有期结束后仓位随价格漂移（用于下一步计算换手）
+        net_ret, self.positions, turnover, cost = hold(target, self.positions, asset_ret, funding,
+                                                       config.TRADING_FEE + config.SLIPPAGE)
 
         prev_dd = self.drawdown
         self.capital *= (1 + net_ret)
@@ -205,23 +200,7 @@ class TradingEnvironment:
 
 
 def compute_metrics(returns: np.ndarray, bars_per_step: int, turnover: np.ndarray = None) -> Dict[str, float]:
-    periods_per_year = 365 * 6 / bars_per_step  # 4h K 线每天 6 根
-    equity = np.cumprod(1 + returns)
-    total_return = equity[-1] - 1
-    years = len(returns) / periods_per_year
-    annual_return = equity[-1] ** (1 / years) - 1 if equity[-1] > 0 else -1.0
-    std = returns.std()
-    sharpe = returns.mean() / std * np.sqrt(periods_per_year) if std > 0 else 0.0
-    peak = np.maximum.accumulate(np.concatenate([[1.0], equity]))
-    max_dd = ((np.concatenate([[1.0], equity]) - peak) / peak).min()
-    out = {
-        'total_return': total_return,
-        'annual_return': annual_return,
-        'sharpe_ratio': sharpe,
-        'max_drawdown': max_dd,
-        'volatility': std * np.sqrt(periods_per_year),
-        'calmar': annual_return / abs(max_dd) if max_dd < 0 else 0.0,
-    }
+    out = performance(returns, 365 * BARS_PER_DAY / bars_per_step)
     if turnover is not None:
         out['avg_turnover'] = float(turnover.mean())
     return out

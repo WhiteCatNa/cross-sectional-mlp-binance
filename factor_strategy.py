@@ -22,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 import config_rl as config
+from accounting import hold
 from rl_environment import FEATURE_COLS, MarketArrays, compute_metrics, load_market
 
 OUT_DIR = config.RESULTS_DIR / "factor"
@@ -107,15 +108,12 @@ def run_backtest(market: MarketArrays, params: FactorParams, start: Optional[str
         else:
             target = base * gross
 
-        turnover = np.abs(target - positions).sum()
-        cost = turnover * (params.fee + params.slippage)
         asset_ret = market.close[t + h] / market.close[t] - 1
         funding = market.funding[t + 1:t + h + 1].sum(axis=0)
-        gross_ret = float(target @ asset_ret)
-        funding_cost = float(target @ funding)
-        net = gross_ret - funding_cost - cost
-        positions = target * (1 + asset_ret) / max(1 + net, 1e-6)
-        rows.append((market.index[t], net, gross_ret, funding_cost, cost, turnover, target.sum(), target))
+        net, new_positions, turnover, cost = hold(target, positions, asset_ret, funding, params.fee + params.slippage)
+        rows.append((market.index[t], net, float(target @ asset_ret), float(target @ funding), cost, turnover,
+                     target.sum(), target))
+        positions = new_positions
 
     df = pd.DataFrame(rows, columns=['timestamp', 'net', 'gross', 'funding', 'cost', 'turnover', 'exposure', 'weights'])
     return {'df': df, 'metrics': compute_metrics(df['net'].values, h, turnover=df['turnover'].values)}
