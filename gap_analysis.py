@@ -38,21 +38,10 @@ class Recorder(Ensemble):
 
 
 def decompose(ens: Recorder, split: str) -> dict:
-    """重放一遍得到执行后的权重 w_t，再计算 IC 与方向/横截面 PnL 分解"""
-    df = ens.run(split)
-    start, end = SPLITS[split]
-    lo = max(0 if start is None else int(ens.index.searchsorted(pd.Timestamp(start), side='right')), config.LOOKBACK_BARS)
-    hi = (ens.T if end is None else int(ens.index.searchsorted(pd.Timestamp(end), side='right'))) - H
-    pos, prev_w, ics, dir_pnl, xs_pnl, breadth, nets = np.zeros(ens.N), None, [], [], [], [], []
-    for t in range(lo, hi, H):
-        target, E = ens.target_weights(t)
-        target = np.nan_to_num(target)
-        w = target if prev_w is None else ens.smooth * target + (1 - ens.smooth) * prev_w
-        if ens.band > 0:
-            w = np.where(np.abs(w - pos) < ens.band, pos, w)
-        w[~E] = 0.0
-        prev_w = w
-        ar = np.nan_to_num(ens.settle[t + H] / ens.close[t] - 1)
+    """在回测循环的每个决策点上（通过 on_step 回调，不再手工重放）计算 IC 与方向/横截面 PnL 分解"""
+    ics, dir_pnl, xs_pnl, breadth = [], [], [], []
+
+    def on_step(t, w, E, ar, fund, net, pos):
         sel = E & (np.abs(w) > 1e-6)
         if sel.sum() >= 5:
             ics.append(np.corrcoef(w[sel], ar[sel])[0, 1])
@@ -60,14 +49,11 @@ def decompose(ens: Recorder, split: str) -> dict:
             mkt = ar[sel].mean()
             dir_pnl.append(w[sel].sum() * mkt)                     # 净敞口 × 市场（持仓币等权）收益
             xs_pnl.append(w[sel] @ (ar[sel] - mkt))                # 相对强弱部分
-        fund = ens.funding[t + 1:t + H + 1].sum(axis=0)
-        net = float(w @ ar - w @ fund - np.abs(w - pos) @ ens.cost_rate(t))
-        nets.append(net)
-        pos = w * (1 + ar) / max(1 + net, 1e-6)
+
+    df = ens.run(split, on_step=on_step)
     ics = np.array(ics)
     return {
-        'df': df, 'replay_err': float(np.max(np.abs(np.array(nets) - df['net'].values))),
-        'ic_mean': np.nanmean(ics), 'ic_std': np.nanstd(ics),
+        'df': df, 'ic_mean': np.nanmean(ics), 'ic_std': np.nanstd(ics),
         'ic_ir_ann': np.nanmean(ics) / np.nanstd(ics) * np.sqrt(PPY), 'breadth': float(np.mean(breadth)),
         'dir_share': np.sum(dir_pnl) / (np.sum(dir_pnl) + np.sum(xs_pnl)),
         'dir_sharpe': np.mean(dir_pnl) / np.std(dir_pnl) * np.sqrt(PPY),
@@ -138,7 +124,6 @@ def main():
         fr = leverage_frontier(r); fr.to_csv(OUT / f'leverage_frontier_{split}.csv', index=False)
         print(f"\n当前组合按杠杆缩放（{split}）:"); print(fr.round(3).to_string(index=False))
 
-    print(f"\n回放自检：回放净收益与回测最大偏差 train {d['train_replay_err']:.2e}  val {d['val_replay_err']:.2e}")
     print("\n=== 2. 信号强度（默认组合）===")
     for s in ('train', 'val'):
         ic, br = d[f'{s}_ic_mean'], d[f'{s}_breadth']

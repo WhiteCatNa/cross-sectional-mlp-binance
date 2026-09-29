@@ -8,7 +8,7 @@
 - quote_vol[T,N]   成交额（USDT）
 - alive[T,N]       该根 K 线是否有真实成交（成交额为 0 的 K 线视为无数据，下架后的"僵尸"K 线因此被识别为下架）
 
-时点纪律：eligible(t)、cost_rate(t) 只用 <= t 的数据；不知道未来何时下架。
+时点纪律：eligible(t)、slippage(t) 只用 <= t 的数据；不知道未来何时下架。
 持有期内下架的币按最后一个可得收盘价结算（settle_close），下一决策点自然被清仓。
 """
 from pathlib import Path
@@ -16,6 +16,8 @@ from typing import List, Optional
 
 import numpy as np
 import pandas as pd
+
+from accounting import funding_buckets
 
 DATA_DIR = Path(__file__).parent / "data"
 BAR = pd.Timedelta("4h")
@@ -48,8 +50,7 @@ class DynamicMarket:
             if ff.exists():
                 f = pd.read_csv(ff)
                 if len(f):
-                    ts = pd.to_datetime(f["calc_time"], unit="ms").dt.floor("4h")
-                    funds[s] = f["last_funding_rate"].astype(float).groupby(ts.values).sum()
+                    funds[s] = funding_buckets(f["calc_time"].values, f["last_funding_rate"].values)
         if not closes:
             raise ValueError("没有可用的 K 线数据")
 
@@ -82,24 +83,27 @@ class DynamicMarket:
         self._daily_qv = None
         self.data_dir = data_dir
         if extras:
-            self.premium = self._load_extra('premium', 'premium_close')
-            self.premium_hi = self._load_extra('premium', 'premium_high')
-            self.premium_lo = self._load_extra('premium', 'premium_low')
-            for c in ('oi', 'oi_value', 'top_ls_account', 'top_ls_position', 'global_ls', 'taker_ls_vol'):
-                setattr(self, c, self._load_extra('metrics4h', c))
+            extra = self._load_extras('premium', {'premium': 'premium_close', 'premium_hi': 'premium_high',
+                                                  'premium_lo': 'premium_low'})
+            extra.update(self._load_extras('metrics4h', {c: c for c in (
+                'oi', 'oi_value', 'top_ls_account', 'top_ls_position', 'global_ls', 'taker_ls_vol')}))
+            for name, arr in extra.items():
+                setattr(self, name, arr)
 
-    def _load_extra(self, kind: str, col: str) -> np.ndarray:
-        """补充数据按 open_time 对齐到 4h 网格；无成交（下架/僵尸 K 线）时设为 NaN，与价格保持一致"""
-        out = pd.DataFrame(index=self.index, columns=self.symbols, dtype=float)
+    def _load_extras(self, kind: str, cols: dict) -> dict:
+        """补充数据按 open_time 对齐到 4h 网格（每个文件只读一次）；无成交（下架/僵尸 K 线）时设为 NaN，与价格一致。
+        cols: {属性名: 文件列名}"""
+        frames = {a: pd.DataFrame(index=self.index, columns=self.symbols, dtype=float) for a in cols}
         for s in self.symbols:
             f = self.data_dir / f"{s}_{kind}.csv.gz"
             if not f.exists():
                 continue
-            d = pd.read_csv(f, usecols=["open_time", col])
+            d = pd.read_csv(f, usecols=["open_time", *cols.values()])
             d.index = pd.to_datetime(d["open_time"], unit="ms")
             d = d[~d.index.duplicated(keep="last")]
-            out[s] = d[col].astype(float).reindex(self.index)
-        return out.where(self.alive).values
+            for a, c in cols.items():
+                frames[a][s] = d[c].astype(float).reindex(self.index)
+        return {a: fr.where(self.alive).values for a, fr in frames.items()}
 
     # ------------------------------------------------------------------ 时点工具
     def index_of(self, date: Optional[str], default: int) -> int:
