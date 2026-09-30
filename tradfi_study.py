@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from accounting import BARS_PER_DAY
 from download import TRADFI_SYMBOLS
 from universe import DynamicMarket
 
@@ -75,7 +76,7 @@ def main():
         spreads.append({
             "pair": f"{a}-{b}", "bars": len(sp), "mean_bp": sp.mean() * 1e4, "std_bp": sp.std() * 1e4,
             "abs_4h_change_bp": sp.diff().abs().mean() * 1e4, "half_life_bars_4h": half_life(sp),
-            "funding_diff_ann": (fund[a] - fund[b]).loc[sp.index].sum() / (len(sp) / (6 * 365)),
+            "funding_diff_ann": (fund[a] - fund[b]).loc[sp.index].sum() / (len(sp) / (BARS_PER_DAY * 365)),
         })
     pd.DataFrame(spreads).to_csv(OUT / "gold_spreads.csv", index=False)
 

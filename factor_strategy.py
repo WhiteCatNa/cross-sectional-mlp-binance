@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 import config_rl as config
-from accounting import hold
+from accounting import BARS_PER_DAY, hold
 from rl_environment import FEATURE_COLS, MarketArrays, compute_metrics, load_market
 
 OUT_DIR = config.RESULTS_DIR / "factor"
@@ -51,7 +51,7 @@ def decision_indices(market: MarketArrays, start: Optional[str], end: Optional[s
 
 def portfolio_vol(market: MarketArrays, t: int, weights: np.ndarray, lookback_days: int) -> float:
     """用 t 之前（含 t）的日收益估计组合年化波动；不使用 t 之后的数据"""
-    idx = t - 6 * np.arange(lookback_days + 1)[::-1]  # 4h K 线每天 6 根
+    idx = t - BARS_PER_DAY * np.arange(lookback_days + 1)[::-1]
     idx = idx[idx >= 0]
     px = market.close[idx]
     daily = px[1:] / px[:-1] - 1

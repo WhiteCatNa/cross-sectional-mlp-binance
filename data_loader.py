@@ -1,6 +1,5 @@
 """数据加载与预处理"""
 import pandas as pd
-import numpy as np
 from pathlib import Path
 from typing import Dict, List
 import config

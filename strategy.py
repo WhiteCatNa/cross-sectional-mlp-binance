@@ -9,12 +9,11 @@ import pandas as pd
 import numpy as np
 import torch
 from typing import Dict
-from pathlib import Path
 
 import config
 from data_loader import load_all_data, align_dataframes, calculate_returns
 from features import build_feature_matrix
-from model import (MLPRegressor, prepare_training_data, train_model, predict,
+from model import (prepare_training_data, train_model, predict,
                    fit_scaler, apply_scaler, time_split_mask)
 from backtest import Backtester
 

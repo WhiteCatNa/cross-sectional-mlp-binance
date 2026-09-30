@@ -150,5 +150,21 @@ class TestLiveTiming(unittest.TestCase):
         self.assertEqual(paper_trade.paper_equity(df, None), (1.0, 1.0))
 
 
+
+class TestMLPDrawdownRule(unittest.TestCase):
+    def test_drawdown_delever_is_opt_in(self):
+        import position_manager as pm
+        old = config.DRAWDOWN_DELEVER
+        try:
+            config.DRAWDOWN_DELEVER = False
+            self.assertAlmostEqual(pm.calculate_dynamic_position(1.0, current_drawdown=0.30),
+                                   pm.calculate_dynamic_position(1.0, current_drawdown=0.0), places=12)
+            config.DRAWDOWN_DELEVER = True          # 旧行为：回撤超过上限后仓位压到 20%
+            self.assertAlmostEqual(pm.calculate_dynamic_position(1.0, current_drawdown=0.30),
+                                   0.2 * config.MAX_POSITION_SIZE, places=12)
+        finally:
+            config.DRAWDOWN_DELEVER = old
+
+
 if __name__ == "__main__":
     unittest.main()
