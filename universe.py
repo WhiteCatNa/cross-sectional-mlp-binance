@@ -17,11 +17,11 @@ from typing import List, Optional
 import numpy as np
 import pandas as pd
 
-from accounting import funding_buckets
+from accounting import BARS_PER_DAY as D, funding_buckets
 
 DATA_DIR = Path(__file__).parent / "data"
 BAR = pd.Timedelta("4h")
-MAX_GAP = 6  # 存续期内最多前向填充 6 根（1 天）缺口
+MAX_GAP = D  # 存续期内最多前向填充 1 天（6 根）缺口
 
 # 分档滑点（单边，按过去 30 天日成交额中位数，单位 USDT/天）；低于最低档视为不可交易
 SLIPPAGE_TIERS = [(200e6, 0.0005), (50e6, 0.0008), (10e6, 0.0015), (2e6, 0.0030)]
@@ -113,12 +113,12 @@ class DynamicMarket:
 
     def daily_quote_volume(self, t: int, days: int = 30) -> np.ndarray:
         """过去 days 天的日成交额中位数（每币），只用 <= t 的数据"""
-        lo = max(t - 6 * days + 1, 0)
+        lo = max(t - D * days + 1, 0)
         qv = self.quote_vol[lo:t + 1]
-        n = (len(qv) // 6) * 6
+        n = (len(qv) // D) * D
         if n == 0:
             return np.zeros(self.N)
-        daily = qv[-n:].reshape(-1, 6, self.N).sum(axis=1)
+        daily = qv[-n:].reshape(-1, D, self.N).sum(axis=1)
         return np.median(daily, axis=0)
 
     def slippage(self, t: int) -> np.ndarray:
@@ -131,11 +131,5 @@ class DynamicMarket:
 
     def eligible(self, t: int, min_history_days: int = 150) -> np.ndarray:
         """t 时刻可交易：当根有真实价格、上市满 min_history_days、流动性达到最低档"""
-        hist_ok = (t - self.first_idx) >= 6 * min_history_days
+        hist_ok = (t - self.first_idx) >= D * min_history_days
         return self.alive[t] & hist_ok & np.isfinite(self.slippage(t))
-
-
-def load_universe(symbols: Optional[List[str]] = None, **kw) -> DynamicMarket:
-    if symbols is None:
-        from download import SYMBOLS as symbols
-    return DynamicMarket(symbols, **kw)

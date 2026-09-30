@@ -11,6 +11,7 @@
 """
 import argparse
 import io
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -26,13 +27,20 @@ MONTHLY = "https://data.binance.vision/data/futures/um/monthly/premiumIndexKline
 DAILY = "https://data.binance.vision/data/futures/um/daily/metrics"
 PCOLS = ["open_time", "premium_open", "premium_high", "premium_low", "premium_close",
          "_v", "close_time", "_qv", "_n", "_tb", "_tq", "_ig"]
-S = requests.Session()
+_local = threading.local()
+
+
+def _session() -> requests.Session:
+    """每个线程各用一个会话（requests.Session 不保证线程安全）"""
+    if not hasattr(_local, 's'):
+        _local.s = requests.Session()
+    return _local.s
 
 
 def fetch(url, retries=5):
     for i in range(retries):
         try:
-            r = S.get(url, timeout=30)
+            r = _session().get(url, timeout=30)
         except requests.RequestException:
             time.sleep(1.0 * (i + 1))
             continue
@@ -90,11 +98,10 @@ def metrics(sym, start="2020-12-15", end=None):
         return sym, -1
     end = end or pd.Period(END, freq="M").end_time.strftime("%Y-%m-%d")
     days = pd.date_range(start, end, freq="D")
-    parts, misses = [], 0
+    parts = []
     for d in days:
         raw = fetch(f"{DAILY}/{sym}/{sym}-metrics-{d:%Y-%m-%d}.zip")
         if raw is None:
-            misses += 1
             continue
         a = _agg_metrics(raw)
         if len(a):

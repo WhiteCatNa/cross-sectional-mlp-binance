@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 import config_rl as config
-from accounting import BARS_PER_DAY, hold, performance
+from accounting import BAR, BARS_PER_DAY as D, hold, performance
 from rl_environment import load_market
 from universe import DynamicMarket, SLIPPAGE_TIERS
 
@@ -41,7 +41,6 @@ ROUND6 = {'trend': 1, 'carry': 2, 'funding_surprise': 1}          # 第六轮：
 PRESETS = {'round5': ROUND5, 'round6': ROUND6}
 FEE = config.TRADING_FEE + config.SLIPPAGE
 H = config.REBALANCE_INTERVAL
-BAR = pd.Timedelta('4h')
 # 决策 K 线的开盘时刻（UTC）：在这根 K 线收盘（04:00 UTC）时按收盘价调仓，训练/验证/测试/前向/模拟盘都用它
 DECISION_HOUR_UTC = 0
 # 生产配置的唯一来源：Ensemble 的构造默认值、命令行默认值、forward_test / gap_analysis / paper_trade 都取自这里
@@ -103,7 +102,7 @@ class Ensemble:
         E = self.m.eligible(t) if self.dynamic else np.ones(self.N, dtype=bool)
         if self.min_dqv > 0:
             E = E & (self.m.daily_quote_volume(t) >= self.min_dqv)
-        i = t - 6 * np.arange(61)[::-1]
+        i = t - D * np.arange(61)[::-1]
         i = i[i >= 0]
         daily = np.diff(self.logp[i], axis=0)                     # 最近 60 天
         E = E & np.isfinite(daily).all(axis=0) & np.isfinite(self.logp[t])
@@ -122,7 +121,7 @@ class Ensemble:
         return w * (max_gross / g) if g > max_gross else w
 
     def past_ret(self, t, days, idx):
-        r = self.logp[t, idx] - self.logp[max(t - 6 * days, 0), idx]
+        r = self.logp[t, idx] - self.logp[max(t - D * days, 0), idx]
         return np.nan_to_num(r)
 
     # ---------------------------------------------------------- 子策略（t, ctx -> 子集 E 上的原始权重）
@@ -131,8 +130,8 @@ class Ensemble:
 
     def ma_cross(self, fast_days, slow_days):
         def fn(t, c):
-            fast = np.nanmean(self.logp[max(t - 6 * fast_days + 1, 0):t + 1, c['idx']], axis=0)
-            slow = np.nanmean(self.logp[max(t - 6 * slow_days + 1, 0):t + 1, c['idx']], axis=0)
+            fast = np.nanmean(self.logp[max(t - D * fast_days + 1, 0):t + 1, c['idx']], axis=0)
+            slow = np.nanmean(self.logp[max(t - D * slow_days + 1, 0):t + 1, c['idx']], axis=0)
             return np.nan_to_num(np.sign(fast - slow)) / c['vol30']
         return fn
 
@@ -151,7 +150,7 @@ class Ensemble:
             w = np.zeros(n)
             if n < 2 * k:
                 return w
-            f = self.funding[max(t - 6 * days + 1, 0):t + 1, c['idx']].sum(axis=0)
+            f = self.funding[max(t - D * days + 1, 0):t + 1, c['idx']].sum(axis=0)
             order = np.argsort(f)
             w[order[:k]], w[order[-k:]] = 1.0, -1.0
             return w / c['vol30']
@@ -166,8 +165,8 @@ class Ensemble:
             idx = c['idx']
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore', RuntimeWarning)
-                predicted = np.nanmean(self.m.premium[max(t - 5, 0):t + 1, idx], axis=0)
-            trailing = self.funding[max(t - 41, 0):t + 1, idx].sum(axis=0) / 42.0
+                predicted = np.nanmean(self.m.premium[max(t - D + 1, 0):t + 1, idx], axis=0)
+            trailing = self.funding[max(t - 7 * D + 1, 0):t + 1, idx].sum(axis=0) / (7 * D)
             score = -(predicted - trailing)
             n, ok = len(idx), np.isfinite(score)
             w = np.zeros(n)
@@ -317,7 +316,7 @@ def write_summary(path, report: pd.DataFrame) -> pd.DataFrame:
 
 def metrics(df: pd.DataFrame) -> Dict[str, float]:
     r = df['net'].values
-    ppy = 365 * BARS_PER_DAY / H
+    ppy = 365 * D / H
     years = len(r) / ppy
     out = performance(r, ppy)
     out.update({

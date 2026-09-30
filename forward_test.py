@@ -16,7 +16,8 @@ import pandas as pd
 
 import config_rl as config
 from download import SYMBOLS
-from ensemble_strategy import BAR, Ensemble, H, expected_decision_time, metrics
+from accounting import BAR, BARS_PER_DAY as D
+from ensemble_strategy import Ensemble, H, expected_decision_time, metrics
 from universe import DynamicMarket
 
 LIVE = Path(__file__).parent / "data_live"
@@ -29,8 +30,8 @@ def gold_monitor(days: int = 30) -> dict:
     lp = pd.DataFrame(np.log(m.close), index=m.index, columns=m.symbols).dropna()
     fund = pd.DataFrame(m.funding, index=m.index, columns=m.symbols)
     spread = lp["XAUUSDT"] - lp["PAXGUSDT"]
-    win = spread.iloc[-6 * days:]
-    f7 = fund.iloc[-6 * 7:]
+    win = spread.iloc[-D * days:]
+    f7 = fund.iloc[-D * 7:]
     return {
         "time": str(spread.index[-1]),
         "spread_bp": spread.iloc[-1] * 1e4,
@@ -55,7 +56,7 @@ def main():
     else:
         df.to_csv(OUT / "forward_returns.csv", index=False)
         m = metrics(df)
-        days = len(df) * H / 6
+        days = len(df) * H / D
         eq = (1 + df["net"]).cumprod()
         b = market.symbols.index("BTCUSDT")
         t0 = market.index.get_loc(df["timestamp"].iloc[0])

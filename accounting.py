@@ -16,8 +16,8 @@ from typing import Dict
 import numpy as np
 import pandas as pd
 
-BAR = pd.Timedelta("4h")
-BARS_PER_DAY = 6
+BAR = pd.Timedelta("4h")                       # K 线周期
+BARS_PER_DAY = int(pd.Timedelta("1D") / BAR)   # 每天的 K 线根数（6）
 
 
 def hold(w: np.ndarray, pos: np.ndarray, asset_ret: np.ndarray, funding: np.ndarray, cost_rate):

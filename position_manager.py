@@ -7,16 +7,9 @@ import numpy as np
 import pandas as pd
 from typing import Dict, List, Tuple
 import config
+from accounting import BARS_PER_DAY
 
-BARS_PER_YEAR = 365 * 6  # 4h K 线
-
-
-def calculate_kelly_position(expected_return: float, win_rate: float, volatility: float) -> float:
-    """Kelly 公式计算最优仓位（简化版 f = μ/σ² × 折扣）"""
-    if volatility <= 0 or win_rate <= 0 or win_rate >= 1:
-        return 0.0
-    kelly_f = (expected_return / (volatility ** 2)) * config.KELLY_FRACTION
-    return float(np.clip(kelly_f, -config.MAX_POSITION_SIZE, config.MAX_POSITION_SIZE))
+BARS_PER_YEAR = 365 * BARS_PER_DAY
 
 
 def calculate_volatility_target_position(price_series: pd.Series, target_vol: float = None) -> float:
@@ -77,8 +70,8 @@ def calculate_dynamic_position(
     if vol_cap is not None:
         base_position = min(base_position, vol_cap)
 
-    # 回撤风控：回撤越大，仓位越小（最多减到 20%）
-    if current_drawdown >= config.POSITION_REDUCE_THRESHOLD:
+    # 回撤风控（可选，默认关闭）：回撤越大，仓位越小（最多减到 20%）
+    if config.DRAWDOWN_DELEVER and current_drawdown >= config.POSITION_REDUCE_THRESHOLD:
         span = config.MAX_DRAWDOWN_LIMIT - config.POSITION_REDUCE_THRESHOLD
         drawdown_factor = 1 - (current_drawdown - config.POSITION_REDUCE_THRESHOLD) / span
         base_position *= float(np.clip(drawdown_factor, 0.2, 1.0))
@@ -145,18 +138,6 @@ def stop_loss_triggered(
         if pnl_pct < -config.STOP_LOSS_PCT:
             triggered.append(symbol)
     return triggered
-
-
-def apply_stop_loss(
-    current_positions: Dict[str, float],
-    entry_prices: Dict[str, float],
-    current_prices: Dict[str, float],
-) -> Dict[str, float]:
-    """应用止损规则：返回把触发止损的品种清零后的仓位"""
-    new_positions = current_positions.copy()
-    for symbol in stop_loss_triggered(current_positions, entry_prices, current_prices):
-        new_positions[symbol] = 0.0
-    return new_positions
 
 
 def calculate_leverage(positions: Dict[str, float]) -> float:

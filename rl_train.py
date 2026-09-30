@@ -10,7 +10,7 @@ import torch
 from typing import Dict
 
 import config_rl as config
-from rl_environment import TradingEnvironment, MarketArrays, load_market, compute_metrics
+from rl_environment import TradingEnvironment, MarketArrays, load_market
 from rl_agent import PPOAgent
 
 

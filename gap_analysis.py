@@ -14,12 +14,13 @@ import numpy as np
 import pandas as pd
 
 import config_rl as config
+from accounting import BARS_PER_DAY
 from download import SYMBOLS
-from ensemble_strategy import Ensemble, metrics, H, SPLITS, result_dir
+from ensemble_strategy import Ensemble, metrics, H, result_dir
 from universe import DynamicMarket
 
 OUT = config.RESULTS_DIR / "gap"
-PPY = 365 * 6 / H
+PPY = 365 * BARS_PER_DAY / H
 MARKET = None
 
 

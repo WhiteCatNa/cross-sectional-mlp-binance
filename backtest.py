@@ -12,6 +12,7 @@ import numpy as np
 from typing import Dict, List, Optional
 from dataclasses import dataclass
 import config
+from accounting import BARS_PER_DAY
 from position_manager import allocate_portfolio, stop_loss_triggered
 
 
@@ -22,6 +23,7 @@ class BacktestResult:
     positions_history: pd.DataFrame
     trades: List[Dict]
     metrics: Dict[str, float]
+    bankrupt_at: Optional[pd.Timestamp] = None  # 权益 <= 0 被强制清算的时刻；None 表示没有发生
 
 
 class Backtester:
@@ -254,6 +256,7 @@ class Backtester:
             positions_history=pd.DataFrame(self.positions_history),
             trades=self.trades,
             metrics=metrics,
+            bankrupt_at=self.bankrupt_at,
         )
 
     # ------------------------------------------------------------------ 指标
@@ -265,7 +268,7 @@ class Backtester:
             return {}
 
         returns = equity.pct_change().dropna()
-        periods_per_year = 365 * 6  # 4h K 线
+        periods_per_year = 365 * BARS_PER_DAY
         total_return = equity.iloc[-1] / self.initial_capital - 1
         years = len(returns) / periods_per_year
         if years > 0 and equity.iloc[-1] > 0:
