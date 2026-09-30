@@ -57,14 +57,17 @@ class Ensemble:
                  cost: str = DEFAULT_CONFIG['cost'], min_dqv: float = DEFAULT_CONFIG['min_dqv'],
                  band: float = DEFAULT_CONFIG['band'], max_gross: float = DEFAULT_CONFIG['max_gross'],
                  max_net: float = DEFAULT_CONFIG['max_net'], budget: Dict[str, float] = DEFAULT_CONFIG['budget'],
-                 decision_hour: Optional[int] = DEFAULT_CONFIG['decision_hour']):
+                 decision_hour: Optional[int] = DEFAULT_CONFIG['decision_hour'],
+                 signals: Optional[Dict[str, np.ndarray]] = None):
         """budget:  各策略族的风险预算（族名 -> 权重），默认 ROUND5（三族等权）
         decision_hour: 决策 K 线的开盘时刻（UTC 小时，默认 0）；每个区间的第一个决策对齐到这个时刻，之后每 H 根一次。
                  None 表示旧网格（第一个决策取区间起点之后的第一根 K 线：训练集落在 00:00，验证/测试集落在 04:00）
         默认值即生产配置（DEFAULT_CONFIG）。legacy16（rl_environment.MarketArrays）没有成交额，须显式传 cost='flat', min_dqv=0
         min_dqv: 只交易过去 30 天日成交额中位数 >= min_dqv 的币（需动态币池）
         band:    单币目标权重与当前持仓差小于 band 时不调（不可交易的币仍强制清仓）
-        max_gross / max_net: 总杠杆 / 净敞口上限（None 表示总杠杆用 MAX_LEVERAGE、净敞口不限）"""
+        max_gross / max_net: 总杠杆 / 净敞口上限（None 表示总杠杆用 MAX_LEVERAGE、净敞口不限）
+        signals: 外部横截面打分 {族名: [T, N] 数组，NaN 表示无打分}（如 xs_nn_study 的走步预测），
+                 每个作为一个只含 xs_score 成员的策略族；只有在 budget 里给了权重才会使用"""
         self.m = market
         self.index, self.close, self.funding = market.index, market.close, market.funding
         self.settle = getattr(market, 'settle_close', market.close)
@@ -89,6 +92,10 @@ class Ensemble:
         }
         if hasattr(market, 'premium'):
             self.families['funding_surprise'] = [self.funding_surprise()]
+        for name, scores in (signals or {}).items():
+            if name in self.families:
+                raise ValueError(f"外部打分的族名 {name} 与内置策略族重名")
+            self.families[name] = [self.xs_score(scores)]
         self.budget = dict(ROUND5 if budget is None else budget)
         missing = [k for k, v in self.budget.items() if v and k not in self.families]
         if missing:
@@ -175,6 +182,21 @@ class Ensemble:
                 return w
             valid = np.argsort(np.where(ok, score, np.nan))[:ok.sum()]
             w[valid[-k:]], w[valid[:k]] = 1.0, -1.0
+            return w / c['vol30']
+        return fn
+
+    def xs_score(self, scores, frac=0.3):
+        """外部打分：可交易币里打分最高的 frac 做多、最低的 frac 做空，按 1/波动加权
+        （Liu-Tsyvinski-Wu 2022 的 30/40/30 分组）；打分缺失的币不持仓"""
+        def fn(t, c):
+            s = scores[t, c['idx']]
+            ok = np.flatnonzero(np.isfinite(s))
+            w = np.zeros(len(c['idx']))
+            k = max(1, int(round(frac * len(ok))))
+            if len(ok) < 2 * k:
+                return w
+            order = ok[np.argsort(s[ok], kind='stable')]
+            w[order[:k]], w[order[-k:]] = -1.0, 1.0
             return w / c['vol30']
         return fn
 
