@@ -99,6 +99,117 @@ def time_split_mask(timestamps: pd.DatetimeIndex, train_fraction: float) -> np.n
     return timestamps.values < cutoff
 
 
+class CrossSectionalAttention(nn.Module):
+    """横截面自注意力模型：同一时点上，每个币的表示通过多头自注意力参考其他币，再逐币输出预测。
+
+    输入 [B, N, F]（B 个时点、N 个币、F 个特征），输出 [B, N]。不加位置编码，因此对币的排列顺序等变；
+    mask[B, N] 为 False 的币（该时点特征缺失）不参与注意力，也不应使用它的输出。"""
+
+    def __init__(self, input_dim: int, d_model: int = None, n_heads: int = None, n_layers: int = None,
+                 dropout: float = None):
+        super().__init__()
+        d_model = d_model or config.ATTN_D_MODEL
+        self.embed = nn.Sequential(nn.Linear(input_dim, d_model), nn.LayerNorm(d_model), nn.ReLU())
+        layer = nn.TransformerEncoderLayer(
+            d_model=d_model, nhead=n_heads or config.ATTN_HEADS, dim_feedforward=2 * d_model,
+            dropout=config.ATTN_DROPOUT if dropout is None else dropout, batch_first=True, norm_first=True)
+        self.encoder = nn.TransformerEncoder(layer, num_layers=n_layers or config.ATTN_LAYERS,
+                                             enable_nested_tensor=False)
+        self.head = nn.Linear(d_model, 1)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor = None) -> torch.Tensor:
+        h = self.encoder(self.embed(x), src_key_padding_mask=None if mask is None else ~mask)
+        return self.head(h).squeeze(-1)
+
+
+def prepare_panel(data: Dict[str, pd.DataFrame], feature_cols: List[str], target_col: str = 'return_next'):
+    """把已对齐的各币 DataFrame 叠成面板：X[T, N, F]、y[T, N]、mask[T, N]（特征与目标都有效）、时间索引、币种列表"""
+    symbols = list(data.keys())
+    index = data[symbols[0]].index
+    X = np.stack([data[s][feature_cols].reindex(index).values.astype(np.float64) for s in symbols], axis=1)
+    mask = np.isfinite(X).all(axis=2)
+    y = None
+    if target_col is not None:
+        y = np.stack([data[s][target_col].reindex(index).values.astype(np.float64) for s in symbols], axis=1)
+        mask = mask & np.isfinite(y)
+    return X, y, mask, index, symbols
+
+
+def cross_sectional_target(y: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """目标改为相对横截面均值的收益（只在有效的币上求均值）；无效处置 0"""
+    yy = np.where(mask, y, 0.0)
+    mean = yy.sum(axis=1, keepdims=True) / np.maximum(mask.sum(axis=1, keepdims=True), 1)
+    return np.where(mask, y - mean, 0.0)
+
+
+def train_attention(X_train: np.ndarray, y_train: np.ndarray, m_train: np.ndarray,
+                    X_val: np.ndarray, y_val: np.ndarray, m_val: np.ndarray,
+                    epochs: int = None, batch_size: int = None, lr: float = 1e-3,
+                    patience: int = 10, verbose: bool = True) -> CrossSectionalAttention:
+    """训练横截面注意力模型（X 应已标准化、无效处为 0；y 为 cross_sectional_target 的输出）。
+    损失为有效币上的均方误差，目标按训练集标准差缩放；按验证损失早停并恢复最佳权重。"""
+    epochs = epochs or config.ATTN_EPOCHS
+    batch_size = batch_size or config.ATTN_BATCH_SIZE
+    keep_tr, keep_va = m_train.sum(axis=1) >= 2, m_val.sum(axis=1) >= 2   # 至少两个币才构成横截面
+    X_train, y_train, m_train = X_train[keep_tr], y_train[keep_tr], m_train[keep_tr]
+    X_val, y_val, m_val = X_val[keep_va], y_val[keep_va], m_val[keep_va]
+    if len(X_train) == 0 or len(X_val) == 0:
+        raise ValueError("训练集或验证集为空")
+    scale = float(y_train[m_train].std()) or 1.0
+
+    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    model = CrossSectionalAttention(X_train.shape[2]).to(device)
+    optimizer = optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    to_t = lambda a, dt: torch.as_tensor(a, dtype=dt, device=device)
+    Xt, yt, mt = to_t(X_train, torch.float32), to_t(y_train / scale, torch.float32), to_t(m_train, torch.bool)
+    Xv, yv, mv = to_t(X_val, torch.float32), to_t(y_val / scale, torch.float32), to_t(m_val, torch.bool)
+
+    def masked_mse(pred, target, mask):
+        return ((pred - target) ** 2 * mask).sum() / mask.sum()
+
+    best_loss, best_state, bad = float('inf'), copy.deepcopy(model.state_dict()), 0
+    for epoch in range(epochs):
+        model.train()
+        perm = torch.randperm(len(Xt), device=device)
+        for i in range(0, len(Xt), batch_size):
+            b = perm[i:i + batch_size]
+            optimizer.zero_grad()
+            loss = masked_mse(model(Xt[b], mt[b]), yt[b], mt[b])
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+        model.eval()
+        with torch.no_grad():
+            val_loss = masked_mse(model(Xv, mv), yv, mv).item()
+        if verbose and (epoch + 1) % 10 == 0:
+            print(f"Epoch {epoch + 1}/{epochs}, Val Loss: {val_loss:.6f}")
+        if val_loss < best_loss:
+            best_loss, best_state, bad = val_loss, copy.deepcopy(model.state_dict()), 0
+        else:
+            bad += 1
+            if bad >= patience:
+                if verbose:
+                    print(f"Early stopping at epoch {epoch + 1}")
+                break
+    model.load_state_dict(best_state)
+    return model
+
+
+def predict_attention(model: CrossSectionalAttention, X: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """返回 [T, N] 的预测；mask 为 False 处或有效币不足两个的时点为 NaN"""
+    device = next(model.parameters()).device
+    model.eval()
+    out = np.full(mask.shape, np.nan)
+    rows = np.flatnonzero(mask.sum(axis=1) >= 2)
+    with torch.no_grad():
+        for i in range(0, len(rows), 4096):
+            r = rows[i:i + 4096]
+            pred = model(torch.as_tensor(X[r], dtype=torch.float32, device=device),
+                         torch.as_tensor(mask[r], dtype=torch.bool, device=device)).cpu().numpy()
+            out[r] = np.where(mask[r], pred, np.nan)
+    return out
+
+
 def train_model(X_train: np.ndarray, y_train: np.ndarray,
                 X_val: np.ndarray, y_val: np.ndarray,
                 epochs: int = None, batch_size: int = None,

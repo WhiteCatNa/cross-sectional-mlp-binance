@@ -36,11 +36,12 @@
 ├── factor_strategy.py      # 存档：低换手只做多因子策略（16 币）
 ├── rl_environment.py       # 存档：强化学习交易环境（16 币）
 ├── rl_agent.py / rl_train.py / rl_visualize.py   # 存档：PPO 智能体、训练、可视化
-├── strategy.py / model.py / backtest.py / position_manager.py / visualize.py   # 存档：横截面 + MLP
+├── strategy.py / model.py / backtest.py / position_manager.py / visualize.py   # 存档：横截面 + MLP / 注意力
+├── compare_models.py       # MLP 与横截面注意力模型的对比（只用训练/验证集）
 ├── data_loader.py / features.py / test_data.py   # 16 币数据加载、横截面特征、数据检查脚本
 ├── config.py               # 共享常量（路径、16 币列表、手续费等）+ MLP 参数
 ├── config_rl.py            # 强化学习与组合策略参数（共享常量从 config.py 导入）
-├── tests/                  # 41 条不变量与回归测试（全部用合成数据）
+├── tests/                  # 47 条不变量与回归测试（全部用合成数据）
 ├── data/  data_live/       # 历史行情 / 增量行情
 ├── results/                # 回测、诊断、前向检验与模拟盘输出
 └── requirements.txt
@@ -51,7 +52,7 @@
 ```bash
 pip install -r requirements.txt
 python download.py --tradfi        # 60 币 + 21 个传统金融合约的 4h K 线与资金费（2021-01 ~ 2026-08）
-python -m pytest -q tests          # 41 条测试，只用合成数据
+python -m pytest -q tests          # 47 条测试，只用合成数据
 python ensemble_strategy.py        # 默认组合：训练 / 验证 / 测试；研究新改动时请用 --splits train,val
 python update_data.py              # 把研究截止后的新行情追加到 data_live/
 python forward_test.py             # 前向检验 + 最新目标仓位
@@ -200,7 +201,7 @@ python ensemble_strategy.py --preset round6     # 第六轮组合（默认仍为
 ## ⚙️ 配置
 
 - `ensemble_strategy.DEFAULT_CONFIG`：组合策略的生产配置，`Ensemble` 的构造默认值、命令行默认值、前向检验、模拟盘和诊断脚本都取自这里
-- `config.py`：共享常量（路径、16 币列表、K 线周期、手续费与滑点、调仓间隔等）与 MLP 参数
+- `config.py`：共享常量（路径、16 币列表、K 线周期、手续费与滑点、调仓间隔等）、MLP 参数与注意力模型参数（`ATTN_*`）
 - `config_rl.py`：强化学习与数据切分参数（`TRAIN_END = "2024-06-30"`、`VAL_END = "2025-08-31"`），共享常量从 `config.py` 导入。`MAX_POSITION_SIZE` 两边含义不同（MLP 15%，RL 20%），因此各自定义
 
 ## 📉 强化学习（存档，`rl_train.py`）
@@ -253,13 +254,29 @@ python factor_strategy.py --test   # 参数定稿后再看测试集
 - 低波选币相对等权没有显著增益（夏普差 训练 -0.02、验证 +0.17）
 - 测试年是熊市，只做多策略仍以市场 beta 为主
 
-## 🔄 横截面 + MLP（存档，`strategy.py`）
+## 🔄 横截面 + MLP / 注意力（存档，`strategy.py`）
 
-用 MLP 预测下一根 K 线收益，结合横截面排名选币和动态仓位管理（16 币，`config.py` 的参数：单品种 15%、止损 3%）。随机种子已固定，结果可复现。
+用模型预测收益，结合横截面排名选币和动态仓位管理（16 币，`config.py` 的参数：单品种 15%、止损 3%）。随机种子已固定，结果可复现。回撤减仓规则（`DRAWDOWN_DELEVER`）默认关闭：它按历史最高点计算回撤、只在创新高时复位，样本外 87% 的时间把仓位压到 20%。
 
 ```bash
-python strategy.py
+python strategy.py                      # 逐币 MLP（默认）
+python strategy.py --model attention    # 横截面自注意力，输出在 results/attention/
+python compare_models.py                # 两种模型在验证集上的对比；--horizon 6 改为预测未来一天
 ```
+
+- **MLP**：逐币独立预测，每一行是一个币在一个时点的 18 个特征
+- **横截面注意力**（`model.CrossSectionalAttention`）：每个时点把 16 个币作为一组输入，各自编码后经一层 4 头自注意力互相参考，再逐币输出相对横截面均值的收益预测。不加位置编码，对币的顺序等变；特征缺失的币被屏蔽。约 9 千个参数
+
+验证集对比（训练至 2024-06-30，5 个随机种子的均值 ± 标准差；行情在验证集末尾截断，没有使用测试集）：
+
+| 预测目标 | 模型 | 预测与实际收益的秩相关 | 回测夏普 | 年化 | 最大回撤 |
+|---|---|---|---|---|---|
+| 下一根 4h K 线 | MLP | 0.008 ± 0.010 | -0.91 ± 0.33 | -17.5% | -39.4% |
+| 下一根 4h K 线 | 注意力 | 0.005 ± 0.008 | -1.91 ± 0.53 | -32.7% | -45.5% |
+| 未来一天 | MLP | -0.015 ± 0.012 | -1.05 ± 0.19 | -19.7% | -40.2% |
+| 未来一天 | 注意力 | -0.005 ± 0.015 | -1.24 ± 0.42 | -23.8% | -37.6% |
+
+结论：**注意力机制没有带来改进**。两种模型的预测能力都接近于零，随机种子之间的差异比模型之间的差异还大，回测都亏损。瓶颈不在模型结构，而在这 18 个价量特征对 16 个大币的短期收益几乎没有预测力。默认模型仍是 MLP，这条路线整体仍只作存档。
 
 ## 📝 注意事项
 
