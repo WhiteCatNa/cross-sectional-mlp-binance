@@ -137,6 +137,42 @@ class TestBuildOrders(unittest.TestCase):
         np.testing.assert_allclose(df.set_index("symbol").loc["AAAUSDT", "delta_weight"], 0.05)
 
 
+class TestAccountMark(unittest.TestCase):
+    def _book(self, t_rows: int):
+        close = np.ones((t_rows, 2)) * np.array([100.0, 50.0])
+        close[-1] = np.array([130.0, 40.0])
+        if t_rows > H + 1:
+            close[H] = np.array([110.0, 45.0])
+        funding = np.zeros((t_rows, 2))
+        funding[1:, 0] = 0.001
+        return type("E", (), {"close": close, "settle": close.copy(), "funding": funding})()
+
+    def test_flat_weights_ignore_price_and_funding(self):
+        ens = self._book(H + 1)
+        drifted, mult = paper_trade.mark_account_hold(ens, 0, H, np.zeros(2))
+        np.testing.assert_allclose(drifted, 0.0, atol=0.0)
+        self.assertEqual(mult, 1.0)
+
+    def test_one_step_drift_matches_price_and_funding(self):
+        ens = self._book(H + 1)
+        w = np.array([0.25, -0.10])
+        drifted, mult = paper_trade.mark_account_hold(ens, 0, H, w)
+        ar = ens.close[H] / ens.close[0] - 1.0
+        fund = ens.funding[1:H + 1].sum(axis=0)
+        net = float(w @ ar - w @ fund)
+        np.testing.assert_allclose(drifted, w * (1.0 + ar) / max(1.0 + net, 1e-6), atol=1e-12)
+        self.assertAlmostEqual(mult, 1.0 + net, places=12)
+
+    def test_multi_step_compounds_drifted_weights(self):
+        ens = self._book(2 * H + 1)
+        w = np.array([0.20, -0.05])
+        drifted, mult = paper_trade.mark_account_hold(ens, 0, 2 * H, w)
+        w1, m1 = paper_trade.mark_account_hold(ens, 0, H, w)
+        w2, m2 = paper_trade.mark_account_hold(ens, H, 2 * H, w1)
+        np.testing.assert_allclose(drifted, w2, atol=1e-12)
+        self.assertAlmostEqual(mult, m1 * m2, places=12)
+
+
 class TestStateIO(unittest.TestCase):
     def test_missing_file_gives_defaults(self):
         with tempfile.TemporaryDirectory() as d:
@@ -265,18 +301,123 @@ class TestRunOnceEndToEnd(unittest.TestCase):
             state["kill_switch_active"] = True
             state["last_decision_time"] = decision_time
             paths["state_path"].write_text(json.dumps(state))
+            held_before = json.loads(paths["state_path"].read_text())
             last_bar2 = build_synthetic_data_dir(paths["data_dir"], n_days=301)  # regenerate, 1 extra day
             now2 = last_bar2 + pd.Timedelta(hours=2)
 
             r3 = paper_trade.run_once(**paths, skip_update=True, now=now2)
             self.assertEqual(r3["status"], "ok")
             orders3 = pd.read_csv(paths["orders_path"])
-            # target is forced flat, but any pre-existing position still needs a closing order:
-            # rows are exactly "reduce to zero", never a request to hold or open a new position.
             self.assertTrue((orders3["target_weight"].abs() < 1e-9).all(),
                             "kill-switch active -> every reported target must be flat")
-            self.assertTrue((orders3["side"].isin(["BUY", "SELL"])).all())
+            # Closing deltas are the account's drifted holdings, not the
+            # unconstrained backtest book. "target is 0 but side is BUY/SELL"
+            # is only correct when those holdings are actually non-zero.
+            market = paper_trade.build_market(paths["data_dir"])
+            ens = paper_trade.build_ensemble(market)
+            t_from = int(market.index.get_loc(pd.Timestamp(held_before["last_decision_time"])))
+            held = paper_trade.confirmed_weights(held_before, market.symbols)
+            drifted, _mult = paper_trade.mark_account_hold(
+                ens, t_from, int(r3["decision"]["t_star"]), held)
+            expected = paper_trade.build_orders(market.symbols, drifted, np.zeros(market.N))
+            self.assertGreater(len(expected), 0, "account still holds risk, so the flatten must trade")
+            self.assertEqual(list(orders3["symbol"]), list(expected["symbol"]))
+            np.testing.assert_allclose(orders3["target_weight"], expected["target_weight"], atol=1e-8)
+            np.testing.assert_allclose(orders3["delta_weight"], expected["delta_weight"], atol=1e-8)
+            self.assertFalse(
+                np.allclose(drifted, r3["decision"]["positions"], atol=1e-3),
+                "paper holdings and the ghost book must differ in this fixture",
+            )
             self.assertTrue(json.loads(paths["state_path"].read_text())["kill_switch_active"])
+
+    def test_second_kill_switch_day_stays_flat_no_ghost_orders(self):
+        """Two consecutive circuit-breaker days. Day two the account is already
+        flat: no orders (a ghost book would open the opposite side) and equity
+        unchanged while flat.
+
+        Fixed synthetic prices (three names, 180 days from 2021-01-04). No
+        downloaded history and nothing after the research validation window.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            paths = self._paths(base)
+            data_dir = paths["data_dir"]
+            last = build_synthetic_data_dir(data_dir, n_days=180)
+            paper_trade.save_state({
+                **paper_trade.DEFAULT_STATE,
+                "kill_switch_active": True,
+                "equity": 1.0,
+                "peak_equity": 1.0,
+            }, paths["state_path"])
+
+            r1 = paper_trade.run_once(**paths, skip_update=True, now=last + pd.Timedelta(hours=2))
+            self.assertEqual(r1["status"], "ok")
+            state1 = json.loads(paths["state_path"].read_text())
+            self.assertTrue(state1["kill_switch_active"])
+            self.assertTrue(all(abs(v) < 1e-12 for v in state1["positions"].values()))
+
+            last2 = build_synthetic_data_dir(data_dir, n_days=181)
+            r2 = paper_trade.run_once(**paths, skip_update=True, now=last2 + pd.Timedelta(hours=2))
+            self.assertEqual(r2["status"], "ok")
+            ghost = np.asarray(r2["decision"]["positions"], dtype=float)
+            self.assertGreater(float(np.abs(ghost).sum()), 1e-3,
+                               "fixture must have a live unconstrained book, or the regression is vacuous")
+            orders2 = pd.read_csv(paths["orders_path"])
+            self.assertEqual(
+                len(orders2), 0,
+                "day 2 of a latched circuit breaker: the paper account is already flat, "
+                "so there must be no orders. Deltas from decision['positions'] would open "
+                "the opposite side of the unconstrained book.\n" + orders2.to_string(index=False),
+            )
+            state2 = json.loads(paths["state_path"].read_text())
+            self.assertEqual(state2["equity"], state1["equity"],
+                             "equity must not move with the strategy while the account is flat")
+            self.assertTrue(all(abs(v) < 1e-12 for v in state2["positions"].values()))
+            self.assertTrue(state2["kill_switch_active"])
+
+    def test_rejected_order_next_decision_uses_account_not_ghost(self):
+        """A rejected order leaves the last confirmed holdings in place. The next
+        decision's deltas start from those holdings drifted across the gap."""
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            paths = self._paths(base)
+            last = build_synthetic_data_dir(paths["data_dir"], n_days=220)
+            r0 = paper_trade.run_once(**paths, skip_update=True, now=last + pd.Timedelta(hours=2))
+            self.assertEqual(r0["status"], "ok")
+            confirmed = json.loads(paths["state_path"].read_text())
+
+            last1 = build_synthetic_data_dir(paths["data_dir"], n_days=221)
+            real_check = risk.sanity_check_gross
+            risk.sanity_check_gross = lambda *a, **k: {"ok": False, "gross": 99.0, "limit": 1.0}
+            try:
+                rejected = paper_trade.run_once(**paths, skip_update=True,
+                                                now=last1 + pd.Timedelta(hours=2))
+            finally:
+                risk.sanity_check_gross = real_check
+            self.assertEqual(rejected["status"], "sanity_failed")
+            after_reject = json.loads(paths["state_path"].read_text())
+            self.assertEqual(after_reject["positions"], confirmed["positions"])
+            self.assertEqual(after_reject["last_decision_time"], confirmed["last_decision_time"])
+            self.assertEqual(after_reject["equity"], confirmed["equity"])
+
+            last2 = build_synthetic_data_dir(paths["data_dir"], n_days=222)
+            r2 = paper_trade.run_once(**paths, skip_update=True, now=last2 + pd.Timedelta(hours=2))
+            self.assertEqual(r2["status"], "ok")
+            market = paper_trade.build_market(paths["data_dir"])
+            ens = paper_trade.build_ensemble(market)
+            t_from = int(market.index.get_loc(pd.Timestamp(confirmed["last_decision_time"])))
+            held = paper_trade.confirmed_weights(confirmed, market.symbols)
+            drifted, _mult = paper_trade.mark_account_hold(
+                ens, t_from, int(r2["decision"]["t_star"]), held)
+            target = risk.apply_position_caps(
+                r2["decision"]["weights"].copy(), per_coin_cap=risk.PER_COIN_CAP,
+                gross_cap=config.MAX_LEVERAGE, net_cap=paper_trade.DEFAULT_CONFIG["max_net"])
+            expected = paper_trade.build_orders(market.symbols, drifted, target)
+            orders = pd.read_csv(paths["orders_path"])
+            self.assertEqual(list(orders["symbol"]), list(expected["symbol"]))
+            np.testing.assert_allclose(orders["delta_weight"], expected["delta_weight"], atol=1e-8)
+            np.testing.assert_allclose(orders["target_weight"], expected["target_weight"], atol=1e-8)
+            self.assertFalse(np.allclose(drifted, r2["decision"]["positions"], atol=1e-3))
 
 
 if __name__ == "__main__":
