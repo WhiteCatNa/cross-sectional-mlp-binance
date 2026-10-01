@@ -129,9 +129,11 @@ class TestConfigAndDefaults(unittest.TestCase):
                 Ensemble(m, budget=ROUND6)
 
     def test_result_dir_names(self):
-        self.assertEqual(result_dir().name, "dyn60_tiered_liq50m_band0.005_g3_n0.5")
-        self.assertEqual(result_dir(decision_hour=None).name, "dyn60_tiered_liq50m_band0.005_g3_n0.5_grid-legacy")
-        self.assertEqual(result_dir("legacy16", "flat", 0, 0, None, None).name, "legacy16_flat")
+        self.assertEqual(result_dir().name, "dyn60_tiered_liq50m_band0.005_g3_n0.5_tv0.045")
+        self.assertEqual(result_dir(target_vol=0.20).name, "dyn60_tiered_liq50m_band0.005_g3_n0.5")
+        self.assertEqual(result_dir(decision_hour=None, target_vol=0.20).name,
+                         "dyn60_tiered_liq50m_band0.005_g3_n0.5_grid-legacy")
+        self.assertEqual(result_dir("legacy16", "flat", 0, 0, None, None, target_vol=0.20).name, "legacy16_flat")
 
 
 class TestLiveTiming(unittest.TestCase):

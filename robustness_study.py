@@ -16,7 +16,7 @@ import pandas as pd
 import config_rl as config
 from accounting import BARS_PER_DAY
 from download import SYMBOLS
-from ensemble_strategy import Ensemble, H, result_dir
+from ensemble_strategy import RESEARCH_TARGET_VOL, Ensemble, H, result_dir
 from universe import DynamicMarket
 
 OUT = config.RESULTS_DIR / "robustness"
@@ -57,7 +57,7 @@ class DropCoins(Ensemble):
 
 
 def make(spec):
-    kw = dict(spec.get('kw', {}))
+    kw = {'target_vol': RESEARCH_TARGET_VOL, **spec.get('kw', {})}   # 结果记录在 README，固定研究阶段的目标波动
     kind = spec.get('kind')
     if kind == 'cost':
         e = CostMult(M, **kw)
@@ -144,7 +144,7 @@ def main():
 
     base = next(r for r in res if r['group'] == 'base')
     parts = {s: np.array(base[f'{s}_returns']['net']) for s in ('train', 'val')}
-    test_file = result_dir() / 'returns_test.csv'
+    test_file = result_dir(target_vol=RESEARCH_TARGET_VOL) / 'returns_test.csv'
     if test_file.exists():
         parts['test'] = pd.read_csv(test_file)['net'].values
         parts['full'] = np.concatenate([parts['train'], parts['val'], parts['test']])
