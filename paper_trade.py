@@ -15,6 +15,7 @@
 """
 import argparse
 import json
+import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,6 +36,15 @@ OUT_DIR = config.RESULTS_DIR / "paper"
 STATE_FILE = OUT_DIR / "state.json"
 ORDERS_FILE = OUT_DIR / "orders.csv"
 LOG_FILE = OUT_DIR / "paper_trade.log"
+logger = logging.getLogger(__name__)
+
+# 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过该值，视为全市场资金费未更新。
+# 预先规定为 0.5，不根据回测调参。恰好等于 0.5 仍标记，不拒绝。
+FUNDING_STALE_FRACTION = 0.5
+
+
+class StaleFundingError(RuntimeError):
+    """全市场最新 4h 资金费桶暂时缺失。拒绝本次标记，不写权益。"""
 
 DEFAULT_STATE = {
     "paper_start": None,            # 第一次运行的决策 K 线；回撤熔断从这里起算
@@ -85,6 +95,40 @@ def confirmed_weights(state: dict, symbols) -> np.ndarray:
     return np.array([float(held.get(s, 0.0)) for s in symbols], dtype=float)
 
 
+def _bar_label(ens, i: int) -> str:
+    index = getattr(ens, "index", None)
+    if index is None:
+        market = getattr(ens, "m", None)
+        index = getattr(market, "index", None) if market is not None else None
+    if index is None:
+        return f"bar {i}"
+    return str(pd.Timestamp(index[i]))
+
+
+def _symbol_names(ens, n: int):
+    market = getattr(ens, "m", None)
+    names = getattr(market, "symbols", None) if market is not None else None
+    if names is None:
+        names = getattr(ens, "symbols", None)
+    if names is None:
+        return [f"coin{j}" for j in range(n)]
+    return list(names)
+
+
+def latest_funding_nan_fraction(ens, t_to: int) -> float:
+    """当前有成交（最新价有限）的币里，最新一根 4h 桶资金费为 NaN 的比例。
+
+    没有这种币时返回 0（价格缺失和下架不在这里判断）。
+    """
+    close = np.asarray(ens.close[int(t_to)], dtype=float)
+    fund = np.asarray(ens.funding[int(t_to)], dtype=float)
+    live = np.isfinite(close)
+    n_live = int(live.sum())
+    if n_live == 0:
+        return 0.0
+    return float((~np.isfinite(fund[live])).sum()) / n_live
+
+
 def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
 
@@ -92,6 +136,12 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     价格收益和资金费，不读回测的 full_df。权重为 0 时乘数为 1，权益不动。
     换仓成本在订单确认时另扣，因此接下来的空仓日不会因为上一笔平仓成本再动一次权益。
     两决策点之间若隔了多个调仓周期，按 H 根分段复利（中途没有再平衡）。
+
+    资金费只在本函数里处理（价格和下架另算）：
+    - 权重为 0 的币不进入资金费点积（0 * NaN 不能把权益变成 NaN）。
+    - 有价格、但仍持有、而某个 4h 桶资金费为 NaN：该桶按 0，并打 WARNING，写明币和时点。
+    - 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过 FUNDING_STALE_FRACTION
+      时，视为全市场资金费未更新，抛 StaleFundingError，不返回部分标记。
     """
     w = np.asarray(weights, dtype=float).copy()
     if t_from is None or t_to is None or int(t_to) <= int(t_from):
@@ -99,10 +149,29 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     multiple = 1.0
     t = int(t_from)
     t_to = int(t_to)
+    frac = latest_funding_nan_fraction(ens, t_to)
+    if frac > FUNDING_STALE_FRACTION:
+        raise StaleFundingError(
+            f"最新 4h 桶 {_bar_label(ens, t_to)} 上，有价格的币里 {frac:.3f} 资金费为 NaN，"
+            f"超过 {FUNDING_STALE_FRACTION:.1f}，全市场资金费暂时缺失")
     while t < t_to:
         nxt = min(t + H, t_to)
         ar = np.nan_to_num(ens.settle[nxt] / ens.close[t] - 1.0)
-        fund = ens.funding[t + 1:nxt + 1].sum(axis=0)
+        block = np.asarray(ens.funding[t + 1:nxt + 1], dtype=float)
+        held = np.abs(w) > 1e-12
+        if block.ndim == 1:
+            block = block.reshape(1, -1)
+        if block.shape[0] == 0:
+            fund = np.zeros(w.shape[0], dtype=float)
+        else:
+            missing = held & ~np.isfinite(block).all(axis=0)
+            if missing.any():
+                names = _symbol_names(ens, w.shape[0])
+                for j in np.flatnonzero(missing):
+                    rows = np.flatnonzero(~np.isfinite(block[:, j]))
+                    when = ", ".join(_bar_label(ens, t + 1 + int(r)) for r in rows)
+                    logger.warning("持仓 %s 缺少资金费，这些 4h 桶按 0 计入: %s", names[j], when)
+            fund = np.where(held, np.nansum(block, axis=0), 0.0)
         net = float(w @ ar - w @ fund)
         multiple *= (1.0 + net)
         w = w * (1.0 + ar) / max(1.0 + net, 1e-6)
@@ -208,7 +277,13 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     # 从上一笔已确认持仓漂移到本决策。拒单时不写状态，所以这里的起点仍是最后一笔成交，
     # 中间跳过的决策日按“没有再平衡、继续持有”复利，而不是重演无约束回测。
     t_from = _decision_bar(market, state["last_decision_time"]) if state.get("last_decision_time") else None
-    positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    try:
+        positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    except StaleFundingError as exc:
+        # 价格与下架的连续拒绝计数在 #6。该计数落地后，stale_funding 应计入
+        # 连续第 4 次拒绝的告警。这里不写权益、不写状态、不下单。
+        _log(f"WARNING: 全市场资金费暂时缺失，拒绝标记账户：{exc}", log_file)
+        return {"status": "stale_funding", "decision": decision, "stale": stale}
     equity = float(state.get("equity") or 1.0) * hold_multiple
     peak_equity = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak_equity, state.get("kill_switch_active", False))

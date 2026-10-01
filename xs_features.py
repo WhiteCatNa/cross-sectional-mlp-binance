@@ -161,16 +161,24 @@ def xs_rank(raw: np.ndarray, mask: np.ndarray) -> np.ndarray:
 
 
 def forward_returns(m, bars: np.ndarray, h_days: int):
-    """未来 h 天做多的总收益：settle[t+hD] / close[t] − 1 − 持有期资金费；持有期超出数据末尾为 NaN。
+    """未来 h 天做多的总收益：settle[t+hD] / close[t] − 1 − 持有期资金费。
+
+    持有窗口里缺失的 4h 资金费桶按 0（与 Ensemble.run 的 nansum 一致）。
+    上市前或断档处的 NaN 不能顺着 cumsum 把之后的标签全部变成 NaN。
+    标签为 NaN 只因为价格缺失：决策时 close 或期末 settle 非有限，或持有期超出样本。
     返回 (收益 [B, N], 标签完全可知的时刻 [B])"""
     hb = h_days * D
-    cf = np.vstack([np.zeros((1, m.N)), np.cumsum(m.funding, axis=0)])
+    cf = np.vstack([np.zeros((1, m.N)), np.nancumsum(m.funding, axis=0)])
     end = bars + hb
     ok = end < m.T
     e = np.where(ok, end, 0)
     with np.errstate(invalid='ignore', divide='ignore'):
         r = m.settle_close[e] / m.close[bars] - 1 - (cf[e + 1] - cf[bars + 1])
     r[~ok] = np.nan
+    bad_px = ~np.isfinite(m.close[bars])
+    if ok.any():
+        bad_px[ok] |= ~np.isfinite(m.settle_close[end[ok]])
+    r[bad_px] = np.nan
     known = pd.DatetimeIndex(np.where(ok, m.index[e] + BAR, pd.NaT))
     return r, known
 
