@@ -85,6 +85,32 @@ def confirmed_weights(state: dict, symbols) -> np.ndarray:
     return np.array([float(held.get(s, 0.0)) for s in symbols], dtype=float)
 
 
+class MissingMarkError(RuntimeError):
+    """持仓币没有有限的价格收益或资金费。禁止把这段缺失记成 0 收益。"""
+
+
+def _bar_stamp(ens, bar: int) -> str:
+    index = getattr(ens, "index", None)
+    if index is None:
+        return f"bar {int(bar)}"
+    return str(pd.Timestamp(index[int(bar)]))
+
+
+def _missing_mark_message(ens, t: int, nxt: int, bad: np.ndarray) -> str:
+    symbols = None
+    market = getattr(ens, "m", None)
+    if market is not None and getattr(market, "symbols", None) is not None:
+        symbols = list(market.symbols)
+    elif getattr(ens, "symbols", None) is not None:
+        symbols = list(ens.symbols)
+    names = [symbols[i] if symbols is not None else f"#{int(i)}" for i in np.flatnonzero(bad)]
+    return (
+        "WARNING: 持仓缺少可标记的价格或资金费，拒绝把缺失记为 0 收益。"
+        f"币: {', '.join(names)}；区间 {_bar_stamp(ens, t)} -> {_bar_stamp(ens, nxt)}。"
+        "本段不标记，模拟盘状态保持上一笔已完整记账的持仓（行情补齐后从同一检查点重算）。"
+    )
+
+
 def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
 
@@ -92,6 +118,14 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     价格收益和资金费，不读回测的 full_df。权重为 0 时乘数为 1，权益不动。
     换仓成本在订单确认时另扣，因此接下来的空仓日不会因为上一笔平仓成本再动一次权益。
     两决策点之间若隔了多个调仓周期，按 H 根分段复利（中途没有再平衡）。
+
+    持仓权重非 0 的币如果某一段的价格收益或资金费不是有限数，抛出 MissingMarkError，
+    消息里写明币名和这段的两端时点。不把缺失填成 0。
+
+    选择拒绝而不是“带着警告继续、只让该币不标记”：只跳过该币仍会给其它币记账并可能写出订单，
+    回撤熔断和成交都建立在一笔没标完的账上；状态一旦写成新检查点，这段未知盈亏下次就不会再补。
+    拒绝本次标记则状态文件保持上一笔完整记账，行情补齐后从同一起点重算，真实收益不会丢。
+    权重为 0 的币没有市值，它的价格缺失不阻止其余持仓标记（不参与点积，避免 0*NaN）。
     """
     w = np.asarray(weights, dtype=float).copy()
     if t_from is None or t_to is None or int(t_to) <= int(t_from):
@@ -101,8 +135,14 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     t_to = int(t_to)
     while t < t_to:
         nxt = min(t + H, t_to)
-        ar = np.nan_to_num(ens.settle[nxt] / ens.close[t] - 1.0)
-        fund = ens.funding[t + 1:nxt + 1].sum(axis=0)
+        raw_ar = ens.settle[nxt] / ens.close[t] - 1.0
+        fund = np.asarray(ens.funding[t + 1:nxt + 1].sum(axis=0), dtype=float)
+        held = np.abs(w) > 1e-12
+        bad = held & (~np.isfinite(raw_ar) | ~np.isfinite(fund))
+        if np.any(bad):
+            raise MissingMarkError(_missing_mark_message(ens, t, nxt, bad))
+        ar = np.where(held, raw_ar, 0.0)
+        fund = np.where(held, fund, 0.0)
         net = float(w @ ar - w @ fund)
         multiple *= (1.0 + net)
         w = w * (1.0 + ar) / max(1.0 + net, 1e-6)
@@ -208,7 +248,11 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     # 从上一笔已确认持仓漂移到本决策。拒单时不写状态，所以这里的起点仍是最后一笔成交，
     # 中间跳过的决策日按“没有再平衡、继续持有”复利，而不是重演无约束回测。
     t_from = _decision_bar(market, state["last_decision_time"]) if state.get("last_decision_time") else None
-    positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    try:
+        positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    except MissingMarkError as e:
+        _log(str(e), log_file)
+        return {"status": "missing_mark", "decision": decision, "error": str(e)}
     equity = float(state.get("equity") or 1.0) * hold_multiple
     peak_equity = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak_equity, state.get("kill_switch_active", False))
