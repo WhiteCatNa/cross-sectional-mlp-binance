@@ -9,7 +9,9 @@
   5. 写状态文件（JSON）和订单文件（CSV），输出都在 results/paper/
 
 不调用任何交易所下单接口，也不需要密钥：只读取本地行情（由 update_data 通过公开接口更新）并写本地文件。
-订单里的 delta_weight 以模拟组合自身漂移后的仓位为基准；接实盘时应改为与交易所的实际持仓比较。
+订单差额 = 本次风控后的目标 − 上一笔已确认的模拟账户持仓（再按价格与资金费漂移到本决策）。
+基准不是无约束回测的 decision["positions"]（幽灵仓）。熔断或拒单之后，下一轮从账户真实持仓继续。
+权益只累乘账户实际持有的权重；空仓期间不随策略涨跌。接实盘时应改为与交易所实际持仓比较。
 """
 import argparse
 import json
@@ -24,7 +26,7 @@ import pandas as pd
 import config_rl as config
 import risk
 from download import SYMBOLS
-from ensemble_strategy import DEFAULT_CONFIG, Ensemble, expected_decision_time
+from ensemble_strategy import DEFAULT_CONFIG, Ensemble, H, expected_decision_time
 from universe import DynamicMarket
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -77,6 +79,47 @@ def save_state(state: dict, path: Path = STATE_FILE) -> None:
     tmp.replace(path)  # POSIX 上是原子替换
 
 
+def confirmed_weights(state: dict, symbols) -> np.ndarray:
+    """上一笔已确认的模拟账户持仓（当时写下的目标权重，尚未按之后的行情漂移）。没有记录的币视为 0。"""
+    held = state.get("positions") or {}
+    return np.array([float(held.get(s, 0.0)) for s in symbols], dtype=float)
+
+
+def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
+    """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
+
+    返回 (漂移后权重, 权益乘数)。乘数只含这段时间账户实际持有的权重上的
+    价格收益和资金费，不读回测的 full_df。权重为 0 时乘数为 1，权益不动。
+    换仓成本在订单确认时另扣，因此接下来的空仓日不会因为上一笔平仓成本再动一次权益。
+    两决策点之间若隔了多个调仓周期，按 H 根分段复利（中途没有再平衡）。
+    """
+    w = np.asarray(weights, dtype=float).copy()
+    if t_from is None or t_to is None or int(t_to) <= int(t_from):
+        return w, 1.0
+    multiple = 1.0
+    t = int(t_from)
+    t_to = int(t_to)
+    while t < t_to:
+        nxt = min(t + H, t_to)
+        ar = np.nan_to_num(ens.settle[nxt] / ens.close[t] - 1.0)
+        fund = ens.funding[t + 1:nxt + 1].sum(axis=0)
+        net = float(w @ ar - w @ fund)
+        multiple *= (1.0 + net)
+        w = w * (1.0 + ar) / max(1.0 + net, 1e-6)
+        t = nxt
+    return w, multiple
+
+
+def _decision_bar(market, timestamp) -> int:
+    ts = pd.Timestamp(timestamp)
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert("UTC").tz_localize(None)
+    loc = market.index.get_loc(ts)
+    if not isinstance(loc, (int, np.integer)):
+        raise KeyError(f"决策时点 {ts} 不在行情网格上")
+    return int(loc)
+
+
 def build_orders(symbols, positions_before: np.ndarray, target_after: np.ndarray) -> pd.DataFrame:
     positions_before, target_after = np.asarray(positions_before, float), np.asarray(target_after, float)
     delta = target_after - positions_before
@@ -114,7 +157,10 @@ def _log(msg: str, log_file: Optional[Path]) -> None:
 
 
 def paper_equity(full_df: pd.DataFrame, paper_start) -> tuple:
-    """模拟盘自开始以来的权益与峰值（只统计 paper_start 及之后、持有期已结束的决策）"""
+    """把给定的净收益序列从 paper_start 起累乘。
+
+    run_once 不用它处理回测 full_df：模拟盘权益来自 mark_account_hold，只累乘账户自己持有的权重。
+    """
     if paper_start is None or full_df.empty:
         return 1.0, 1.0
     net = full_df.loc[pd.to_datetime(full_df["timestamp"]) >= pd.Timestamp(paper_start), "net"].values
@@ -158,7 +204,13 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
         return {"status": "stale_data", "decision": decision, "stale": stale}
 
     paper_start = state.get("paper_start") or str(decision["timestamp"])
-    equity, peak_equity = paper_equity(decision["full_df"], paper_start)
+    t_star = int(decision["t_star"])
+    # 从上一笔已确认持仓漂移到本决策。拒单时不写状态，所以这里的起点仍是最后一笔成交，
+    # 中间跳过的决策日按“没有再平衡、继续持有”复利，而不是重演无约束回测。
+    t_from = _decision_bar(market, state["last_decision_time"]) if state.get("last_decision_time") else None
+    positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    equity = float(state.get("equity") or 1.0) * hold_multiple
+    peak_equity = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak_equity, state.get("kill_switch_active", False))
     target = decision["weights"].copy()
     if ks["active"]:
@@ -176,21 +228,28 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     if not sanity["ok"]:
         _log(f"合理性检查未通过：总杠杆 {sanity['gross']:.2f} 超过 {sanity['limit']:.2f}"
              f"（历史平均 {typical_gross:.2f} 的 {risk.SANITY_GROSS_MULTIPLE} 倍），拒绝写出订单", log_file)
-        return {"status": "sanity_failed", "decision": decision, "sanity": sanity}
+        # 不更新持仓、权益和决策时点：这笔单被拒绝，账户仍停在上一笔已确认持仓上。
+        return {"status": "sanity_failed", "decision": decision, "sanity": sanity,
+                "positions_before": positions_before}
 
-    orders = build_orders(symbols, decision["positions"], target)
+    dw = np.abs(target - positions_before)
+    cost_rate = ens.cost_rate(t_star)
+    trade_cost = float(dw @ cost_rate) if np.ndim(cost_rate) else float(dw.sum() * float(cost_rate))
+    equity_after = equity * (1.0 - trade_cost)
+    orders = build_orders(symbols, positions_before, target)
     write_orders(orders, orders_path)
     new_state = {
         "paper_start": paper_start,
-        "last_decision_bar": int(decision["t_star"]), "last_decision_time": str(decision["timestamp"]),
+        "last_decision_bar": t_star, "last_decision_time": str(decision["timestamp"]),
         "positions": dict(zip(symbols, target.tolist())), "target_weights": dict(zip(symbols, target.tolist())),
-        "equity": equity, "peak_equity": peak_equity, "kill_switch_active": bool(ks["active"]),
+        "equity": equity_after, "peak_equity": peak_equity, "kill_switch_active": bool(ks["active"]),
         "updated_at": now.isoformat(),
     }
     save_state(new_state, state_path)
-    _log(f"写出 {len(orders)} 条订单 -> {orders_path}；模拟盘权益 {equity:.4f} 峰值 {peak_equity:.4f} "
+    _log(f"写出 {len(orders)} 条订单 -> {orders_path}；模拟盘权益 {equity_after:.4f} 峰值 {peak_equity:.4f} "
          f"回撤 {ks['drawdown']:.2%}；总杠杆 {np.abs(target).sum():.2f} 净敞口 {target.sum():+.2f}", log_file)
-    return {"status": "ok", "decision": decision, "orders": orders, "state": new_state}
+    return {"status": "ok", "decision": decision, "orders": orders, "state": new_state,
+            "positions_before": positions_before}
 
 
 def main(argv=None) -> dict:
