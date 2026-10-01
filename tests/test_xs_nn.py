@@ -168,3 +168,15 @@ class TestEnsembleSignalFamily(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestForwardBudgetRule(unittest.TestCase):
+    def test_decide_requires_all_three(self):
+        import forward_budgets
+        base = {'sharpe_ratio': 1.0, 'max_drawdown': -0.05, 'cum_return': 0.03}
+        good = {'sharpe_ratio': 1.2, 'max_drawdown': -0.04, 'cum_return': 0.04}
+        self.assertTrue(all(ok for _, ok in forward_budgets.decide({'round5': base, 'trend1_carry2': good})))
+        deeper = dict(good, max_drawdown=-0.06)
+        self.assertFalse(all(ok for _, ok in forward_budgets.decide({'round5': base, 'trend1_carry2': deeper})))
+        losing = dict(good, cum_return=-0.01)
+        self.assertFalse(all(ok for _, ok in forward_budgets.decide({'round5': base, 'trend1_carry2': losing})))
