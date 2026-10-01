@@ -10,3 +10,7 @@ venv/
 .claude/
 # 中间训练 checkpoint 体积大，只保留 best_model.pth
 checkpoints/checkpoint_ep*.pth
+# 增量行情每天整体改写，可由 update_data.py 从 data/ 重建，不纳入版本控制
+data_live/
+# 模拟盘的运行状态与日志
+results/paper/

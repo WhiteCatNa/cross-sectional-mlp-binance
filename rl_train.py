@@ -10,7 +10,7 @@ import torch
 from typing import Dict
 
 import config_rl as config
-from rl_environment import TradingEnvironment, MarketArrays, load_market, compute_metrics
+from rl_environment import TradingEnvironment, MarketArrays, load_market
 from rl_agent import PPOAgent
 
 
@@ -24,11 +24,13 @@ def run_policy(env: TradingEnvironment, agent: PPOAgent) -> Dict[str, float]:
 
 
 def run_baseline(env: TradingEnvironment, kind: str) -> Dict[str, float]:
-    """基准策略：等权多头 / 横截面动量（多前 4 空后 4）"""
+    """基准策略：空仓 / 等权多头 / 横截面动量（多前 4 空后 4）"""
     state, done = env.reset(), False
     n = env.action_dim
     while not done:
-        if kind == 'equal_long':
+        if kind == 'flat':
+            action = np.zeros(n)
+        elif kind == 'equal_long':
             action = np.ones(n)
         else:
             t = env.steps[env.current_step]
@@ -68,8 +70,12 @@ class RLTrainer:
             state, done, ep_reward = env.reset(), False, 0.0
             while not done:
                 action, log_prob, value = self.agent.select_action(state)
-                next_state, reward, done, _ = env.step(action)
-                self.agent.store_transition(state, action, reward, value, log_prob, done)
+                next_state, reward, done, info = env.step(action)
+                # 截断（非真实终止）时把 γ·V(s') 并入奖励再标记 done，等价于对截断点做 bootstrap
+                buffer_reward = reward
+                if info['truncated']:
+                    buffer_reward += config.GAMMA * self.agent.value(next_state)
+                self.agent.store_transition(state, action, buffer_reward, value, log_prob, done)
                 ep_reward += reward
                 state = next_state
                 steps_in_buffer += 1
@@ -96,7 +102,8 @@ class RLTrainer:
                 if val['sharpe_ratio'] > best_val_sharpe:
                     best_val_sharpe, best_episode = val['sharpe_ratio'], episode
                     self.agent.save(config.CHECKPOINT_DIR / "best_model.pth")
-                    flag = ' *best*'
+                    # 空仓夏普为 0：低于 0 的"最佳"模型不如不交易
+                    flag = ' *best*' if best_val_sharpe > 0 else ' *best(仍不如空仓)*'
                 print(f"Ep {episode:4d} | 训练: 年化 {m['annual_return']:>8.2%} 夏普 {m['sharpe_ratio']:>5.2f} "
                       f"回撤 {m['max_drawdown']:>7.2%} | 验证: 年化 {val['annual_return']:>8.2%} "
                       f"夏普 {val['sharpe_ratio']:>5.2f} 回撤 {val['max_drawdown']:>7.2%}{flag}", flush=True)
@@ -107,6 +114,8 @@ class RLTrainer:
 
         print("=" * 80)
         print(f"训练完成！最佳验证夏普: {best_val_sharpe:.3f} (Episode {best_episode})")
+        if best_val_sharpe <= 0:
+            print("⚠ 所有验证评估的夏普都 <= 0（空仓基线），该模型在验证集上不如不交易")
         config.RESULTS_DIR.mkdir(exist_ok=True)
         pd.DataFrame(self.history).to_csv(config.RESULTS_DIR / "training_history.csv", index=False)
         return {'best_val_sharpe': best_val_sharpe, 'best_episode': best_episode}
@@ -114,15 +123,15 @@ class RLTrainer:
     def evaluate(self) -> pd.DataFrame:
         """在验证集和测试集上对比 RL 与基准（测试集只在最后看一次）"""
         rows = []
+        config.RESULTS_DIR.mkdir(exist_ok=True)
         for split, env in [('val', self.val_env), ('test', self.test_env)]:
             rows.append({'split': split, 'strategy': 'RL(PPO)', **run_policy(env, self.agent)})
+            # 保存 RL 在该区间的权益曲线（紧接 run_policy，env 状态仍是 RL 的这一轮）
+            pd.DataFrame({'timestamp': env.equity_timestamps(), 'equity': env.equity_curve}).to_csv(
+                config.RESULTS_DIR / f"equity_{split}.csv", index=False)
+            rows.append({'split': split, 'strategy': '空仓', **run_baseline(env, 'flat')})
             rows.append({'split': split, 'strategy': '等权多头', **run_baseline(env, 'equal_long')})
             rows.append({'split': split, 'strategy': '横截面动量', **run_baseline(env, 'momentum')})
-            # 保存 RL 在该区间的权益曲线
-            run_policy(env, self.agent)
-            ts = list(env.timestamps) + [env.m.index[env.steps[-1] + env.h]]
-            pd.DataFrame({'timestamp': ts, 'equity': env.equity_curve}).to_csv(
-                config.RESULTS_DIR / f"equity_{split}.csv", index=False)
         return pd.DataFrame(rows)
 
 
@@ -162,6 +171,7 @@ def main():
     test_rl = report[(report.split == 'test') & (report.strategy == 'RL(PPO)')].iloc[0]
     print("\n目标达成情况（测试集，样本外）:")
     for name, ok in [
+        ('跑赢空仓（夏普 > 0）', test_rl.sharpe_ratio > 0),
         ('年化收益 >= 100%', test_rl.annual_return >= config.TARGET_ANNUAL_RETURN),
         ('夏普率 >= 3.0', test_rl.sharpe_ratio >= config.TARGET_SHARPE_RATIO),
         ('最大回撤 < 5%', abs(test_rl.max_drawdown) < config.TARGET_MAX_DRAWDOWN),

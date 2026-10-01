@@ -22,7 +22,6 @@ def calculate_volatility(df: pd.DataFrame, period: int = None) -> pd.DataFrame:
         period = config.VOLATILITY_PERIOD
 
     df['volatility'] = df['close'].pct_change().rolling(period).std()
-    df['volatility_rank'] = df['close'].pct_change().rolling(period).std() / df['close']
 
     return df
 
