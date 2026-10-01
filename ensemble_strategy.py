@@ -22,6 +22,7 @@
 持有到 close[t+H]，持有期资金费按真实结算点计入，成本 = 换手 ×(手续费+滑点)，总杠杆 <= MAX_LEVERAGE。
 
 子策略与参数只按训练/验证集选择；测试集只用于事先指定候选的最终评估。
+命令行默认只跑 train,val。测试集（2025-09 之后）和「目标达成」打印都要显式 --evaluate-test，默认关闭。
 """
 import argparse
 import warnings
@@ -51,6 +52,8 @@ RESEARCH_TARGET_VOL = 0.20
 DEFAULT_CONFIG = dict(target_vol=0.045, smooth=0.5, unit_vol=0.10, cost='tiered', min_dqv=50e6, band=0.005,
                       max_gross=None, max_net=0.5, budget=None, decision_hour=DECISION_HOUR_UTC)
 SPLITS = {'train': (None, config.TRAIN_END), 'val': (config.TRAIN_END, config.VAL_END), 'test': (config.VAL_END, None)}
+# 无参数运行只看训练/验证。测试集是 VAL_END（2025-08-31）之后的区间，不进默认值。
+DEFAULT_SPLITS = 'train,val'
 
 
 class Ensemble:
@@ -356,7 +359,34 @@ def metrics(df: pd.DataFrame) -> Dict[str, float]:
     return out
 
 
-def main():
+def selected_splits(splits: str = DEFAULT_SPLITS, evaluate_test: bool = False):
+    """本次要计算的区间。默认 train,val。
+
+    测试集（config.VAL_END 之后，即 2025-09 起）只在 evaluate_test 为真时加入。
+    splits 里写出 test 但没有打开该开关时拒绝，避免沿用旧的默认值再算一遍测试集。
+    「目标达成」打印由调用方同样放在这个开关后面。
+    """
+    names = []
+    for raw in str(splits).split(','):
+        name = raw.strip()
+        if not name:
+            continue
+        if name not in SPLITS:
+            raise ValueError(f"未知区间 {name!r}，可选: {', '.join(SPLITS)}")
+        if name not in names:
+            names.append(name)
+    if 'test' in names and not evaluate_test:
+        raise ValueError(
+            "测试集（2025-09 之后）只在显式传入 --evaluate-test 时计算，目标达成情况也只在那时打印"
+        )
+    if evaluate_test and 'test' not in names:
+        names.append('test')
+    if not names:
+        raise ValueError(f"至少指定一个区间（默认 {DEFAULT_SPLITS}）")
+    return names
+
+
+def main(argv=None):
     d = DEFAULT_CONFIG
     p = argparse.ArgumentParser()
     p.add_argument('--target-vol', type=float, default=d['target_vol'])
@@ -365,14 +395,21 @@ def main():
                    help='风险预算预设；round6 在训练/验证更好但测试集更差（信号衰减 + 换手成本），未取代 round5')
     p.add_argument('--universe', choices=['legacy16', 'dyn16', 'dyn60'], default='dyn60')
     p.add_argument('--cost', choices=['flat', 'tiered'], default=d['cost'])
-    p.add_argument('--splits', default='train,val,test', help='逗号分隔；测试集只在最终评估时加入')
+    p.add_argument('--splits', default=DEFAULT_SPLITS,
+                   help='逗号分隔，默认 train,val。不要把 test 写在这里；测试集用 --evaluate-test')
+    p.add_argument('--evaluate-test', action='store_true',
+                   help='显式评估测试集（2025-09 之后）并打印目标达成情况；默认关闭')
     p.add_argument('--min-dqv', type=float, default=d['min_dqv'], help='最低日成交额（USDT），需动态币池；legacy16 须设 0')
     p.add_argument('--band', type=float, default=d['band'], help='单币不调仓区间（权益占比）')
     p.add_argument('--max-gross', type=float, default=d['max_gross'])
     p.add_argument('--max-net', type=float, default=d['max_net'], help='净敞口上限；负数表示不限')
     p.add_argument('--decision-hour', type=int, default=d['decision_hour'],
                    help='决策 K 线的开盘时刻（UTC 小时）；-1 表示旧决策网格（训练 00:00、验证/测试 04:00）')
-    args = p.parse_args()
+    args = p.parse_args(argv)
+    try:
+        splits = selected_splits(args.splits, args.evaluate_test)
+    except ValueError as exc:
+        p.error(str(exc))
     if args.max_net is not None and args.max_net < 0:
         args.max_net = None
     decision_hour = None if args.decision_hour < 0 else args.decision_hour
@@ -390,7 +427,7 @@ def main():
                      args.preset, decision_hour, args.target_vol)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
-    for split in args.splits.split(','):
+    for split in splits:
         df = ens.run(split)
         df.to_csv(out / f"returns_{split}.csv", index=False)
         rows.append({'split': split, 'preset': args.preset, 'universe': args.universe, 'cost': args.cost,
@@ -407,7 +444,8 @@ def main():
     pd.set_option('display.width', 200)
     print(fmt.to_string(index=False))
 
-    if 'test' not in set(report.split):
+    # 目标对照只跟显式的测试集评估走，无参数运行（以及只跑 train/val）不打印
+    if not args.evaluate_test or 'test' not in set(report.split):
         return
     test = report[report.split == 'test'].iloc[0]
     print("\n目标达成情况（测试集，样本外）:")

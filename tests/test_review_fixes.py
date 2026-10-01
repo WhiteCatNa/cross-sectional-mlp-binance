@@ -1,8 +1,11 @@
 """审查后修复的回归测试（合成数据，不读项目 data/ 或 data_live/，不联网）"""
+import io
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -15,8 +18,9 @@ import config  # noqa: E402
 import config_rl  # noqa: E402
 from accounting import funding_buckets, hold, performance  # noqa: E402
 from data_loader import load_funding_rate  # noqa: E402
+import ensemble_strategy  # noqa: E402
 from ensemble_strategy import (DEFAULT_CONFIG, ROUND6, Ensemble, H, expected_decision_time,  # noqa: E402
-                               result_dir, write_summary)
+                               result_dir, selected_splits, write_summary)
 from universe import DynamicMarket  # noqa: E402
 import paper_trade  # noqa: E402
 
@@ -151,6 +155,69 @@ class TestLiveTiming(unittest.TestCase):
         self.assertAlmostEqual(peak, 1.1, places=12)
         self.assertEqual(paper_trade.paper_equity(df, None), (1.0, 1.0))
 
+
+
+class TestDefaultRunSkipsHeldOutTest(unittest.TestCase):
+    """无参数运行不得计算或打印 2025-09 之后（测试集）的绩效。"""
+
+    def test_selected_splits_keep_test_behind_flag(self):
+        self.assertEqual(selected_splits(), ["train", "val"])
+        self.assertEqual(selected_splits("train,val", evaluate_test=False), ["train", "val"])
+        self.assertEqual(selected_splits("train,val", evaluate_test=True), ["train", "val", "test"])
+        with self.assertRaises(ValueError):
+            selected_splits("train,val,test", evaluate_test=False)
+
+    def test_naming_test_in_splits_exits_without_running(self):
+        def fail_run(*_a, **_k):
+            raise AssertionError("run() should not be called")
+
+        with patch.object(Ensemble, "run", fail_run):
+            with self.assertRaises(SystemExit):
+                ensemble_strategy.main(["--splits", "train,val,test"])
+
+    def test_no_argument_run_does_not_score_after_2025_09(self):
+        start = "2023-06-01"
+        # 行情跨过 2025-09，这样若默认仍跑测试集，输出里一定会出现该区间的决策
+        n_days = (pd.Timestamp("2026-01-15") - pd.Timestamp(start)).days + 1
+        with tempfile.TemporaryDirectory() as raw, tempfile.TemporaryDirectory() as out:
+            data = Path(raw)
+            helpers.simple_symbol(data, "AAAUSDT", n_days=n_days, start=start, drift=0.0002, funding_rate=0.0001)
+            helpers.simple_symbol(data, "BBBUSDT", n_days=n_days, start=start, phase=1.7,
+                                  drift=-0.0001, funding_rate=0.0002)
+            market = DynamicMarket(["AAAUSDT", "BBBUSDT"], data_dir=data)
+            self.assertGreaterEqual(market.index.max(), pd.Timestamp("2025-09-01"))
+
+            calls = []
+            real_run = Ensemble.run
+
+            def spy(self, split, on_step=None):
+                start_end = ensemble_strategy.SPLITS[split] if isinstance(split, str) else split
+                calls.append((split, start_end[0], start_end[1]))
+                return real_run(self, split, on_step=on_step)
+
+            buf = io.StringIO()
+            with patch.object(ensemble_strategy, "DynamicMarket", lambda *a, **k: market), \
+                 patch.object(ensemble_strategy, "OUT_DIR", Path(out)), \
+                 patch.object(Ensemble, "run", spy), \
+                 redirect_stdout(buf):
+                ensemble_strategy.main([])
+
+            text = buf.getvalue()
+            self.assertNotIn("目标达成", text)
+            self.assertNotIn("测试集", text)
+            self.assertEqual([c[0] for c in calls], ["train", "val"])
+            for split, _start, end in calls:
+                self.assertIsNotNone(end)
+                self.assertLessEqual(pd.Timestamp(end), pd.Timestamp("2025-08-31"))
+            files = list(Path(out).rglob("*.csv"))
+            self.assertGreaterEqual(len(files), 1)
+            cutoff = pd.Timestamp("2025-09-01")
+            for path in files:
+                df = pd.read_csv(path)
+                self.assertNotIn("test", set(df["split"]) if "split" in df.columns else set())
+                if "timestamp" in df.columns and len(df):
+                    self.assertLess(pd.to_datetime(df["timestamp"]).max(), cutoff)
+                self.assertFalse(path.name.startswith("returns_test"))
 
 
 class TestMLPDrawdownRule(unittest.TestCase):
