@@ -130,8 +130,8 @@ class TestPaperFundingStale(unittest.TestCase):
             w = np.zeros(market.N)
             w[funded] = 0.15
             w[miss] = -0.10
-            with self.assertLogs("paper_trade", level="WARNING") as logs:
-                _, mult = paper_trade.mark_account_hold(ens, 0, t_to, w)
+            log_path = Path(d) / "paper_trade.log"
+            _, mult = paper_trade.mark_account_hold(ens, 0, t_to, w, log_file=log_path)
             self.assertTrue(np.isfinite(mult),
                             f"at or below 50% NaN must still mark; equity multiple was {mult}")
             block = ens.funding[1:t_to + 1]
@@ -141,7 +141,8 @@ class TestPaperFundingStale(unittest.TestCase):
             ar = ens.settle[t_to] / ens.close[0] - 1.0
             net = float(w @ ar - w @ fund)
             self.assertAlmostEqual(mult, 1.0 + net, places=12)
-            text = "\n".join(logs.output)
+            text = log_path.read_text()
+            self.assertIn("WARNING: 持仓 MISSUSDT 缺少资金费，这些 4h 桶按 0 计入:", text)
             self.assertIn("MISSUSDT", text)
             self.assertIn(str(market.index[1]), text)
             self.assertIn(str(market.index[t_to]), text)
@@ -216,10 +217,12 @@ class TestBelowHalfAlsoMarks(unittest.TestCase):
             self.assertLess(frac, 0.5)
             miss = market.symbols.index("MISSUSDT")
             w = np.array([0.05, -0.05, 0.20])
-            with self.assertLogs("paper_trade", level="WARNING") as logs:
-                _, mult = paper_trade.mark_account_hold(ens, 0, t_to, w)
+            log_path = Path(d) / "paper_trade.log"
+            _, mult = paper_trade.mark_account_hold(ens, 0, t_to, w, log_file=log_path)
             self.assertTrue(np.isfinite(mult), f"equity multiple was {mult}")
-            self.assertIn("MISSUSDT", "\n".join(logs.output))
+            text = log_path.read_text()
+            self.assertIn("WARNING: 持仓 MISSUSDT 缺少资金费，这些 4h 桶按 0 计入:", text)
+            self.assertIn(str(market.index[1]), text)
             self.assertEqual(float(np.nansum(ens.funding[1:t_to + 1, miss])), 0.0)
 
 
