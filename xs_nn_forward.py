@@ -12,7 +12,7 @@ import pandas as pd
 import config_rl as config
 from accounting import BAR
 from download import SYMBOLS
-from ensemble_strategy import ROUND5, Ensemble, metrics
+from ensemble_strategy import RESEARCH_TARGET_VOL, ROUND5, Ensemble, metrics
 from forward_test import FORWARD_START, LIVE
 from universe import DynamicMarket
 from xs_features import build_panel
@@ -44,7 +44,8 @@ def main():
     p = build_panel(m)
     cutoff = pd.Timestamp(FORWARD_START) + BAR          # 研究数据最后一根 K 线的收盘时刻
     span = (FORWARD_START, None)
-    base = Ensemble(m).run(span)
+    tv = RESEARCH_TARGET_VOL      # 前向计划写定时的组合机制（目标波动 20%）；夏普的比较与目标波动基本无关
+    base = Ensemble(m, target_vol=tv).run(span)
     if base.empty:
         print("前向区间还没有完整的持有期")
         return
@@ -54,7 +55,7 @@ def main():
     for v in CANDIDATES:
         signal = xs_nn_study.to_signal(m, p, train_and_score(p, v, cutoff))
         for usage, budget in (('单独', {'xs': 1}), ('round5+该族', {**ROUND5, 'xs': 1})):
-            df = Ensemble(m, budget=budget, signals={'xs': signal}).run(span)
+            df = Ensemble(m, target_vol=tv, budget=budget, signals={'xs': signal}).run(span)
             daily[f'{v}|{usage}'] = df['net'].values
             mt = metrics(df)
             rows.append({'candidate': v, 'usage': usage, 'cum_return': (1 + df['net']).prod() - 1,

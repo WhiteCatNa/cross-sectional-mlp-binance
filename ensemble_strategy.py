@@ -43,8 +43,12 @@ FEE = config.TRADING_FEE + config.SLIPPAGE
 H = config.REBALANCE_INTERVAL
 # 决策 K 线的开盘时刻（UTC）：在这根 K 线收盘（04:00 UTC）时按收盘价调仓，训练/验证/测试/前向/模拟盘都用它
 DECISION_HOUR_UTC = 0
-# 生产配置的唯一来源：Ensemble 的构造默认值、命令行默认值、forward_test / gap_analysis / paper_trade 都取自这里
-DEFAULT_CONFIG = dict(target_vol=0.20, smooth=0.5, unit_vol=0.10, cost='tiered', min_dqv=50e6, band=0.005,
+# 研究阶段（README 里训练/验证/测试与稳健性、差距诊断、神经网络研究的数字）使用的目标波动；复现这些结果的脚本显式传入它
+RESEARCH_TARGET_VOL = 0.20
+# 生产配置的唯一来源：Ensemble 的构造默认值、命令行默认值、forward_test / paper_trade 都取自这里。
+# target_vol 0.045（2026-10-01）：用户要求回撤 10% 以内；在训练/验证集上按事先定的规则（两段最大回撤都 <= 8%、
+# 给样本外留 2 个百分点余量）取最大的目标波动，见 README"低回撤配置"
+DEFAULT_CONFIG = dict(target_vol=0.045, smooth=0.5, unit_vol=0.10, cost='tiered', min_dqv=50e6, band=0.005,
                       max_gross=None, max_net=0.5, budget=None, decision_hour=DECISION_HOUR_UTC)
 SPLITS = {'train': (None, config.TRAIN_END), 'val': (config.TRAIN_END, config.VAL_END), 'test': (config.VAL_END, None)}
 
@@ -301,8 +305,9 @@ class Ensemble:
 def result_dir(universe: str = 'dyn60', cost: str = DEFAULT_CONFIG['cost'], min_dqv: float = DEFAULT_CONFIG['min_dqv'],
                band: float = DEFAULT_CONFIG['band'], max_gross=DEFAULT_CONFIG['max_gross'],
                max_net=DEFAULT_CONFIG['max_net'], preset: str = 'round5',
-               decision_hour=DEFAULT_CONFIG['decision_hour']):
-    """一个配置的结果目录（main() 与 gap_analysis 共用，避免手抄目录名）；旧决策网格的结果带 _grid-legacy 后缀"""
+               decision_hour=DEFAULT_CONFIG['decision_hour'], target_vol: float = DEFAULT_CONFIG['target_vol']):
+    """一个配置的结果目录（main() 与 gap_analysis 共用，避免手抄目录名）；旧决策网格的结果带 _grid-legacy 后缀，
+    目标波动不是研究阶段的 20% 时带 _tv 后缀（研究阶段的目录名保持不变）"""
     tag = f"{universe}_{cost}"
     if min_dqv or band or max_gross or max_net is not None:
         tag += f"_liq{min_dqv / 1e6:g}m_band{band:g}_g{max_gross or config.MAX_LEVERAGE:g}_n{max_net}"
@@ -312,6 +317,8 @@ def result_dir(universe: str = 'dyn60', cost: str = DEFAULT_CONFIG['cost'], min_
         tag += "_grid-legacy"
     elif decision_hour != DECISION_HOUR_UTC:
         tag += f"_h{decision_hour:02d}"
+    if target_vol != RESEARCH_TARGET_VOL:
+        tag += f"_tv{target_vol:g}"
     return OUT_DIR / tag
 
 
@@ -380,7 +387,7 @@ def main():
                    min_dqv=args.min_dqv, band=args.band, max_gross=args.max_gross, max_net=args.max_net,
                    budget=PRESETS[args.preset], decision_hour=decision_hour)
     out = result_dir(args.universe, args.cost, args.min_dqv, args.band, args.max_gross, args.max_net,
-                     args.preset, decision_hour)
+                     args.preset, decision_hour, args.target_vol)
     out.mkdir(parents=True, exist_ok=True)
     rows = []
     for split in args.splits.split(','):

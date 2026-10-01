@@ -28,7 +28,7 @@ import numpy as np
 # one place to look them up; every function also accepts an explicit override.
 # ---------------------------------------------------------------------------
 STALENESS_MAX_HOURS = 12.0          # last bar older than this -> no new orders (update_data fills recent bars via REST, so the last closed bar is at most ~8h old)
-DRAWDOWN_KILL_THRESHOLD = 0.20      # live drawdown from peak equity -> force flat until manual reset
+DRAWDOWN_KILL_THRESHOLD = 0.10      # live drawdown from peak equity -> force flat until manual reset（用户的回撤上限 10%）
 PER_COIN_CAP = 0.20                 # |weight| per symbol
 SANITY_GROSS_MULTIPLE = 2.0         # reject targets whose gross exceeds this multiple of the backtest's typical gross
 
