@@ -27,16 +27,25 @@ MLP_EPOCHS = 100
 MLP_BATCH_SIZE = 256
 TRAIN_TEST_SPLIT = 0.8
 
+# 横截面注意力模型参数（strategy.py --model attention）
+ATTN_D_MODEL = 32  # 每个币的表示维度
+ATTN_HEADS = 4  # 注意力头数
+ATTN_LAYERS = 1  # 自注意力层数
+ATTN_DROPOUT = 0.1
+ATTN_EPOCHS = 60
+ATTN_BATCH_SIZE = 256  # 每批的时点数（每个时点含全部币）
+
 # 仓位参数
 MAX_POSITION_SIZE = 0.15  # 单品种最大仓位 15%
 TARGET_VOLATILITY = 0.20  # 年化波动率目标 20%
-KELLY_FRACTION = 0.5  # Kelly 公式折扣
 MAX_LEVERAGE = 3  # 最大杠杆
 
 # 风控参数
 STOP_LOSS_PCT = 0.03  # 单品种止损 3%
 MAX_DRAWDOWN_LIMIT = 0.05  # 组合最大回撤限制 5%
-POSITION_REDUCE_THRESHOLD = 0.04  # 回撤达到 4% 时减仓
+POSITION_REDUCE_THRESHOLD = 0.04  # 回撤达到 4% 时减仓（仅 DRAWDOWN_DELEVER=True 时生效）
+DRAWDOWN_DELEVER = False  # 回撤减仓规则默认关闭：回撤按历史最高点计算，只在创新高时复位，
+                          # 样本外 87% 的时间仓位被压到 20%，等于长期 0.2 倍仓位
 REBALANCE_INTERVAL = 6  # 每 6 根 K 线（1天）调仓一次
 
 # 回测参数

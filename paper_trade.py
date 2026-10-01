@@ -1,0 +1,211 @@
+"""每日模拟盘运行器（组合策略，币安 U 本位永续）
+
+每次运行：
+  1. 刷新 data_live/（导入 update_data.main()，不开子进程；--skip-update 跳过）
+  2. 用生产配置（ensemble_strategy.DEFAULT_CONFIG，60 币动态币池）构建组合
+  3. 在回测网格上作出最新决策（Ensemble.latest_decision）：回放全部历史决策，并在最后一个网格点 t* 上决策，
+     平滑与不调仓区间的状态与连续回测完全一致
+  4. 风控：数据是否跟上墙上时钟、回撤熔断（从模拟盘开始那天起算）、单币 / 总杠杆 / 净敞口上限、总杠杆合理性检查
+  5. 写状态文件（JSON）和订单文件（CSV），输出都在 results/paper/
+
+不调用任何交易所下单接口，也不需要密钥：只读取本地行情（由 update_data 通过公开接口更新）并写本地文件。
+订单里的 delta_weight 以模拟组合自身漂移后的仓位为基准；接实盘时应改为与交易所的实际持仓比较。
+"""
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pandas as pd
+
+import config_rl as config
+import risk
+from download import SYMBOLS
+from ensemble_strategy import DEFAULT_CONFIG, Ensemble, expected_decision_time
+from universe import DynamicMarket
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+LIVE_DATA_DIR = PROJECT_ROOT / "data_live"
+OUT_DIR = config.RESULTS_DIR / "paper"
+STATE_FILE = OUT_DIR / "state.json"
+ORDERS_FILE = OUT_DIR / "orders.csv"
+LOG_FILE = OUT_DIR / "paper_trade.log"
+
+DEFAULT_STATE = {
+    "paper_start": None,            # 第一次运行的决策 K 线；回撤熔断从这里起算
+    "last_decision_bar": None, "last_decision_time": None,
+    "positions": {}, "target_weights": {}, "equity": 1.0, "peak_equity": 1.0,
+    "kill_switch_active": False, "updated_at": None,
+}
+
+
+def build_market(data_dir: Path = LIVE_DATA_DIR) -> DynamicMarket:
+    return DynamicMarket(SYMBOLS, data_dir=data_dir)
+
+
+def build_ensemble(market: DynamicMarket, **overrides) -> Ensemble:
+    """生产配置 = Ensemble 的默认参数（ensemble_strategy.DEFAULT_CONFIG）；overrides 只用于测试"""
+    return Ensemble(market, **overrides)
+
+
+def latest_grid_decision(ens: Ensemble) -> dict:
+    """网格上的最新决策（见 Ensemble.latest_decision），附带 full_df（已完成持有期的历史决策）与网格自检"""
+    d = ens.latest_decision(None)
+    return {
+        "t_star": d["t"], "timestamp": d["timestamp"], "weights": d["weights"], "positions": d["positions"],
+        "eligible": d["eligible"], "full_df": d["history"],
+        "on_grid_ok": bool(pd.Timestamp(d["timestamp"]).hour == DEFAULT_CONFIG["decision_hour"]),
+    }
+
+
+def load_state(path: Path = STATE_FILE) -> dict:
+    if not path.exists():
+        return dict(DEFAULT_STATE)
+    with open(path) as f:
+        state = json.load(f)
+    return {**DEFAULT_STATE, **state}
+
+
+def save_state(state: dict, path: Path = STATE_FILE) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump(state, f, indent=2, default=str)
+    tmp.replace(path)  # POSIX 上是原子替换
+
+
+def build_orders(symbols, positions_before: np.ndarray, target_after: np.ndarray) -> pd.DataFrame:
+    positions_before, target_after = np.asarray(positions_before, float), np.asarray(target_after, float)
+    delta = target_after - positions_before
+    side = np.where(delta > 1e-9, "BUY", np.where(delta < -1e-9, "SELL", "FLAT"))
+    df = pd.DataFrame({"symbol": symbols, "side": side, "target_weight": target_after, "delta_weight": delta})
+    keep = (df["target_weight"].abs() > 1e-6) | (df["delta_weight"].abs() > 1e-6)
+    return df.loc[keep].reset_index(drop=True)
+
+
+def write_orders(df: pd.DataFrame, path: Path = ORDERS_FILE) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(path, index=False)
+
+
+def refresh_data(skip: bool = False) -> None:
+    """导入并调用 update_data.main()；临时替换 sys.argv，避免本脚本的参数被 update_data 的 argparse 误读"""
+    if skip:
+        return
+    import update_data
+    old_argv = sys.argv
+    try:
+        sys.argv = ["update_data.py", "--no-tradfi"]
+        update_data.main()
+    finally:
+        sys.argv = old_argv
+
+
+def _log(msg: str, log_file: Optional[Path]) -> None:
+    line = f"{datetime.now(timezone.utc).isoformat()}  {msg}"
+    print(line)
+    if log_file is not None:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        with open(log_file, "a") as f:
+            f.write(line + "\n")
+
+
+def paper_equity(full_df: pd.DataFrame, paper_start) -> tuple:
+    """模拟盘自开始以来的权益与峰值（只统计 paper_start 及之后、持有期已结束的决策）"""
+    if paper_start is None or full_df.empty:
+        return 1.0, 1.0
+    net = full_df.loc[pd.to_datetime(full_df["timestamp"]) >= pd.Timestamp(paper_start), "net"].values
+    if len(net) == 0:
+        return 1.0, 1.0
+    eq = np.concatenate([[1.0], np.cumprod(1 + net)])
+    return float(eq[-1]), float(eq.max())
+
+
+def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orders_path: Path = ORDERS_FILE,
+             log_file: Optional[Path] = LOG_FILE, skip_update: bool = False, reset_kill_switch: bool = False,
+             now: Optional[pd.Timestamp] = None) -> dict:
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    refresh_data(skip=skip_update)
+
+    market = build_market(data_dir)
+    ens = build_ensemble(market)
+    decision = latest_grid_decision(ens)
+    symbols = market.symbols
+    state = load_state(state_path)
+
+    if not decision["on_grid_ok"]:
+        _log(f"WARNING: 决策 K 线 {decision['timestamp']} 不在 {DEFAULT_CONFIG['decision_hour']:02d}:00 UTC 网格上", log_file)
+
+    if reset_kill_switch and state.get("kill_switch_active"):
+        _log("手动复位：清除回撤熔断", log_file)
+        state["kill_switch_active"] = False
+        save_state(state, state_path)
+
+    stale = risk.check_staleness(market.index[-1], now)
+    expected = expected_decision_time(now, DEFAULT_CONFIG["decision_hour"])
+    _log(f"最后一根 K 线 {market.index[-1]}（{stale['age_hours']:.1f} 小时前）；决策 K 线 {decision['timestamp']}"
+         f"（t*={decision['t_star']}）；按当前时间应有的决策 K 线 {expected}", log_file)
+
+    if state.get("last_decision_time") == str(decision["timestamp"]):
+        _log("自上次运行以来没有新的网格决策，不更新订单和状态", log_file)
+        return {"status": "no_new_decision", "decision": decision, "stale": stale}
+
+    if decision["timestamp"] < expected or stale["stale"]:
+        _log(f"数据过期：决策 K 线 {decision['timestamp']} 早于应有的 {expected}，本次不下单（先检查 update_data）", log_file)
+        return {"status": "stale_data", "decision": decision, "stale": stale}
+
+    paper_start = state.get("paper_start") or str(decision["timestamp"])
+    equity, peak_equity = paper_equity(decision["full_df"], paper_start)
+    ks = risk.check_drawdown_kill_switch(equity, peak_equity, state.get("kill_switch_active", False))
+    target = decision["weights"].copy()
+    if ks["active"]:
+        _log(f"回撤熔断已触发（模拟盘回撤 {ks['drawdown']:.1%}）：目标仓位清零，直到手动复位", log_file)
+        target = np.zeros_like(target)
+
+    # 纵深防御：平滑与不调仓区间会混入漂移后的旧仓位，净敞口可能略超上限（回测里训练集最高 0.524、验证集 0.9% 的天数超出），
+    # 这里在写出订单前再按上限收紧一次
+    target = risk.apply_position_caps(target, per_coin_cap=risk.PER_COIN_CAP, gross_cap=config.MAX_LEVERAGE,
+                                      net_cap=DEFAULT_CONFIG["max_net"])
+
+    full_df = decision["full_df"]
+    typical_gross = float(full_df["gross"].mean()) if len(full_df) else float(np.abs(target).sum())
+    sanity = risk.sanity_check_gross(target, typical_gross or 1.0)
+    if not sanity["ok"]:
+        _log(f"合理性检查未通过：总杠杆 {sanity['gross']:.2f} 超过 {sanity['limit']:.2f}"
+             f"（历史平均 {typical_gross:.2f} 的 {risk.SANITY_GROSS_MULTIPLE} 倍），拒绝写出订单", log_file)
+        return {"status": "sanity_failed", "decision": decision, "sanity": sanity}
+
+    orders = build_orders(symbols, decision["positions"], target)
+    write_orders(orders, orders_path)
+    new_state = {
+        "paper_start": paper_start,
+        "last_decision_bar": int(decision["t_star"]), "last_decision_time": str(decision["timestamp"]),
+        "positions": dict(zip(symbols, target.tolist())), "target_weights": dict(zip(symbols, target.tolist())),
+        "equity": equity, "peak_equity": peak_equity, "kill_switch_active": bool(ks["active"]),
+        "updated_at": now.isoformat(),
+    }
+    save_state(new_state, state_path)
+    _log(f"写出 {len(orders)} 条订单 -> {orders_path}；模拟盘权益 {equity:.4f} 峰值 {peak_equity:.4f} "
+         f"回撤 {ks['drawdown']:.2%}；总杠杆 {np.abs(target).sum():.2f} 净敞口 {target.sum():+.2f}", log_file)
+    return {"status": "ok", "decision": decision, "orders": orders, "state": new_state}
+
+
+def main(argv=None) -> dict:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data-dir", default=str(LIVE_DATA_DIR), help="行情目录（默认 data_live/）")
+    ap.add_argument("--state-file", default=str(STATE_FILE))
+    ap.add_argument("--orders-file", default=str(ORDERS_FILE))
+    ap.add_argument("--log-file", default=str(LOG_FILE))
+    ap.add_argument("--skip-update", action="store_true", help="不先刷新 data_live/（调试 / 离线运行）")
+    ap.add_argument("--reset-kill-switch", action="store_true", help="手动清除回撤熔断")
+    args = ap.parse_args(argv)
+    return run_once(data_dir=Path(args.data_dir), state_path=Path(args.state_file),
+                    orders_path=Path(args.orders_file), log_file=Path(args.log_file),
+                    skip_update=args.skip_update, reset_kill_switch=args.reset_kill_switch)
+
+
+if __name__ == "__main__":
+    main()

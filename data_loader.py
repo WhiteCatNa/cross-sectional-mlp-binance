@@ -1,9 +1,9 @@
 """数据加载与预处理"""
 import pandas as pd
-import numpy as np
 from pathlib import Path
 from typing import Dict, List
 import config
+from accounting import funding_buckets
 
 
 def load_klines(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataFrame:
@@ -21,7 +21,9 @@ def load_klines(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataFrame:
 
 
 def load_funding_rate(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataFrame:
-    """加载资金费率数据"""
+    """资金费按 4h K 线桶归集（与 universe.DynamicMarket 同一实现，见 accounting.funding_buckets）：
+    funding_settle = 桶内结算之和（记账用），funding_rate = 桶内最后一次费率（特征用）。
+    旧版按整点精确匹配 K 线，会丢掉 2h/4h 结算周期里不在 4h 整点上的结算"""
     file = data_dir / f"{symbol}_funding.csv.gz"
     if not file.exists():
         return pd.DataFrame()
@@ -30,12 +32,11 @@ def load_funding_rate(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataF
     if df.empty:
         return pd.DataFrame()
 
-    # calc_time 带毫秒级偏移（如 00:00:00.002），取整到小时才能与 K 线对齐
-    df['timestamp'] = pd.to_datetime(df['calc_time'], unit='ms').dt.floor('h')
-    df = df.set_index('timestamp')
-    df['funding_rate'] = df['last_funding_rate'].astype(float)
-    df = df[~df.index.duplicated(keep='last')]
-    return df[['funding_rate']]
+    t, r = df['calc_time'].values, df['last_funding_rate'].values
+    out = pd.DataFrame({'funding_rate': funding_buckets(t, r, how='last'),
+                        'funding_settle': funding_buckets(t, r, how='sum')})
+    out.index.name = 'timestamp'
+    return out
 
 
 def load_all_data() -> Dict[str, pd.DataFrame]:
@@ -48,10 +49,9 @@ def load_all_data() -> Dict[str, pd.DataFrame]:
 
         funding = load_funding_rate(symbol)
         if not funding.empty:
-            # 将资金费率合并到 K 线数据（8h 一次，前向填充）
+            # 合并到 K 线：结算之和用于资金费成本（无结算的 K 线为 0），最近一次费率前向填充作为特征
             klines = klines.join(funding, how='left')
-            # 标记真实结算时点（用于资金费成本），再前向填充作为特征
-            klines['funding_settle'] = klines['funding_rate'].fillna(0.0)
+            klines['funding_settle'] = klines['funding_settle'].fillna(0.0)
             klines['funding_rate'] = klines['funding_rate'].ffill()
         else:
             klines['funding_rate'] = 0.0

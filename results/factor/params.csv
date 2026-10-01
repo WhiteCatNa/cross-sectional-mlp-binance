@@ -1,0 +1,11 @@
+,value
+top_k,4
+buffer,4
+target_vol,0.2
+vol_lookback_days,30
+max_gross,1.0
+gross_band,0.1
+signal,volatility
+fee,0.0004
+slippage,0.0005
+horizon,6

@@ -1,6 +1,4 @@
 """快速测试：数据加载和特征工程"""
-import numpy as np
-import pandas as pd
 from data_loader import load_all_data, align_dataframes, calculate_returns
 from features import build_feature_matrix
 
