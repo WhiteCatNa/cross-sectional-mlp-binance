@@ -32,7 +32,7 @@ import xs_seq_models
 
 OUT = config.RESULTS_DIR / "xs_seq2seq"
 STUDY_TV = 0.045                      # 生产配置的目标波动，显式固定，以后改默认值不影响这里记录的结果
-VARIANTS = xs_seq_models.MODELS
+VARIANTS = ('lstm_s2s', 'tft', 'stec_tft')   # 第一轮预注册的三个变体（stecformer 见 xs_seq_combo.py）
 PRIMARY = 'stec_tft'                  # 唯一参与采用判断的变体；其余是消融对照
 SEEDS = 5
 REPLACE = {'trend': 1, 'carry': 1, 'xs': 1}
@@ -64,6 +64,7 @@ def _job(args):
 
 def walk_forward(data: dict, jobs: list, workers: int):
     B, N = data['mask'].shape
+    variants = list(dict.fromkeys(j[0] for j in jobs))
     preds = {}
     t0 = time.time()
     with ProcessPoolExecutor(workers, initializer=_init, initargs=(data,)) as ex:
@@ -74,8 +75,8 @@ def walk_forward(data: dict, jobs: list, workers: int):
             preds[(kind, i)][3].append(epochs)
             if k % 10 == 0 or k == len(jobs):
                 print(f"  {k}/{len(jobs)} 个训练完成（已用 {time.time() - t0:.0f}s）", flush=True)
-    scores = {v: np.full((B, N), np.nan) for v in VARIANTS}
-    paths = {v: np.full((B, N, HORIZON), np.nan) for v in VARIANTS}
+    scores = {v: np.full((B, N), np.nan) for v in variants}
+    paths = {v: np.full((B, N, HORIZON), np.nan) for v in variants}
     epochs = []
     for (kind, i), (rows, sc, pa, ep) in preds.items():
         scores[kind][rows] = xs_models.ensemble_scores(sc)
@@ -119,36 +120,32 @@ def portfolio(m, p, scores: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def decide(port: pd.DataFrame) -> str:
+def decide(port: pd.DataFrame, primary: str = PRIMARY) -> str:
+    """预注册的七条判定（只对 primary 一个信号）"""
     get = lambda v, u, per, k: float(port[(port.variant == v) & (port.usage == u) & (port.period == per)][k].iloc[0])
     checks = []
     for per, label in (('train_oos', '训练期样本外'), ('val', '验证期')):
-        solo, xm = get(PRIMARY, '独立', per, 'sharpe'), get('xsmom 独立', '对照', per, 'sharpe')
+        solo, xm = get(primary, '独立', per, 'sharpe'), get('xsmom 独立', '对照', per, 'sharpe')
         checks.append((f'{label}独立净夏普 > max(横截面动量族, 0)', solo > max(xm, 0.0), f'{solo:.2f} vs {xm:.2f}'))
     for per, label in (('train_oos', '训练期样本外'), ('val', '验证期')):
-        r, b = get(PRIMARY, '替换 xsmom', per, 'sharpe'), get('round5', '对照', per, 'sharpe')
+        r, b = get(primary, '替换 xsmom', per, 'sharpe'), get('round5', '对照', per, 'sharpe')
         checks.append((f'{label}：替换后组合夏普 > round5', r > b, f'{r:.2f} vs {b:.2f}'))
     for per, label in (('train_oos', '训练期样本外'), ('val', '验证期')):
-        dd = get(PRIMARY, '替换 xsmom', per, 'mdd')
+        dd = get(primary, '替换 xsmom', per, 'mdd')
         checks.append((f'{label}：替换后最大回撤 ≤ 8%', abs(dd) <= 0.08, f'{dd:.1%}'))
-    r, b = get(PRIMARY, '替换 xsmom', 'train_oos', 'dd_per_vol'), get('round5', '对照', 'train_oos', 'dd_per_vol')
+    r, b = get(primary, '替换 xsmom', 'train_oos', 'dd_per_vol'), get('round5', '对照', 'train_oos', 'dd_per_vol')
     checks.append(('训练期样本外：替换后 回撤/波动 ≤ round5', r <= b, f'{r:.2f} vs {b:.2f}'))
     adopt = all(ok for _, ok, _ in checks)
-    lines = ["# 预注册规则下的结论（只判断 stec_tft）", "", "| 条件 | 结果 | 数值 |", "|---|---|---|"]
+    lines = [f"# 预注册规则下的结论（只判断 {primary}）", "", "| 条件 | 结果 | 数值 |", "|---|---|---|"]
     lines += [f"| {n} | {'✓' if ok else '✗'} | {v} |" for n, ok, v in checks]
     lines += ["", f"结论：**{'采用为前向跟踪候选' if adopt else '不采用'}**" +
               ("（满 180 天再判断，之前不改生产配置）" if adopt else "（至少一条不满足）")]
     return "\n".join(lines)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--timing', action='store_true', help='只训练 stec_tft 最后一个重训时点的 1 个种子并报告用时')
-    ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
-    args = ap.parse_args()
-
+def prepare():
+    """载入行情（截断在 VAL_END）并准备走步所需的全部数组"""
     from download import SYMBOLS
-    t0 = time.time()
     m = DynamicMarket(SYMBOLS, end=config.VAL_END, extras=True)
     p = build_panel(m)
     F = step_features(p)
@@ -158,6 +155,18 @@ def main():
     splits = [split_rows(p, r, HORIZON) for r in REFITS]
     pred_rows = [predict_rows(p, i) for i in range(len(REFITS))]
     data = {'F': F, 'mask': p.mask, 'Yz': Yz, 'splits': splits, 'pred_rows': pred_rows}
+    return m, p, Y, data
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--timing', action='store_true', help='只训练 stec_tft 最后一个重训时点的 1 个种子并报告用时')
+    ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    args = ap.parse_args()
+
+    t0 = time.time()
+    m, p, Y, data = prepare()
+    F, Yz, splits = data['F'], data['Yz'], data['splits']
     print(f"序列输入 {F.shape}（决策日 × 币 × 通道），每条序列 {SEQ_LEN} 步，预测未来 {HORIZON} 天；用时 {time.time() - t0:.1f}s")
 
     if args.timing:
