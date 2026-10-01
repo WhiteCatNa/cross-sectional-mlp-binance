@@ -2,14 +2,15 @@
 
     python xs_sharpe_study.py                      # 4 个变体 × 8 个重训时点 × 5 个种子（多进程），写结果
     python xs_sharpe_study.py --quick              # 冒烟：第一个重训时点、1 个种子，不写结果
-    python xs_sharpe_study.py --check-consistency  # 固定打分：损失里模拟的逐日净收益 vs LinearSignalEnsemble 部署回测，不写结果
+    python xs_sharpe_study.py --check-consistency  # 固定打分：损失里模拟的逐日净收益 vs LinearSignalEnsemble 部署回测
+                                                   # （单族独立与 round5 + 该族两种），不写结果
 
 行情截断在 VAL_END，测试集数据不载入。完整运行输出 results/xs_sharpe/：
     scores_<变体>.csv.gz   走步样本外打分（行 = 决策日，列 = 币）
     diagnostics.csv        秩相关、前后 30% 多空毛收益（xs_nn_study.diagnostics 口径，无成本）
     ensemble.csv           接入组合机制后的净收益：独立、round5 + 该族、round5 本身；deploy 列为 linear / rank
     training.csv           每次训练的样本数、早停步数与内部验证损失
-    decision.md            按预注册规则的选择与采用结论
+    decision.md            按预注册规则的选择与采用结论，附早停步数分布与解读注意事项
 """
 import argparse
 import os
@@ -45,13 +46,13 @@ def _init(state):
 
 def _job(args):
     variant, i, seed = args
-    p, trade, cov, base = _S['p'], _S['trade'], _S['cov'], _S['base']
+    p, trade, cov, r5 = _S['p'], _S['trade'], _S['cov'], _S['r5']
     refit = REFITS[i]
     tr, va = xs_sharpe.split_rows_min(p, refit, 1)
     assert (p.label_end[1][np.r_[tr, va]] <= refit).all()       # 只用标签在重训时点之前完全可知的日期
     t0 = time.time()
-    fit = xs_sharpe.fit_variant(variant, xs_sharpe.block(p, trade, cov, tr, base),
-                                xs_sharpe.block(p, trade, cov, va, base), seed=seed)
+    fit = xs_sharpe.fit_variant(variant, xs_sharpe.block(p, trade, cov, tr, r5),
+                                xs_sharpe.block(p, trade, cov, va, r5), seed=seed)
     rows = predict_rows(p, i)
     return variant, i, seed, rows, fit(p.X[rows], p.mask[rows]), dict(fit.info, n_tr=len(tr), n_va=len(va),
                                                                        sec=time.time() - t0)
@@ -134,7 +135,30 @@ def decide(ens: pd.DataFrame, n_tests: int = N_TESTS) -> str:
     return "\n".join(lines)
 
 
+def interpretation_notes(info: pd.DataFrame) -> str:
+    """decision.md 的附注（预注册变更记录 1）：早停步数分布与解读结论时的局限，不影响上面的判定"""
+    q = info.groupby('variant')['best_step'].describe(percentiles=[0.1, 0.5, 0.9])
+    q['≤20 步的比例'] = info.groupby('variant')['best_step'].apply(lambda x: (x <= 20).mean())
+    lines = ["", "## 解读注意（不影响判定）", "",
+             "早停步数（每个变体 × 重训时点 × 种子一次训练；内部验证段 90 天的年化夏普标准误约 2.0，"
+             "早停很早的种子接近初始化网络）：", "",
+             "| 变体 | 次数 | 均值 | p10 | 中位数 | p90 | ≤20 步的比例 |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {v} | {r['count']:.0f} | {r['mean']:.0f} | {r['10%']:.0f} | {r['50%']:.0f} | {r['90%']:.0f} | "
+              f"{r['≤20 步的比例']:.0%} |" for v, r in q.iterrows()]
+    lines += ["",
+              "- sharpe_lin 不做 vol-scaling，是\"不模拟部署缩放\"的消融对照：它的训练目标与部署净收益的逐日相关约 0.93~0.97"
+              "（其余变体约 0.999），它的胜负不能归因到\"部署一致\"。",
+              "- 若结论是不采用，分不清是部署口径的问题还是早停噪声（见上表）造成的。",
+              "- 验证期不是干净的留出集：研究动机来自上次在验证期的失败，运行前也已看到一致性检查与冒烟诊断的数字"
+              "（见预注册变更记录 1）。"]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- 损失模拟 vs 部署回测
+def _sharpe(x) -> float:
+    return float(x.mean() / x.std() * np.sqrt(365))
+
+
 def consistency(m, p, trade, cov, score: np.ndarray, name: str, band: float = None) -> list:
     """固定打分 score [B, N]：每个评估区间上，LinearSignalEnsemble(budget={'xs': 1}) 部署回测的逐日净收益
     vs 损失里模拟的逐日净收益（同一批决策日、同一起点 exec_0 = w_0）。
@@ -144,22 +168,20 @@ def consistency(m, p, trade, cov, score: np.ndarray, name: str, band: float = No
     for period, span in PERIODS.items():
         dep = LinearSignalEnsemble(m, target_vol=RESEARCH_TARGET_VOL, budget={'xs': 1},
                                    signals={'xs': to_signal(m, p, score)}, **kw).run(span)
-        pos = pd.Index(p.timestamps).get_indexer(pd.DatetimeIndex(dep['timestamp']))
-        assert (pos >= 0).all() and (np.diff(pos) == 1).all(), "部署决策日应是连续的面板行"
-        t = lambda a, dt=torch.float32: torch.as_tensor(np.ascontiguousarray(a), dtype=dt)
-        args = (t(score[pos]), t(trade[pos], torch.bool), t(p.fwd[1][pos]), t(p.cost[pos]), t(cov[pos]))
+        pos = _rows(p, dep)
+        args = _sim_args(p, trade, cov, score, pos)
         d_net = dep['net'].values
         d_gross = d_net + dep['cost'].values
         row = {'scores': name, 'period': period, 'band': DEFAULT_CONFIG['band'] if band is None else band,
                'days': len(pos),
-               'deploy_sharpe': d_net.mean() / d_net.std() * np.sqrt(365),
+               'deploy_sharpe': _sharpe(d_net),
                'deploy_turnover': dep['turnover'].mean(), 'deploy_cost_yr': dep['cost'].mean() * 365}
         with torch.no_grad():
             for tag, vt in (('vs', RESEARCH_TARGET_VOL), ('lin', None)):
                 net, gross, c, to = (x.double().numpy() for x in xs_sharpe.simulate_net(*args, vol_target=vt,
                                                                                          parts=True))
                 row[f'{tag}_corr'] = float(np.corrcoef(net, d_net)[0, 1])
-                row[f'{tag}_sim_sharpe'] = net.mean() / net.std() * np.sqrt(365)
+                row[f'{tag}_sim_sharpe'] = _sharpe(net)
                 if tag == 'vs':
                     row.update({'vs_gross_corr': float(np.corrcoef(gross, d_gross)[0, 1]),
                                 'vs_mean_abs_diff': float(np.abs(net - d_net).mean()),
@@ -170,19 +192,61 @@ def consistency(m, p, trade, cov, score: np.ndarray, name: str, band: float = No
     return rows
 
 
-def check_consistency(m, p, trade, cov) -> pd.DataFrame:
+def consistency_combo(m, p, trade, cov, r5, base, score: np.ndarray, name: str) -> list:
+    """sharpe_combo 的目标 vs 部署的 round5 + 该族（LinearSignalEnsemble(budget={**ROUND5, 'xs': 1})，生产不调仓区间）：
+    sim = 现在的损失（损失里模拟四族组合）；eqrisk = 变更前的等风险目标 net/std(net) + base/std(base)（只作对照）"""
+    rows = []
+    for period, span in PERIODS.items():
+        dep = LinearSignalEnsemble(m, target_vol=RESEARCH_TARGET_VOL, budget={**ROUND5, 'xs': 1},
+                                   signals={'xs': to_signal(m, p, score)}).run(span)
+        pos = _rows(p, dep)
+        args = _sim_args(p, trade, cov, score, pos)
+        d_net = dep['net'].values
+        with torch.no_grad():
+            net, gross, c, to = (x.double().numpy() for x in xs_sharpe.simulate_net(
+                *args, vol_target=xs_sharpe.UNIT_VOL, r5=torch.as_tensor(r5[pos]), parts=True))
+            solo = xs_sharpe.simulate_net(*args, vol_target=xs_sharpe.UNIT_VOL).double().numpy()
+        b = base[pos]
+        eq = solo / solo.std() + b / b.std()
+        rows.append({'scores': name, 'period': period, 'days': len(pos), 'deploy_sharpe': _sharpe(d_net),
+                     'sim_corr': float(np.corrcoef(net, d_net)[0, 1]), 'sim_sharpe': _sharpe(net),
+                     'sim_mean_abs_diff': float(np.abs(net - d_net).mean()),
+                     'deploy_turnover': dep['turnover'].mean(), 'sim_turnover': to.mean(),
+                     'deploy_cost_yr': dep['cost'].mean() * 365, 'sim_cost_yr': c.mean() * 365,
+                     'eqrisk_corr': float(np.corrcoef(eq, d_net)[0, 1]), 'eqrisk_sharpe': _sharpe(eq)})
+    return rows
+
+
+def _rows(p, dep) -> np.ndarray:
+    pos = pd.Index(p.timestamps).get_indexer(pd.DatetimeIndex(dep['timestamp']))
+    assert (pos >= 0).all() and (np.diff(pos) == 1).all(), "部署决策日应是连续的面板行"
+    return pos
+
+
+def _sim_args(p, trade, cov, score, pos):
+    t = lambda a, dt=torch.float32: torch.as_tensor(np.ascontiguousarray(a), dtype=dt)
+    return t(score[pos]), t(trade[pos], torch.bool), t(p.fwd[1][pos]), t(p.cost[pos]), t(cov[pos])
+
+
+def check_consistency(m, p, trade, cov, r5, base):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
         sets = {'orig_sharpe_net_h1': load_orig(p),
                 'mom28': np.where(p.mask, p.feature('r_28d'), np.nan)}
-    rows = []
+    rows, combo = [], []
     for name, s in sets.items():
         for band in (None, 0.0):
             rows += consistency(m, p, trade, cov, s, name, band)
-    return pd.DataFrame(rows)
+        combo += consistency_combo(m, p, trade, cov, r5, base, s, name)
+    return pd.DataFrame(rows), pd.DataFrame(combo)
 
 
 # ---------------------------------------------------------------- 主流程
+def load_market():
+    from download import SYMBOLS
+    return DynamicMarket(SYMBOLS, end=config.VAL_END, extras=True)          # 测试集数据不载入
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--quick', action='store_true', help='冒烟：第一个重训时点、1 个种子，不写结果')
@@ -191,23 +255,24 @@ def main():
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
     args = ap.parse_args()
 
-    from download import SYMBOLS
     t0 = time.time()
-    m = DynamicMarket(SYMBOLS, end=config.VAL_END, extras=True)        # 测试集数据不载入
+    m = load_market()
     p = build_panel(m)
     trade, cov = xs_sharpe.deploy_context(m, p)
+    r5 = xs_sharpe.round5_unit_weights(m, p, trade)
     print(f"面板 {p.X.shape}（决策日 × 币 × 特征），{p.timestamps[0]:%Y-%m-%d} ~ {p.timestamps[-1]:%Y-%m-%d}；"
           f"可交易（mask ∩ E）{trade.sum()} / mask {p.mask.sum()}，用时 {time.time() - t0:.1f}s")
     pd.set_option('display.width', 240)
 
     if args.check_consistency:
-        res = check_consistency(m, p, trade, cov)
+        res, combo = check_consistency(m, p, trade, cov, r5, xs_sharpe.round5_returns(m, p, config.VAL_END))
         print("\n损失模拟 vs LinearSignalEnsemble(budget={'xs': 1}) 部署回测（逐日净收益）:")
         print(res.round(4).to_string(index=False))
+        print("\ncombo 损失模拟 vs LinearSignalEnsemble(budget={**ROUND5, 'xs': 1}) 部署回测（逐日净收益，生产不调仓区间）:")
+        print(combo.round(4).to_string(index=False))
         return
 
-    base = xs_sharpe.round5_returns(m, p, config.VAL_END)
-    state = {'p': p, 'trade': trade, 'cov': cov, 'base': base}
+    state = {'p': p, 'trade': trade, 'cov': cov, 'r5': r5}
     n_refits = 1 if args.quick else len(REFITS)
     seeds = 1 if args.quick else SEEDS
     print(f"走步训练：{len(VARIANTS)} 个变体 × {n_refits} 个重训时点 × {seeds} 个种子，{args.workers} 个进程")
@@ -242,7 +307,7 @@ def main():
             'solo_avg_turnover', 'solo_cost_per_year', 'combo_sharpe_ratio', 'round5_sharpe_ratio', 'corr_with_round5']
     print("\n接入组合机制（含成本、资金费、平滑、不调仓区间）:")
     print(ens[cols].round(3).to_string(index=False))
-    decision = decide(ens)
+    decision = decide(ens) + "\n" + interpretation_notes(info)
     (OUT / "decision.md").write_text(decision + "\n")
     print("\n" + decision)
     print(f"\n总用时 {time.time() - t0:.0f}s，结果在 {OUT}")
