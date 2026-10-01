@@ -18,8 +18,10 @@
 - 退市：这一根以及数据集最后一根上，别的币仍有价格；这只币的价格没有再回来；
   到本段终点，距离最后一笔有效收盘已超过 universe.MAX_GAP 根（6 根 = 24 小时，同一个常数，不另调）。
   用 settle 上的最后成交价结算。仓位留在本轮订单里，按目标权重平掉。
-- 暂时缺失：这一根上整段市场都没有价格（行情整体还没到），或这只币的价格以后还会回来、现在只是一个洞。
-  拒绝记账，不写订单，不推进记账检查点。连续拒绝次数写在状态文件旁边的 sidecar。
+- 暂时缺失，只看本次要标记到的最后一根 t_to：这一根上整段市场都没有价格（行情还没到）才拒绝。
+  中间某一段的起点收盘价因为历史上的长缺口是 NaN（例如 2022-04-02 那种不会再补的 12 根洞），
+  而 t_to 已经有价格时，这段的起点改用 settle 上的最后成交价，不拒绝。
+  拒绝时不写订单，不推进记账检查点。连续拒绝次数写在状态文件旁边的 sidecar。
   第 4 次（超过 3 次）记 ERROR、写告警文件，并以退出码 2 结束。成功标记之后计数归零，并删除告警文件。
 
 进程退出码（python paper_trade.py）：
@@ -177,17 +179,35 @@ def _is_delisted(close: np.ndarray, j: int, t: int, nxt: int) -> bool:
     return (int(nxt) - int(finite[-1])) > MAX_GAP
 
 
-def _held_price_return(ens, t: int, nxt: int, j: int) -> float:
-    """持仓币这一段的价格收益。无法标记时返回 NaN（调用方拒绝整段，不填 0）。"""
+def _bar_has_price(close: np.ndarray, bar: int) -> bool:
+    """这一根上至少还有一个币有有限收盘价。整段市场都没有，就是行情还没到。"""
+    return bool(np.isfinite(close[int(bar)]).any())
+
+
+def _settle_return(ens, t: int, nxt: int, j: int):
+    """起点用 settle 的最后成交价。价格不可用时返回 NaN，不填 0。"""
+    start = ens.settle[t, j]
+    end = ens.settle[nxt, j]
+    if np.isfinite(start) and np.isfinite(end) and start != 0.0:
+        return float(end / start - 1.0)
+    return np.nan
+
+
+def _held_price_return(ens, t: int, nxt: int, j: int, t_to: int) -> float:
+    """持仓币这一段的价格收益。无法标记时返回 NaN（调用方拒绝，不填 0）。
+
+    起点收盘价有效时与回测相同。退市仍按 _is_delisted 用 settle。
+    起点收盘价是 NaN、但本次标记的终点 t_to 已经有价格时，这是历史上的缺口，
+    起点改用 settle 的最后成交价。只有 t_to 本身没有价格才留成 NaN，交给调用方拒绝。
+    """
     start_close = ens.close[t, j]
     end_settle = ens.settle[nxt, j]
     if np.isfinite(start_close) and np.isfinite(end_settle):
         return float(end_settle / start_close - 1.0)
     if _is_delisted(ens.close, j, t, nxt):
-        start = ens.settle[t, j]
-        end = ens.settle[nxt, j]
-        if np.isfinite(start) and np.isfinite(end) and start != 0.0:
-            return float(end / start - 1.0)
+        return _settle_return(ens, t, nxt, j)
+    if not np.isfinite(start_close) and _bar_has_price(ens.close, t_to):
+        return _settle_return(ens, t, nxt, j)
     return np.nan
 
 
@@ -201,7 +221,8 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
 
     价格：持仓币的起点收盘有效时，用 settle[终点] / close[起点] - 1（回测同一口径）。
     退市（见 _is_delisted）用 settle 的最后成交价结算，不把缺失填成 0。
-    暂时缺失（这一根上整段市场都没有价格，或这只币的价格还会回来但现在是洞）抛出 MissingMarkError。
+    拒绝只发生在终点 t_to 整段市场都没有价格时（行情还没到）。中间段的起点因为
+    历史上的长缺口是 NaN、而 t_to 已经有价格时，起点改用 settle 的最后成交价。
     权重为 0 的币不参与价格收益，避免 0*NaN。资金费沿用原来的整段求和，缺失与否不在这里拒绝。
     """
     w = np.asarray(weights, dtype=float).copy()
@@ -215,7 +236,7 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
         held = np.abs(w) > HELD_WEIGHT_EPS
         ar = np.zeros(len(w), dtype=float)
         for j in np.flatnonzero(held):
-            ar[j] = _held_price_return(ens, t, nxt, j)
+            ar[j] = _held_price_return(ens, t, nxt, j, t_to)
         bad = held & ~np.isfinite(ar)
         if np.any(bad):
             raise _missing_mark_message(ens, t, nxt, bad)
