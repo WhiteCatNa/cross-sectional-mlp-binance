@@ -4,11 +4,15 @@
 - 4h K 线：先用 data.binance.vision 的每日文件补齐（每日文件次日才发布，最新通常落后 1~2 天），
   再用币安公开接口 /fapi/v1/klines 补上最近几根已收盘的 K 线（无需 API Key），模拟盘才能按时决策
 - 资金费：data.binance.vision 只有月度文件，当月的用币安公开接口 /fapi/v1/fundingRate 补齐（无需 API Key）
+- 溢价指数 4h K 线与持仓量等衍生指标（--no-extras 可跳过）：用 data.binance.vision 的每日文件补齐，
+  汇总口径与 download_extra.py 相同（持仓量按 floor(4h) 分桶）。每日文件次日才发布，因此最新 1~2 天缺失——
+  够做事后的前向评估，但实盘当天决策时这些特征是旧的
 - 已下架（历史数据在 STALE_DAYS 天前就截止）的合约跳过
 """
 import argparse
 import io
 import shutil
+import threading
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -18,20 +22,29 @@ import pandas as pd
 import requests
 
 from download import SYMBOLS, TRADFI_SYMBOLS, KCOLS, INTERVAL, _read_csv
+from download_extra import PCOLS, _agg_metrics
 
 SRC = Path(__file__).parent / "data"
 DST = Path(__file__).parent / "data_live"
 DAILY = "https://data.binance.vision/data/futures/um/daily/klines"
 FAPI = "https://fapi.binance.com/fapi/v1/fundingRate"
 FAPI_KLINES = "https://fapi.binance.com/fapi/v1/klines"
+PREMIUM_DAILY = "https://data.binance.vision/data/futures/um/daily/premiumIndexKlines"
+METRICS_DAILY = "https://data.binance.vision/data/futures/um/daily/metrics"
 BAR_MS = 4 * 3600 * 1000
 STALE_DAYS = 10
 
 
+_local = threading.local()
+
+
 def _get(url, params=None, retries=4):
+    """每个线程复用一个连接会话（逐日补充数据要发几千个小请求，每次新建连接很慢）"""
+    if not hasattr(_local, 's'):
+        _local.s = requests.Session()
     for i in range(retries):
         try:
-            r = requests.get(url, params=params, timeout=30)
+            r = _local.s.get(url, params=params, timeout=30)
             if r.status_code in (200, 404):
                 return r
         except requests.RequestException:
@@ -87,6 +100,63 @@ def _recent_klines(sym: str, last_open_ms: int) -> list:
     return out
 
 
+def _daily_zip(url: str):
+    """下载一个每日 zip 并返回其中唯一文件的内容；不存在（尚未发布）或失败时返回 None"""
+    r = _get(url)
+    if r is None or r.status_code != 200:
+        return None
+    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+        return z.read(z.namelist()[0])
+
+
+def _append_daily(f: Path, today: pd.Timestamp, ref: pd.Timestamp, url_of, parse, fetch=_daily_zip) -> int:
+    """按天补齐一个以 open_time 为键的文件：从最后一根所在的那天（重新汇总，覆盖可能不完整的旧值）补到昨天。
+    是否已下架按同一合约的 K 线文件判断（补充数据本身可能落后很久，不能拿它和 ref 比）"""
+    kf = f.with_name(f.name.split("_")[0] + "_klines.csv.gz")
+    if not f.exists() or not kf.exists():
+        return 0
+    if ref - pd.to_datetime(pd.read_csv(kf, usecols=["open_time"])["open_time"].max(), unit="ms") > pd.Timedelta(days=STALE_DAYS):
+        return 0
+    old = pd.read_csv(f)
+    last = pd.to_datetime(old["open_time"].max(), unit="ms")
+    new = []
+    for d in pd.date_range(last.normalize(), today - pd.Timedelta(days=1), freq="D"):
+        raw = fetch(url_of(d))
+        if raw is not None:
+            df = parse(raw)
+            if len(df):
+                new.append(df[old.columns])
+    if not new:
+        return 0
+    merged = pd.concat([old] + new).drop_duplicates("open_time", keep="last").sort_values("open_time")
+    merged.to_csv(f, index=False)
+    return len(merged) - len(old)
+
+
+def _parse_premium(raw: bytes) -> pd.DataFrame:
+    return _read_csv(raw, PCOLS)
+
+
+def _parse_metrics(raw: bytes) -> pd.DataFrame:
+    a = _agg_metrics(raw)
+    if a.empty:
+        return a
+    a.insert(0, "open_time", ((a.pop("bucket") - pd.Timestamp(0)) // pd.Timedelta("1ms")).astype("int64"))
+    return a
+
+
+def update_premium(sym: str, today: pd.Timestamp, ref: pd.Timestamp, fetch=_daily_zip) -> int:
+    return _append_daily(DST / f"{sym}_premium.csv.gz", today, ref,
+                         lambda d: f"{PREMIUM_DAILY}/{sym}/{INTERVAL}/{sym}-{INTERVAL}-{d:%Y-%m-%d}.zip",
+                         _parse_premium, fetch)
+
+
+def update_metrics(sym: str, today: pd.Timestamp, ref: pd.Timestamp, fetch=_daily_zip) -> int:
+    return _append_daily(DST / f"{sym}_metrics4h.csv.gz", today, ref,
+                         lambda d: f"{METRICS_DAILY}/{sym}/{sym}-metrics-{d:%Y-%m-%d}.zip",
+                         _parse_metrics, fetch)
+
+
 def update_funding(sym: str, today: pd.Timestamp, ref: pd.Timestamp) -> int:
     f = DST / f"{sym}_funding.csv.gz"
     if not f.exists():
@@ -121,11 +191,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--no-tradfi", action="store_true")
+    ap.add_argument("--no-extras", action="store_true", help="不更新溢价指数与持仓量（只有加密货币合约有）")
     args = ap.parse_args()
     DST.mkdir(exist_ok=True)
     syms = SYMBOLS + ([] if args.no_tradfi else TRADFI_SYMBOLS)
     for s in syms:
-        for kind in ("klines", "funding"):
+        for kind in ("klines", "funding", "premium", "metrics4h"):
             src, dst = SRC / f"{s}_{kind}.csv.gz", DST / f"{s}_{kind}.csv.gz"
             if src.exists() and not dst.exists():
                 shutil.copy2(src, dst)
@@ -137,14 +208,15 @@ def main():
     ref_f = ref_k
 
     def job(s):
-        return s, update_klines(s, today, ref_k), update_funding(s, today, ref_f)
+        extra = (0, 0) if args.no_extras else (update_premium(s, today, ref_k), update_metrics(s, today, ref_k))
+        return s, update_klines(s, today, ref_k), update_funding(s, today, ref_f), *extra
 
     with ThreadPoolExecutor(args.workers) as ex:
         results = list(ex.map(job, syms))
-    for s, nk, nf in results:
-        if nk or nf:
-            print(f"{s}: +{nk} 根 K 线, +{nf} 条资金费")
-    skipped = [s for s, nk, nf in results if not nk and not nf]
+    for s, nk, nf, npr, nm in results:
+        if nk or nf or npr or nm:
+            print(f"{s}: +{nk} 根 K 线, +{nf} 条资金费, +{npr} 根溢价指数, +{nm} 个持仓量 4h 桶")
+    skipped = [s for s, nk, nf, *_ in results if not nk and not nf]
     print(f"更新 {len(syms) - len(skipped)} 个合约；无新数据/已下架 {len(skipped)} 个: {skipped}")
 
 
