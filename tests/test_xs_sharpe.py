@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import helpers  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from ensemble_strategy import Ensemble  # noqa: E402
+from ensemble_strategy import ROUND5, Ensemble, metrics  # noqa: E402
 from universe import DynamicMarket  # noqa: E402
 import xs_models  # noqa: E402
 import xs_nn_study  # noqa: E402
@@ -76,8 +76,8 @@ class TestDeploySharpeLoss(unittest.TestCase):
 
     def test_gradient_flows(self):
         s, trade, r1, cost, cov = rand_inputs()
-        base = torch.randn(len(s), dtype=s.dtype) * 0.01
-        for kw in ({}, {'cov': cov, 'vol_target': 0.1}, {'cov': cov, 'vol_target': 0.1, 'base': base}):
+        r5 = torch.randn(s.shape, dtype=s.dtype) * 0.05 * trade
+        for kw in ({}, {'cov': cov, 'vol_target': 0.1}, {'cov': cov, 'vol_target': 0.1, 'r5': r5}):
             x = s.clone().requires_grad_(True)
             xs_sharpe.deploy_sharpe_loss(x, trade, r1, cost, **kw).backward()
             self.assertTrue(torch.isfinite(x.grad).all(), kw.keys())
@@ -116,12 +116,31 @@ class TestDeploySharpeLoss(unittest.TestCase):
         np.testing.assert_allclose(w.sum(1).numpy(), 0, atol=1e-12)        # 缩放不改变多空中性
 
     def test_combo_objective(self):
+        """combo：该族缩放到 10% + R5 -> 缩放到 20% -> 净敞口上限 -> 平滑 -> 按总仓位扣成本，取负夏普"""
         s, trade, r1, cost, cov = rand_inputs()
-        base = torch.randn(len(s), dtype=s.dtype) * 0.01
-        net = xs_sharpe.simulate_net(s, trade, r1, cost, cov, 0.1)
-        c = net / net.std() + base / base.std()
-        got = xs_sharpe.deploy_sharpe_loss(s, trade, r1, cost, cov, 0.1, base=base)
-        self.assertAlmostEqual(float(got), float(-(c.mean() / c.std())), places=10)
+        r5 = torch.randn(s.shape, dtype=s.dtype) * 0.05 * trade + 0.3 * trade / trade.sum(1, keepdim=True)
+        w = xs_sharpe.vol_scale(xs_models.portfolio_weights(s, trade), cov, 0.10)
+        tot = xs_sharpe.cap_net(xs_sharpe.vol_scale(w + r5, cov, 0.20), 0.5)
+        np.testing.assert_allclose(torch.einsum('bn,bnm,bm->b', tot, cov, tot).sqrt().numpy()
+                                   [(tot.sum(1).abs() < 0.5 - 1e-9).numpy()], 0.20, rtol=1e-10)
+        self.assertTrue((tot.sum(1).abs() <= 0.5 + 1e-12).all())
+        ex = xs_sharpe.smooth_exec(tot, trade)
+        dw = torch.cat([ex[:1], ex[1:] - ex[:-1]]).abs()
+        net = (ex * r1).sum(1) - (dw * cost).sum(1)
+        got = xs_sharpe.deploy_sharpe_loss(s, trade, r1, cost, cov, 0.1, r5=r5)
+        self.assertAlmostEqual(float(got), float(-(net.mean() / net.std())), places=10)
+        with self.assertRaises(ValueError):                                # combo 需要单位波动缩放
+            xs_sharpe.deploy_sharpe_loss(s, trade, r1, cost, cov, None, r5=r5)
+
+    def test_cap_net_matches_ensemble(self):
+        rng = np.random.default_rng(3)
+        W = rng.standard_normal((200, 7)) * 0.3 + rng.choice([-0.4, 0.0, 0.4], (200, 1))
+        got = xs_sharpe.cap_net(torch.as_tensor(W), 0.5).numpy()
+        for b in range(len(W)):
+            np.testing.assert_allclose(got[b], Ensemble.cap_net(type('E', (), {'max_net': 0.5})(), W[b].copy()),
+                                       atol=1e-12)
+        self.assertGreater((np.abs(W.sum(1)) > 0.5).mean(), 0.3)          # 上限确实触发过
+        np.testing.assert_array_equal(xs_sharpe.cap_net(torch.as_tensor(W), None).numpy(), W)
 
 
 class TestDeployment(unittest.TestCase):
@@ -186,6 +205,106 @@ class TestDeployment(unittest.TestCase):
             self.assertGreater(np.corrcoef(net, dep['net'].values)[0, 1], 0.99)
 
 
+    def test_combo_simulation_matches_deployment_without_band(self):
+        """round5 + 该族：R5 与模拟的目标权重 = Ensemble.target_weights；不调仓区间为 0 时执行权重逐日相同"""
+        with tempfile.TemporaryDirectory() as d:
+            m = random_walk_market(Path(d), n_days=400)
+            p = build_panel(m, min_dqv=0)
+            trade, cov = xs_sharpe.deploy_context(m, p, min_dqv=0)
+            r5 = xs_sharpe.round5_unit_weights(m, p, trade, min_dqv=0)
+            live = trade.sum(1) >= 2
+            self.assertGreater(live.sum(), 200)
+            self.assertGreater(np.abs(r5[live]).sum(1).min(), 0)
+            self.assertEqual(np.abs(r5[~live]).sum(), 0)
+            score = np.where(p.mask, np.random.default_rng(1).standard_normal(p.mask.shape), np.nan)
+            e = xs_sharpe.LinearSignalEnsemble(m, target_vol=0.2, budget={**ROUND5, 'xs': 1}, min_dqv=0, band=0.0,
+                                               signals={'xs': xs_nn_study.to_signal(m, p, score)})
+            t = lambda a, dt=torch.float64: torch.as_tensor(np.ascontiguousarray(a), dtype=dt)
+            tw = xs_sharpe.target_weights(t(score), t(trade, torch.bool), t(cov), 0.10, t(r5)).numpy()
+            for b in range(len(p.bars) - 300, len(p.bars), 7):
+                np.testing.assert_allclose(tw[b], e.target_weights(p.bars[b])[0], atol=1e-6)
+            ws = []
+            dep = e.run((None, None), on_step=lambda **k: ws.append(k['w'].copy()))
+            self.assertLess(dep['gross'].max(), 3.0)                      # 总杠杆上限没有生效
+            pos = pd.Index(p.timestamps).get_indexer(pd.DatetimeIndex(dep['timestamp']))
+            self.assertTrue((pos >= 0).all() and (np.diff(pos) == 1).all() and len(pos) > 50)
+            args = (t(score[pos]), t(trade[pos], torch.bool), t(p.fwd[1][pos]), t(p.cost[pos]), t(cov[pos]))
+            ex = xs_sharpe.smooth_exec(xs_sharpe.target_weights(*args[:2], args[4], 0.10, t(r5[pos])), args[1])
+            np.testing.assert_allclose(ex.numpy(), np.array(ws), atol=1e-6)
+            net, gross, c, to = (x.numpy() for x in xs_sharpe.simulate_net(*args, vol_target=0.10, r5=t(r5[pos]),
+                                                                           parts=True))
+            np.testing.assert_allclose(gross, dep['net'].values + dep['cost'].values, atol=1e-6)
+
+
+class TestEvaluationWiring(unittest.TestCase):
+    def test_ensemble_eval_deploy_classes_and_round5(self):
+        """变体与 orig_linear 用 LinearSignalEnsemble、orig_rank 用 Ensemble；round5 列始终是原 Ensemble 的 round5"""
+        with tempfile.TemporaryDirectory() as d:
+            m = random_walk_market(Path(d), n_days=400)
+            p = build_panel(m)
+            score = np.where(p.mask, np.random.default_rng(1).standard_normal(p.mask.shape), np.nan)
+            sig = xs_nn_study.to_signal(m, p, score)
+            spans = {'train_oos': (str(p.timestamps[120].date()), str(p.timestamps[250].date())),
+                     'val': (str(p.timestamps[250].date()), None)}
+            old = xs_sharpe_study.PERIODS
+            xs_sharpe_study.PERIODS = spans
+            try:
+                base_runs = {}
+                lin = xs_sharpe_study.ensemble_eval(m, 'sharpe_lin', sig, xs_sharpe.LinearSignalEnsemble, 'linear',
+                                                    base_runs)
+                rank = xs_sharpe_study.ensemble_eval(m, 'orig_rank', sig, Ensemble, 'rank', base_runs)
+            finally:
+                xs_sharpe_study.PERIODS = old
+            for rows, cls in ((lin, xs_sharpe.LinearSignalEnsemble), (rank, Ensemble)):
+                for row in rows:
+                    span = spans[row['period']]
+                    solo = metrics(cls(m, target_vol=0.20, budget={'xs': 1}, signals={'xs': sig}).run(span))
+                    combo = metrics(cls(m, target_vol=0.20, budget={**ROUND5, 'xs': 1}, signals={'xs': sig}).run(span))
+                    r5 = metrics(Ensemble(m, target_vol=0.20).run(span))
+                    self.assertAlmostEqual(row['solo_sharpe_ratio'], solo['sharpe_ratio'], places=12)
+                    self.assertAlmostEqual(row['combo_sharpe_ratio'], combo['sharpe_ratio'], places=12)
+                    self.assertAlmostEqual(row['round5_sharpe_ratio'], r5['sharpe_ratio'], places=12)
+            # 线性与排序部署确实不同
+            self.assertNotAlmostEqual(lin[0]['solo_sharpe_ratio'], rank[0]['solo_sharpe_ratio'], places=6)
+
+    def test_round5_returns_aligned_and_causal(self):
+        """round5_returns 在面板行 b 的值 = Ensemble.run 在 timestamps[b] 那一行的 net，且只依赖 label_end[1][b] 之前的价格"""
+        with tempfile.TemporaryDirectory() as d:
+            m = random_walk_market(Path(d), n_days=300)
+            p = build_panel(m)
+            base = xs_sharpe.round5_returns(m, p, None)
+            run = Ensemble(m, target_vol=0.20).run((None, None))
+            ref = pd.Series(run['net'].values, index=pd.DatetimeIndex(run['timestamp']))
+            ok = np.isfinite(base)
+            self.assertGreater(ok.sum(), 100)
+            np.testing.assert_array_equal(base[ok], ref.loc[p.timestamps[ok]].values)
+            b = int(np.flatnonzero(ok)[len(np.flatnonzero(ok)) // 2])
+            cut = p.label_end[1][b]
+            short = DynamicMarket(SYMS, data_dir=Path(d), end=str(cut))
+            early = xs_sharpe.round5_returns(short, p, None)
+            keep = ok & np.asarray(p.label_end[1] <= cut)
+            self.assertTrue(keep[b])
+            np.testing.assert_allclose(early[keep], base[keep], rtol=1e-10, atol=1e-14)
+
+    def test_main_loads_market_only_until_val_end(self):
+        calls = []
+        old = xs_sharpe_study.DynamicMarket
+        xs_sharpe_study.DynamicMarket = lambda *a, **k: calls.append((a, k)) or 'm'
+        try:
+            self.assertEqual(xs_sharpe_study.load_market(), 'm')
+        finally:
+            xs_sharpe_study.DynamicMarket = old
+        self.assertEqual(calls[0][1]['end'], xs_sharpe_study.config.VAL_END)
+        self.assertTrue(calls[0][1]['extras'])
+
+    def test_interpretation_notes(self):
+        info = pd.DataFrame({'variant': ['sharpe_lin'] * 3 + ['sharpe_combo'] * 2, 'best_step': [5, 30, 200, 10, 12]})
+        text = xs_sharpe_study.interpretation_notes(info)
+        self.assertIn('| sharpe_lin | 3 |', text)
+        self.assertIn('| sharpe_combo | 2 |', text)
+        self.assertIn('100%', text)
+
+
 class TestWalkForward(unittest.TestCase):
     def test_inner_validation_min_days_and_purge(self):
         with tempfile.TemporaryDirectory() as d:
@@ -203,7 +322,7 @@ class TestWalkForward(unittest.TestCase):
                 xs_sharpe.split_rows_min(p, refit, 1, min_days=10_000)
 
     def test_training_uses_only_labels_known_at_refit(self):
-        """把重训时点之后才知道的标签、round5 收益全部换成垃圾，第一个重训时点的预测必须逐位不变"""
+        """把重训时点之后才知道的标签、之后日期的 round5 目标权重全部换成垃圾，第一个重训时点的预测必须逐位不变"""
         with tempfile.TemporaryDirectory() as d:
             m = market(Path(d), 420, extras=False)
             p = build_panel(m)
@@ -211,17 +330,17 @@ class TestWalkForward(unittest.TestCase):
             self.assertLess(p.timestamps[0], refit)
             self.assertGreater(p.timestamps[-1], refit)
             trade, cov = xs_sharpe.deploy_context(m, p)
-            base = np.random.default_rng(0).standard_normal(len(p.timestamps)) * 0.01
+            r5 = xs_sharpe.round5_unit_weights(m, p, trade)
             torch.set_num_threads(1)
             out = []
             for poison in (False, True):
                 q = build_panel(m)
-                b = base.copy()
+                r = r5.copy()
                 if poison:
                     late = ~np.asarray(q.label_end[1] <= refit)
                     q.fwd[1][late] = np.random.default_rng(2).standard_normal(q.fwd[1][late].shape)
-                    b[late] = 1.0
-                xs_sharpe_study._S.update(p=q, trade=trade, cov=cov, base=b)
+                    r[late] = 1.0
+                xs_sharpe_study._S.update(p=q, trade=trade, cov=cov, r5=r)
                 v, i, seed, rows, pred, info = xs_sharpe_study._job(('sharpe_combo', 0, 0))
                 self.assertTrue((q.timestamps[rows] >= refit).all())
                 self.assertTrue(np.isfinite(pred[q.mask[rows]]).all())
@@ -240,7 +359,8 @@ class TestWalkForward(unittest.TestCase):
         def blk(s):
             n = X[s].shape[0]
             return {'X': X[s], 'mask': np.ones((n, N), bool), 'trade': np.ones((n, N), bool), 'y': r[s], 'r1': r[s],
-                    'cost': np.full((n, N), 1e-4), 'cov': cov[s], 'base': rng.standard_normal(n) * 0.01}
+                    'cost': np.full((n, N), 1e-4), 'cov': cov[s],
+                    'r5': (rng.standard_normal((n, N)) * 0.02).astype(np.float32)}
         tr, va = blk(slice(0, 60)), blk(slice(60, None))
         for name in xs_sharpe.VARIANTS:
             fit = xs_sharpe.fit_variant(name, tr, va, seed=0)

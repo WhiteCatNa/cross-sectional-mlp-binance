@@ -6,7 +6,10 @@
 - 部署：LinearSignalEnsemble 只把 Ensemble.xs_score 换成线性映射（当期可交易且打分有限的币上去均值、按 |w| 之和归一），
   其余（族单位波动缩放、组合缩放、净敞口上限、0.5 平滑、不调仓区间、记账）照旧。
 - 训练：deploy_sharpe_loss 在损失里模拟同一条链：线性权重 ->（可选）按当期协方差缩放到 10% 事前波动 -> 0.5 指数平滑
-  （不可交易的币当期清仓）-> 净收益 = exec·r1 − cost_mult·Σ 成本率·|Δexec|；可选把目标换成与 round5 的等风险组合夏普。
+  （不可交易的币当期清仓）-> 净收益 = exec·r1 − cost_mult·Σ 成本率·|Δexec|。
+  combo 变体模拟部署的四族组合（round5 三族 + 该族，budget={**ROUND5, 'xs': 1}）：该族缩放到 10% 后加上 round5 三族在
+  单位波动下的目标权重之和 R5（预先算好、不求导），再缩放到组合目标波动 0.20、净敞口上限，之后平滑、按总仓位扣成本
+  （预注册变更记录 1：原先的 net/std + base/std 等风险目标与部署约 1:2 的风险配比不一致）。
 
 已知近似：忽略不调仓区间、持有期漂移与总杠杆上限（见预注册）。"""
 import copy
@@ -16,13 +19,14 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ensemble_strategy import RESEARCH_TARGET_VOL, Ensemble
+from ensemble_strategy import DEFAULT_CONFIG, RESEARCH_TARGET_VOL, ROUND5, Ensemble
 import xs_models
 import xs_nn_study
 
 UNIT_VOL = 0.10          # 与 Ensemble 的族单位波动缩放（DEFAULT_CONFIG['unit_vol']）相同
 SMOOTH = 0.5             # 与 Ensemble 的目标仓位平滑（DEFAULT_CONFIG['smooth']）相同
 MIN_INNER_DAYS = 90      # 早停用的内部验证段至少这么多个决策日
+MAX_NET = DEFAULT_CONFIG['max_net']     # 组合净敞口上限（研究评估用的 Ensemble 默认值 0.5）
 
 # 4 个候选变体（事先固定，不做超参搜索）
 VARIANTS: Dict[str, dict] = {
@@ -73,8 +77,31 @@ def deploy_context(m, p, **ensemble_kwargs):
     return trade & p.mask, cov
 
 
+def round5_unit_weights(m, p, trade=None, **ensemble_kwargs) -> np.ndarray:
+    """按面板行 b 算 round5 三族在部署组合里的目标权重之和 R5 [B, N]（float32）：
+    与 Ensemble.target_weights 的族循环相同（每族成员各缩放到 unit_vol 后平均、再缩放到 unit_vol，乘预算后相加），
+    只是不做组合层面的缩放。只用 <= bars[b] 的数据。给了 trade 时检查 R5 只落在可交易集合里"""
+    e = Ensemble(m, budget=ROUND5, **ensemble_kwargs)
+    out = np.zeros(p.mask.shape, dtype=np.float32)
+    for b, t in enumerate(p.bars):
+        c = e.context(t)
+        if len(c['idx']) < 2:
+            continue
+        unit = lambda x: e.scale(x, c['cov'], e.unit_vol, max_gross=10.0)
+        total = np.zeros(len(c['idx']))
+        for name, members in e.families.items():
+            k = e.budget.get(name, 0.0)
+            if k:
+                total += k * unit(sum(unit(fn(t, c)) for fn in members) / len(members))
+        out[b, c['idx']] = total
+    if trade is not None and (out[~trade] != 0).any():
+        raise ValueError("round5 的目标权重落在了面板可交易集合之外（E_t 应是面板 mask 的子集）")
+    return out
+
+
 def round5_returns(m, p, end, target_vol: float = RESEARCH_TARGET_VOL) -> np.ndarray:
-    """round5 在每个面板决策日的已实现净收益（一条从数据起点到 end 的连续回测）；没有决策的日期为 NaN"""
+    """round5 在每个面板决策日的已实现净收益（一条从数据起点到 end 的连续回测）；没有决策的日期为 NaN。
+    只用于 --check-consistency 里对照原先的等风险 combo 目标"""
     df = Ensemble(m, target_vol=target_vol).run((None, end))
     s = pd.Series(df['net'].values, index=pd.DatetimeIndex(df['timestamp']))
     return s.reindex(p.timestamps).values
@@ -85,6 +112,20 @@ def vol_scale(w: torch.Tensor, cov: torch.Tensor, target: float = UNIT_VOL) -> t
     """w_t ← w_t × target / sqrt(w_tᵀ Σ_t w_t)（与 Ensemble.scale 相同的下限 1e-12，不含总杠杆上限）"""
     var = torch.einsum('bn,bnm,bm->b', w, cov, w)
     return w * (target / var.clamp(min=1e-12).sqrt()).unsqueeze(1)
+
+
+def cap_net(w: torch.Tensor, max_net: Optional[float] = MAX_NET) -> torch.Tensor:
+    """与 Ensemble.cap_net 相同：净敞口超过 ±max_net 时按比例缩小多头（或空头）一侧"""
+    if max_net is None:
+        return w
+    net = w.sum(dim=1, keepdim=True)
+    longs = w.clamp(min=0).sum(dim=1, keepdim=True)
+    shorts = (-w).clamp(min=0).sum(dim=1, keepdim=True)
+    fl = torch.where(net > max_net, (longs - (net - max_net)).clamp(min=0) / longs.clamp(min=1e-12),
+                     torch.ones_like(net))
+    fs = torch.where(net < -max_net, (shorts - (-net - max_net)).clamp(min=0) / shorts.clamp(min=1e-12),
+                     torch.ones_like(net))
+    return torch.where(w > 0, w * fl, w * fs)
 
 
 def smooth_exec(w: torch.Tensor, trade: torch.Tensor, smooth: float = SMOOTH) -> torch.Tensor:
@@ -102,17 +143,30 @@ def smooth_exec(w: torch.Tensor, trade: torch.Tensor, smooth: float = SMOOTH) ->
     return x
 
 
-def simulate_net(scores, trade, r1, cost, cov=None, vol_target: Optional[float] = None,
-                 cost_mult: float = 1.0, smooth: float = SMOOTH, parts: bool = False):
-    """连续决策日上的部署模拟：返回逐日净收益 [T]（parts=True 时返回 (净收益, 毛收益, 成本, 换手)）。
-    scores [T, N] 可含 NaN（视为不可交易）；trade [T, N] 可交易集合；r1 [T, N] 未来 1 天总收益（NaN 视为 0）；
-    cost [T, N] 单边成本率；cov [T, N, N] 只在 vol_target 不为 None 时使用"""
+def target_weights(scores, trade, cov=None, vol_target: Optional[float] = None, r5=None,
+                   combo_vol: float = RESEARCH_TARGET_VOL, max_net: Optional[float] = MAX_NET) -> torch.Tensor:
+    """部署的目标权重（平滑之前）。scores 的 NaN 视为不持仓（部署里打分缺失的币目标为 0，但仍可交易）。
+    r5 为 None：该族线性权重（可选缩放到 vol_target）；
+    r5 [T, N]：部署的四族组合 cap_net(scale(scale(线性, vol_target) + R5, combo_vol), max_net)"""
     finite = torch.isfinite(scores)
-    trade = trade & finite
     s = torch.where(finite, scores, torch.zeros_like(scores))
-    w = xs_models.portfolio_weights(s, trade)
+    w = xs_models.portfolio_weights(s, trade & finite)
     if vol_target is not None:
         w = vol_scale(w, cov, vol_target)
+    if r5 is not None:
+        if vol_target is None:
+            raise ValueError("combo 模拟需要先把该族缩放到单位波动（vol_target）")
+        w = cap_net(vol_scale(w + r5, cov, combo_vol), max_net)
+    return w
+
+
+def simulate_net(scores, trade, r1, cost, cov=None, vol_target: Optional[float] = None,
+                 cost_mult: float = 1.0, smooth: float = SMOOTH, parts: bool = False, r5=None,
+                 combo_vol: float = RESEARCH_TARGET_VOL, max_net: Optional[float] = MAX_NET):
+    """连续决策日上的部署模拟：返回逐日净收益 [T]（parts=True 时返回 (净收益, 毛收益, 成本, 换手)）。
+    scores [T, N] 可含 NaN（该币目标为 0）；trade [T, N] 可交易集合（之外的币当期清仓）；r1 [T, N] 未来 1 天总收益（NaN 视为 0）；
+    cost [T, N] 单边成本率；cov [T, N, N] 只在 vol_target 不为 None 时使用；r5 见 target_weights（combo）"""
+    w = target_weights(scores, trade, cov, vol_target, r5, combo_vol, max_net)
     ex = smooth_exec(w, trade, smooth)
     dw = torch.cat([ex[:1], ex[1:] - ex[:-1]]).abs()
     r1 = torch.where(torch.isfinite(r1), r1, torch.zeros_like(r1))
@@ -127,12 +181,9 @@ def sharpe_loss(x: torch.Tensor) -> torch.Tensor:
 
 
 def deploy_sharpe_loss(scores, trade, r1, cost, cov=None, vol_target: Optional[float] = None,
-                       cost_mult: float = 1.0, base: Optional[torch.Tensor] = None) -> torch.Tensor:
-    """部署一致的夏普损失（负值）。base 不为 None 时目标为等风险组合 net/std(net) + base/std(base) 的夏普"""
-    net = simulate_net(scores, trade, r1, cost, cov, vol_target, cost_mult)
-    if base is None:
-        return sharpe_loss(net)
-    return sharpe_loss(net / net.std().clamp(min=1e-8) + base / base.std().clamp(min=1e-8))
+                       cost_mult: float = 1.0, r5: Optional[torch.Tensor] = None) -> torch.Tensor:
+    """部署一致的夏普损失（负值）。r5 不为 None 时为部署的四族组合（round5 + 该族）净收益的夏普"""
+    return sharpe_loss(simulate_net(scores, trade, r1, cost, cov, vol_target, cost_mult, r5=r5))
 
 
 # ---------------------------------------------------------------- 训练
@@ -152,12 +203,12 @@ def split_rows_min(p, refit: pd.Timestamp, h: int = 1, inner: float = xs_nn_stud
     return tr, va
 
 
-def block(p, trade, cov, rows, base=None) -> dict:
-    """训练块：在 xs_nn_study.block 之上加可交易集合、协方差与（可选）round5 净收益"""
+def block(p, trade, cov, rows, r5=None) -> dict:
+    """训练块：在 xs_nn_study.block 之上加可交易集合、协方差与（可选）round5 三族的单位波动目标权重之和"""
     blk = xs_nn_study.block(p, rows, 1)
     blk.update(trade=trade[rows], cov=cov[rows])
-    if base is not None:
-        blk['base'] = base[rows]
+    if r5 is not None:
+        blk['r5'] = r5[rows]
     return blk
 
 
@@ -167,7 +218,7 @@ def _tensors(blk, combo: bool):
                r1=xs_models._t(np.where(np.isfinite(r1), r1, 0.0)), cost=xs_models._t(blk['cost']),
                cov=xs_models._t(blk['cov']))
     if combo:
-        out['base'] = xs_models._t(np.nan_to_num(blk['base']))
+        out['r5'] = xs_models._t(blk['r5'])
     return out
 
 
@@ -182,7 +233,7 @@ def fit_deploy_sharpe(tr, va, seed=0, vol_scale: bool = True, cost_mult: float =
 
     def loss(d):
         return deploy_sharpe_loss(model(d['X']), d['trade'], d['r1'], d['cost'], d['cov'], vt, cost_mult,
-                                  d.get('base'))
+                                  d.get('r5'))
 
     opt = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=weight_decay)
     best, best_loss, best_step, bad, step = copy.deepcopy(model.state_dict()), np.inf, 0, 0, 0
