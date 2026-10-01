@@ -15,7 +15,6 @@
 """
 import argparse
 import json
-import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,7 +35,6 @@ OUT_DIR = config.RESULTS_DIR / "paper"
 STATE_FILE = OUT_DIR / "state.json"
 ORDERS_FILE = OUT_DIR / "orders.csv"
 LOG_FILE = OUT_DIR / "paper_trade.log"
-logger = logging.getLogger(__name__)
 
 # 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过该值，视为全市场资金费未更新。
 # 预先规定为 0.5，不根据回测调参。恰好等于 0.5 仍标记，不拒绝。
@@ -129,7 +127,7 @@ def latest_funding_nan_fraction(ens, t_to: int) -> float:
     return float((~np.isfinite(fund[live])).sum()) / n_live
 
 
-def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
+def mark_account_hold(ens, t_from, t_to, weights: np.ndarray, log_file: Optional[Path] = None):
     """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
 
     返回 (漂移后权重, 权益乘数)。乘数只含这段时间账户实际持有的权重上的
@@ -139,7 +137,8 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
 
     资金费只在本函数里处理（价格和下架另算）：
     - 权重为 0 的币不进入资金费点积（0 * NaN 不能把权益变成 NaN）。
-    - 有价格、但仍持有、而某个 4h 桶资金费为 NaN：该桶按 0，并打 WARNING，写明币和时点。
+    - 有价格、但仍持有、而某个 4h 桶资金费为 NaN：该桶按 0，并用 _log 打 WARNING
+      （与其它模拟盘警告同一条路径，写入 log_file；run_once 传入的就是 paper_trade.log）。
     - 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过 FUNDING_STALE_FRACTION
       时，视为全市场资金费未更新，抛 StaleFundingError，不返回部分标记。
     """
@@ -170,7 +169,7 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
                 for j in np.flatnonzero(missing):
                     rows = np.flatnonzero(~np.isfinite(block[:, j]))
                     when = ", ".join(_bar_label(ens, t + 1 + int(r)) for r in rows)
-                    logger.warning("持仓 %s 缺少资金费，这些 4h 桶按 0 计入: %s", names[j], when)
+                    _log(f"WARNING: 持仓 {names[j]} 缺少资金费，这些 4h 桶按 0 计入: {when}", log_file)
             fund = np.where(held, np.nansum(block, axis=0), 0.0)
         net = float(w @ ar - w @ fund)
         multiple *= (1.0 + net)
@@ -278,7 +277,8 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     # 中间跳过的决策日按“没有再平衡、继续持有”复利，而不是重演无约束回测。
     t_from = _decision_bar(market, state["last_decision_time"]) if state.get("last_decision_time") else None
     try:
-        positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+        positions_before, hold_multiple = mark_account_hold(
+            ens, t_from, t_star, confirmed_weights(state, symbols), log_file=log_file)
     except StaleFundingError as exc:
         # 价格与下架的连续拒绝计数在 #6。该计数落地后，stale_funding 应计入
         # 连续第 4 次拒绝的告警。这里不写权益、不写状态、不下单。
