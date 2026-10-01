@@ -1,4 +1,5 @@
 """STEC + TFT 序列研究的回归测试（合成数据，不读项目 data/，不联网）"""
+import math
 import sys
 import tempfile
 import unittest
@@ -141,3 +142,37 @@ class TestModels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStecformerParts(unittest.TestCase):
+    def test_series_decomp(self):
+        x = torch.randn(3, 20, 2)
+        s, t = M.SeriesDecomp(7)(x)
+        torch.testing.assert_close(s + t, x)
+        c = torch.full((1, 20, 1), 2.5)
+        torch.testing.assert_close(M.SeriesDecomp(7)(c)[1], c)              # 常数序列的趋势就是它自己
+
+    def test_autocorrelation_finds_period(self):
+        torch.manual_seed(0)
+        ac = M.AutoCorrelation(4, 1)
+        with torch.no_grad():                                               # Q、K 取恒等映射，只看时滞选择
+            for lin in (ac.q, ac.k):
+                lin.weight.copy_(torch.eye(4))
+                lin.bias.zero_()
+            t = torch.arange(64, dtype=torch.float32)
+            x = torch.sin(2 * math.pi * t / 8).view(1, 64, 1).repeat(1, 1, 4)
+            ac(x, x, x)
+        self.assertTrue(all(int(d) % 8 == 0 for d in ac.last_delays[0]))   # 周期 8 的序列只会选 8 的倍数
+
+    def test_stecformer_graph_within_day_and_cascade(self):
+        torch.manual_seed(0)
+        model = M.build('stecformer', len(CHANNELS), 60).eval()
+        x, day, coin = toy_batch(L=20)
+        x2 = x.clone()
+        x2[day == 1] += 3.0
+        with torch.no_grad():
+            a, b = model(x, day, coin, 2), model(x2, day, coin, 2)
+        torch.testing.assert_close(a['pred'][day == 0], b['pred'][day == 0])
+        k = M.CASCADE_SPLIT
+        torch.testing.assert_close(a['pred'][:, :k], a['q1'][:, :k])
+        torch.testing.assert_close(a['pred'][:, k:], a['q2'][:, k:])

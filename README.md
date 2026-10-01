@@ -47,8 +47,8 @@
 ├── config_rl.py            # 强化学习与组合策略参数（共享常量从 config.py 导入）
 ├── forward_budgets.py      # 风险预算前向对比：round5 vs 去掉横截面动量、套利加倍（预注册，满 180 天判断）
 ├── factor_screen.py        # 单因子筛选：38 个横截面特征各作为一族，按预注册规则判断能否改善组合
-├── xs_seq.py / xs_seq_models.py / xs_seq_study.py   # STEC + TFT 序列模型：63 天序列、7 天路径标签、三个模型、预注册走步研究
-├── tests/                  # 72 条不变量与回归测试（全部用合成数据）
+├── xs_seq.py / xs_seq_models.py / xs_seq_study.py / xs_seq_combo.py   # STEC + TFT 序列模型、纯 Stecformer 与多模型合成（预注册走步研究）
+├── tests/                  # 75 条不变量与回归测试（全部用合成数据）
 ├── data/  data_live/       # 历史行情 / 增量行情（data_live/ 不入库，由 update_data.py 从 data/ 重建）
 ├── results/                # 回测、诊断、前向检验与模拟盘输出
 └── requirements.txt
@@ -410,6 +410,16 @@ python xs_seq_study.py --timing   # 只测一次训练的用时
 - **改进集中在 2024–2025。** 逐年夏普（替换后 vs round5）：2022 年 0.32 vs 0.16、2023 年 0.68 vs 0.93、2024 年 3.05 vs 1.52、
   2025 年 2.44 vs 1.88。这两年大币明显跑赢高波动的山寨币，正是低波动打分最赚钱的环境，换一个市场阶段未必成立。
 - STEC 部件没有显示出单独的价值：三个模型的日收益相关 0.86~0.91，不含图与级联的 tft 在训练期样本外更好、在验证期更差，差异在噪声范围内。
+
+**待运行：纯 Stecformer + seq2seq + TFT 合成**（`xs_seq_combo.py`，设计与判定写在
+[`results/xs_seq2seq/PREREGISTRATION_combo.md`](results/xs_seq2seq/PREREGISTRATION_combo.md)）。新训练一个原版 Stecformer
+（Autoformer 式序列分解、Auto-Correlation ‖ 半自适应图卷积、两级级联解码，1.2 万参数），与已有的 `lstm_s2s`、`tft` 打分等权合成后替换横截面动量族。
+因为另外两个成员的结果已经看过，即使通过也只进前向跟踪。
+
+```bash
+python xs_seq_combo.py --timing   # 先测一次训练的用时（约 2~3 分钟）
+python xs_seq_combo.py            # 40 次训练（约 30~50 分钟）+ 合成与评估，输出 results/xs_seq2seq/combo/
+```
 
 ## 🔄 横截面 + MLP / 注意力（存档，`strategy.py`）
 
