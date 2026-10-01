@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 import config_rl as config
-from ensemble_strategy import ROUND5, Ensemble, metrics
+from ensemble_strategy import RESEARCH_TARGET_VOL, ROUND5, Ensemble, metrics
 from universe import DynamicMarket
 from xs_features import HORIZONS, build_panel
 import xs_models
@@ -141,9 +141,10 @@ def to_signal(m, p, score) -> np.ndarray:
 def ensemble_eval(m, name, signal) -> list:
     rows = []
     for period, span in PERIODS.items():
-        solo = Ensemble(m, budget={'xs': 1}, signals={'xs': signal}).run(span)
-        combo = Ensemble(m, budget={**ROUND5, 'xs': 1}, signals={'xs': signal}).run(span)
-        base = Ensemble(m).run(span)
+        tv = RESEARCH_TARGET_VOL                           # 结果记录在 README，固定研究阶段的目标波动
+        solo = Ensemble(m, target_vol=tv, budget={'xs': 1}, signals={'xs': signal}).run(span)
+        combo = Ensemble(m, target_vol=tv, budget={**ROUND5, 'xs': 1}, signals={'xs': signal}).run(span)
+        base = Ensemble(m, target_vol=tv).run(span)
         rs, rb = solo['net'].values, base['net'].values
         row = {'variant': name, 'period': period}
         row.update({f'solo_{k}': v for k, v in metrics(solo).items()

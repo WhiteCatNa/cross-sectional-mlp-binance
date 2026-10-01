@@ -16,7 +16,7 @@ import pandas as pd
 import config_rl as config
 from accounting import BARS_PER_DAY
 from download import SYMBOLS
-from ensemble_strategy import Ensemble, metrics, H, result_dir
+from ensemble_strategy import RESEARCH_TARGET_VOL, Ensemble, metrics, H, result_dir
 from universe import DynamicMarket
 
 OUT = config.RESULTS_DIR / "gap"
@@ -63,7 +63,7 @@ def decompose(ens: Recorder, split: str) -> dict:
 
 def job(spec):
     name, kw = spec
-    ens = Recorder(MARKET, **kw)                     # 默认参数即生产配置（ensemble_strategy.DEFAULT_CONFIG）
+    ens = Recorder(MARKET, **{'target_vol': RESEARCH_TARGET_VOL, **kw})   # 诊断针对研究阶段的配置（目标波动 20%）
     out = {'name': name}
     for split in ('train', 'val'):
         if name == 'default':
@@ -120,7 +120,7 @@ def main():
     req.to_csv(OUT / 'required_sharpe.csv', index=False)
     print(req.round(3).to_string(index=False))
     frontiers = [('val', d['val_returns'])]
-    test_file = result_dir() / 'returns_test.csv'      # 只读取已公布的默认配置测试集收益，不做任何选择
+    test_file = result_dir(target_vol=RESEARCH_TARGET_VOL) / 'returns_test.csv'      # 只读取已公布的默认配置测试集收益，不做任何选择
     if test_file.exists():
         frontiers.append(('test', pd.read_csv(test_file)['net'].values))
     else:
