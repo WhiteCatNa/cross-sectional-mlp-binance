@@ -109,7 +109,7 @@ def run_backtest(market: MarketArrays, params: FactorParams, start: Optional[str
             target = base * gross
 
         asset_ret = market.close[t + h] / market.close[t] - 1
-        funding = market.funding[t + 1:t + h + 1].sum(axis=0)
+        funding = np.nansum(market.funding[t + 1:t + h + 1], axis=0)  # 缺失桶按 0，与 Ensemble.run 相同
         net, new_positions, turnover, cost = hold(target, positions, asset_ret, funding, params.fee + params.slippage)
         rows.append((market.index[t], net, float(target @ asset_ret), float(target @ funding), cost, turnover,
                      target.sum(), target))
