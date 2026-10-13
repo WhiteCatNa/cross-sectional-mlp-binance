@@ -46,17 +46,23 @@ FRACS = (0.2, 0.3, 0.4)
 PPY = 365 * D / H
 
 
-def load_signals(m, p, names=None) -> dict:
+def nn_scores(name, p, seeds='0-4') -> np.ndarray:
+    """seeds: '0-4' 已存打分；'5-9' xs_moo_seeds.py 补训的；'10' 两者平均（= 10 个种子 z 分数的均值）"""
+    read = lambda f: pd.read_csv(f, index_col=0, parse_dates=True).reindex(index=p.timestamps, columns=p.symbols).values
+    a = read(config.RESULTS_DIR / NN[name] / f"scores_{name}.csv.gz") if seeds in ('0-4', '10') else None
+    b = read(OUT / "seeds" / f"scores_{name}_s5-9.csv.gz") if seeds in ('5-9', '10') else None
+    return a if b is None else b if a is None else (a + b) / 2
+
+
+def load_signals(m, p, names=None, seeds='0-4') -> dict:
     """{名字: [T, N] 打分（市场 K 线网格，非决策 K 线为 NaN）}"""
     out = {}
     pos = m.index.get_indexer(p.timestamps)
-    for name, sub in NN.items():
+    for name in NN:
         if names is not None and name not in names:
             continue
-        df = pd.read_csv(config.RESULTS_DIR / sub / f"scores_{name}.csv.gz", index_col=0, parse_dates=True)
-        df = df.reindex(index=p.timestamps, columns=p.symbols)
         arr = np.full((m.T, m.N), np.nan)
-        arr[pos] = df.values
+        arr[pos] = nn_scores(name, p, seeds)
         out[name] = arr
     for name, (feat, sign) in FACTORS.items():
         if names is not None and name not in names:
@@ -186,23 +192,26 @@ def suggest(trial, pool):
 _BOOK = {}
 
 
-def get_book(pool=None):
+def get_book(pool=None, seeds='0-4'):
+    if _BOOK.get('seeds') != seeds:
+        _BOOK.clear()
+        _BOOK['seeds'] = seeds
     if 'book' not in _BOOK:
         from download import SYMBOLS
         from xs_features import build_panel
         t0 = time.time()
         m = DynamicMarket(SYMBOLS, end=config.VAL_END, extras=True)
         p = build_panel(m)
-        signals = load_signals(m, p, names=None if pool is None else set(pool))
+        signals = load_signals(m, p, names=None if pool is None else set(pool), seeds=seeds)
         _BOOK.update(book=FastBook(m, signals), m=m, p=p, signals=signals)
         print(f"FastBook 就绪：{len(_BOOK['book'].families)} 个族 × {len(_BOOK['book'].bars)} 个决策点，"
               f"用时 {time.time() - t0:.0f}s", flush=True)
     return _BOOK['book']
 
 
-def cached_book(pool=None):
+def cached_book(pool=None, seeds='0-4'):
     """FastBook 只需约 10 秒，每个进程各建一份（Ensemble 里有闭包，不便序列化）"""
-    return get_book()
+    return get_book(pool, seeds)
 
 
 # ------------------------------------------------------------------ 子命令
