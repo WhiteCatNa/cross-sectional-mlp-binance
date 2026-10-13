@@ -271,3 +271,123 @@ def fit_cae(tr, va, seed=0, lr=1e-3, batch=32, epochs=100, patience=10, l1=1e-5)
 
 PANEL_FIT = {'lgbm_rank': fit_lgbm_rank, 'cae': fit_cae}
 SEQ_KINDS = ('master', 'itrans')
+
+
+# ---------------------------------------------------------------- 第二轮：TFT 结构不变，换训练目标
+# tft_ic       按日的横截面 Pearson 相关（IC）作为损失：打分 = 7 期预测之和，标签 = 有效各期 z 分数之和
+# tft_listnet  按日的 ListNet 列表损失，标签为 7 期 z 分数之和的横截面五分位组
+# tft_sharpe   端到端：打分 → 多空中性、总杠杆 1 的权重 → 次日净收益（扣换手成本）→ 最大化一段连续日期上的夏普
+TFT_OBJ = ('tft_ic', 'tft_listnet', 'tft_sharpe')
+SHARPE_BLOCK = 32                    # tft_sharpe 每批取连续 32 个决策日（换手要用到前一天的权重）
+
+
+def _day_grid(v, day, coin, n_days, N, fill=0.0):
+    g = v.new_full((n_days, N), fill)
+    g[day, coin] = v
+    return g
+
+
+def _ic_loss(score, tgt, ok_day):
+    """score/tgt [days, N]，ok_day [days, N]：逐日加权 Pearson 相关的负均值（有效币少于 MIN_LIST 的日子不计）"""
+    m = ok_day.float()
+    n = m.sum(1)
+    keep = n >= xs_models.MIN_LIST
+    if not keep.any():
+        return score.sum() * 0.0
+    s, t, m, n = score[keep], tgt[keep], m[keep], n[keep]
+    sc = (s - (s * m).sum(1, keepdim=True) / n[:, None]) * m
+    tc = (t - (t * m).sum(1, keepdim=True) / n[:, None]) * m
+    corr = (sc * tc).sum(1) / ((sc ** 2).sum(1).sqrt() * (tc ** 2).sum(1).sqrt()).clamp(min=1e-8)
+    return -corr.mean()
+
+
+def fit_tft_obj(kind, F, mask, Yz, Y1, cost, tr_rows, va_rows, seed=0):
+    """Y1 [B, N] 次日做多总收益（tft_sharpe 用），cost [B, N] 单边成本率"""
+    import xs_seq_models as S
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    model = S.build('tft', F.shape[2], mask.shape[1])
+    opt = torch.optim.Adam(model.parameters(), lr=S.LR)
+    N = mask.shape[1]
+
+    def batch(rows, train=True):
+        b = S.make_batch(F, mask, rows, Yz if kind != 'tft_sharpe' else None)
+        if kind == 'tft_sharpe':
+            b['r1'] = torch.as_tensor(np.nan_to_num(Y1[rows]), dtype=torch.float32)
+            b['okr'] = torch.as_tensor(mask[rows] & np.isfinite(Y1[rows]))
+            b['cost'] = torch.as_tensor(cost[rows], dtype=torch.float32)
+        return b
+
+    def loss_of(b):
+        pred = S._forward(model, b)['pred']                                      # [n, H]
+        nd = b['n_days']
+        if kind == 'tft_sharpe':
+            s = _day_grid(pred.sum(1), b['day'], b['coin'], nd, N)
+            w = xs_models.portfolio_weights(s, b['okr'])
+            ret = (w * b['r1']).sum(1)
+            dw = torch.cat([w[:1] * 0, w[1:] - w[:-1]], 0).abs()                 # 批内第一天不计换手
+            net = ret - (dw * b['cost']).sum(1)
+            return -(net.mean() / net.std().clamp(min=1e-8))
+        okf = b['ok'].float()
+        tgt = (torch.nan_to_num(b['y']) * okf).sum(1)
+        has = b['ok'].any(1)
+        s = _day_grid(pred.sum(1), b['day'], b['coin'], nd, N)
+        t = _day_grid(tgt, b['day'], b['coin'], nd, N)
+        okd = _day_grid(has, b['day'], b['coin'], nd, N, False)
+        if kind == 'tft_ic':
+            return _ic_loss(s, t, okd)
+        t_np = np.where(okd.numpy(), t.numpy(), np.nan)
+        bins = torch.as_tensor(np.nan_to_num(xs_models.xs_bins(t_np, okd.numpy())), dtype=torch.float32)
+        return xs_models.listnet_loss(s, bins, okd)
+
+    if kind == 'tft_sharpe':
+        va_batches = [batch(va_rows[i:i + 64]) for i in range(0, len(va_rows), 64)]
+    else:
+        va_batches = [batch(va_rows[i:i + 64]) for i in range(0, len(va_rows), 64)]
+    best, best_loss, bad, epochs = copy.deepcopy(model.state_dict()), np.inf, 0, 0
+    for _ in range(S.MAX_EPOCHS):
+        epochs += 1
+        model.train()
+        if kind == 'tft_sharpe':                         # 连续日期块，块的起点随机错开
+            off = rng.integers(SHARPE_BLOCK)
+            starts = np.arange(-off, len(tr_rows), SHARPE_BLOCK)
+            chunks = [tr_rows[max(a, 0):a + SHARPE_BLOCK] for a in rng.permutation(starts)]
+        else:
+            perm = rng.permutation(tr_rows)
+            chunks = [np.sort(perm[i:i + S.BATCH_DAYS]) for i in range(0, len(perm), S.BATCH_DAYS)]
+        for rows in chunks:
+            if len(rows) < 4:
+                continue
+            b = batch(rows)
+            if len(b['day']) == 0:
+                continue
+            loss = loss_of(b)
+            opt.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), S.GRAD_CLIP)
+            opt.step()
+        model.eval()
+        with torch.no_grad():
+            vl = float(np.mean([float(loss_of(b)) for b in va_batches]))
+        if vl < best_loss - 1e-6:
+            best, best_loss, bad = copy.deepcopy(model.state_dict()), vl, 0
+        else:
+            bad += 1
+            if bad >= S.PATIENCE:
+                break
+    model.load_state_dict(best)
+    model.eval()
+
+    def predict(rows):
+        out = np.full((len(rows), N), np.nan)
+        with torch.no_grad():
+            for i in range(0, len(rows), 64):
+                b = S.make_batch(F, mask, rows[i:i + 64])
+                if len(b['day']) == 0:
+                    continue
+                pr = S._forward(model, b)['pred'].numpy().astype(float)
+                out[b['day'].numpy() + i, b['coin'].numpy()] = pr.sum(1)
+        return out
+
+    predict.epochs = epochs
+    return predict
