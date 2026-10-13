@@ -40,7 +40,12 @@ def _job(job):
     t0 = time.time()
     p, data = _G['p'], _G['data']
     rows = predict_rows(p, i)
-    if name in xs_new_models.SEQ_KINDS:
+    if name in xs_new_models.TFT_OBJ:
+        tr, va = data['splits'][i]
+        pred = xs_new_models.fit_tft_obj(name, data['F'], data['mask'], data['Yz'], data['Y1'], p.cost, tr, va,
+                                         seed=seed)
+        sc = pred(rows)
+    elif name in xs_new_models.SEQ_KINDS:
         tr, va = data['splits'][i]
         pred = xs_new_models.fit_seq(name, data['F'], data['mask'], data['Yz'], tr, va, seed=seed)
         sc = pred(rows)
@@ -60,7 +65,8 @@ def seeds_of(s):
 def cmd_train(args):
     CK.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    m, p, _, data = xs_seq_study.prepare()
+    m, p, Y, data = xs_seq_study.prepare()
+    data['Y1'] = Y[:, :, 0]
     print(f"数据就绪 {time.time() - t0:.0f}s", flush=True)
     jobs = [(n, i, s) for n in args.names for i in range(len(REFITS)) for s in seeds_of(args.seeds)
             if not (CK / f"{n}_{i}_{s}.npy").exists()]
@@ -69,7 +75,7 @@ def cmd_train(args):
         _init(data, p)
         print(_job(jobs[0]))
         return
-    jobs.sort(key=lambda j: (j[0] not in xs_new_models.SEQ_KINDS, -j[1]))
+    jobs.sort(key=lambda j: (j[0] not in xs_new_models.SEQ_KINDS + xs_new_models.TFT_OBJ, -j[1]))
     print(f"{len(jobs)} 次训练，{args.workers} 个进程", flush=True)
     with ProcessPoolExecutor(args.workers, initializer=_init, initargs=(data, p)) as ex:
         for k, (n, i, s, sec) in enumerate(ex.map(_job, jobs, chunksize=1), 1):
@@ -109,8 +115,8 @@ def cmd_eval(args):
     m = DynamicMarket(SYMBOLS, end=config.VAL_END, extras=True)
     p = build_panel(m)
     pos = m.index.get_indexer(p.timestamps)
-    sig = xs_moo.load_signals(m, p, names=set(BASE_NN))
-    new = [f.name[len('scores_'):-len('.csv.gz')] for f in sorted(OUT.glob("scores_*.csv.gz"))]
+    sig = xs_moo.load_signals(m, p, names=set(BASE_NN), seeds='10' if args.seeds == '0-9' else '0-4')
+    new = args.names or [f.name[len('scores_'):-len('.csv.gz')] for f in sorted(OUT.glob("scores_*.csv.gz"))]
     seed_sigs = {}
     for n in new:
         a = np.full((m.T, m.N), np.nan)
@@ -134,6 +140,16 @@ def cmd_eval(args):
                 'va_turnover': va['turnover']}
 
     ew = {f"{s}@0.3": 1.0 for s in BASE_NN}
+    if args.tv:
+        tv = args.tv
+        rows = [row(f'{k} @{tv:.1%}', w, tv) for k, w in
+                [('等权 5 个神经网络（对照）', ew), ('tft 独立（对照）', {'tft@0.3': 1.0})] +
+                [(f'{n} 独立', {f'{n}@0.3': 1.0}) for n in new] +
+                [(f'等权 5 个神经网络 + {n}', {**ew, f'{n}@0.3': 1.0}) for n in new] +
+                [(f'{n} 替换 tft', {**{k: v for k, v in ew.items() if k != 'tft@0.3'}, f'{n}@0.3': 1.0}) for n in new]]
+        pd.set_option('display.width', 250)
+        print(pd.DataFrame(rows).round(3).to_string(index=False))
+        return
     rows = [row('等权 5 个神经网络（对照）', ew), row('tft 独立（对照）', {'tft@0.3': 1.0})]
     for n in new:
         rows.append(row(f'{n} 独立', {f'{n}@0.3': 1.0}))
@@ -161,6 +177,7 @@ def main():
     ap.add_argument('names', nargs='*')
     ap.add_argument('--workers', type=int, default=os.cpu_count() or 2)
     ap.add_argument('--seeds', default='0-4')
+    ap.add_argument('--tv', type=float, default=None, help='eval：只在这个目标波动下比较（不写文件）')
     args = ap.parse_args()
     args.timing = args.cmd == 'timing'
     cmd_eval(args) if args.cmd == 'eval' else cmd_train(args)
