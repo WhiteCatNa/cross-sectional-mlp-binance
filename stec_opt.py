@@ -178,24 +178,32 @@ def _job(args):
 
 
 _MARKET = {}
+FULL_REFITS = lambda p: list(pd.date_range("2022-01-01", p.timestamps[-1], freq="6MS"))
 
 
-def prepare(cfg):
+def prepare(cfg, full=False):
+    """full=False：选择用，行情截断在 TRAIN_END、只用 TRAIN_END 之前的重训时点。
+    full=True：冻结的候选在验证期和留出集上的走步预测，行情到数据末尾，重训时点每 6 个月一次直到末尾
+    （每次重训只用当时已知的标签，与实盘重训相同）"""
     from download import SYMBOLS
-    if _MARKET.get('data') != cfg['data']:
+    key = (cfg['data'], full)
+    if _MARKET.get('data') != key:
         _MARKET.clear()
-        _MARKET['data'] = cfg['data']
+        _MARKET['data'] = key
     if 'm' not in _MARKET:
         from pathlib import Path
-        m = DynamicMarket(SYMBOLS, data_dir=Path(__file__).parent / cfg['data'], end=config.TRAIN_END, extras=True)
+        m = DynamicMarket(SYMBOLS, data_dir=Path(__file__).parent / cfg['data'], end=None if full else config.TRAIN_END,
+                          extras=True)
         p = build_panel(m)
         Y, _ = xs_seq.path_returns(m, p.bars)
         _MARKET.update(m=m, p=p, Y=Y, Yz=zscore_paths(Y, p.mask))
     m, p = _MARKET['m'], _MARKET['p']
-    splits = [split_rows(p, r, xs_seq.HORIZON) for r in SEL_REFITS]
+    refits = FULL_REFITS(p) if full else SEL_REFITS
+    end = p.timestamps[-1] + pd.Timedelta(days=1) if full else pd.Timestamp(config.TRAIN_END)
+    splits = [split_rows(p, r, xs_seq.HORIZON) for r in refits]
     pred_rows = []
-    for i, r in enumerate(SEL_REFITS):
-        hi = SEL_REFITS[i + 1] if i + 1 < len(SEL_REFITS) else pd.Timestamp(config.TRAIN_END)
+    for i, r in enumerate(refits):
+        hi = refits[i + 1] if i + 1 < len(refits) else end
         pred_rows.append(np.flatnonzero((p.timestamps >= r) & (p.timestamps < hi)))
     data = {'F': step_features(p, cfg), 'mask': p.mask, 'Yz': _MARKET['Yz'], 'splits': splits,
             'pred_rows': pred_rows, 'kind': cfg['kind'], 'max_epochs': cfg['max_epochs']}
@@ -228,25 +236,35 @@ def evaluate(m, p, score, path, cfg) -> dict:
     return out
 
 
-def run(name, cfg, workers):
+def run(name, cfg, workers, full=False):
     t0 = time.time()
-    m, p, data = prepare(cfg)
-    jobs = [(i, s) for i in range(len(SEL_REFITS)) for s in range(cfg['seeds'])]
+    m, p, data = prepare(cfg, full)
+    jobs = [(i, s) for i in range(len(data['splits'])) for s in range(cfg['seeds'])]
     jobs.sort(key=lambda j: -j[0])
     B, N = data['mask'].shape
     preds = {}
     with ProcessPoolExecutor(workers, initializer=_init, initargs=(data, cfg)) as ex:
         for i, seed, rows, sc, pa, ep, sec in ex.map(_job, jobs, chunksize=1):
-            preds.setdefault(i, (rows, [], [], []))
-            preds[i][1].append(sc), preds[i][2].append(pa), preds[i][3].append(ep)
+            preds.setdefault(i, (rows, [], [], [], []))
+            preds[i][1].append(sc), preds[i][2].append(pa), preds[i][3].append(ep), preds[i][4].append(seed)
     score, path = np.full((B, N), np.nan), np.full((B, N, xs_seq.HORIZON), np.nan)
+    per_seed = np.full((cfg['seeds'], B, N), np.nan, dtype=np.float32)       # 单种子打分，用来看结果对种子的敏感度
     epochs = []
-    for i, (rows, sc, pa, ep) in preds.items():
+    for i, (rows, sc, pa, ep, sd) in preds.items():
         score[rows] = xs_models.ensemble_scores(sc)
+        for k, s in zip(sd, sc):
+            per_seed[k][rows] = s
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', RuntimeWarning)
             path[rows] = np.nanmean(np.stack(pa), axis=0)
         epochs += ep
+    if full:                                               # 只保存打分，评估在 portfolio_opt.py holdout 里做
+        d = OUT / 'full' / name
+        d.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(score, index=p.timestamps, columns=p.symbols).to_csv(d / "scores.csv.gz")
+        np.save(d / "seed_scores.npy", per_seed)
+        (d / "config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
+        return {'name': name, 'minutes': (time.time() - t0) / 60}
     res = {'name': name, **evaluate(m, p, score, path, cfg), 'epochs_mean': float(np.mean(epochs)),
            'minutes': (time.time() - t0) / 60, 'config': json.dumps({k: v for k, v in cfg.items() if v != BASE[k]},
                                                                       ensure_ascii=False)}
@@ -254,6 +272,7 @@ def run(name, cfg, workers):
     d.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(score, index=p.timestamps, columns=p.symbols).to_csv(d / "scores.csv.gz")
     np.save(d / "path.npy", path.astype(np.float32))
+    np.save(d / "seed_scores.npy", per_seed)
     (d / "config.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=1))
     (d / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=float))
     lb = OUT / "leaderboard.csv"
@@ -267,9 +286,19 @@ def main():
     ap.add_argument('name')
     ap.add_argument('--set', nargs='*', default=[])
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    ap.add_argument('--full', action='store_true', help='冻结候选的全区间走步预测（含验证期与留出集），只存打分')
+    ap.add_argument('--config', help='直接读一个 config.json（例如 results/stec_opt/<名字>/config.json）')
     args = ap.parse_args()
     cfg = parse_set(args.set)
-    res = run(args.name, cfg, args.workers)
+    if args.config:
+        cfg = {**cfg, **json.loads(Path(args.config).read_text())}
+        for it in args.set:
+            k, v = it.split('=', 1)
+            cfg[k] = parse_set([it])[k]
+    res = run(args.name, cfg, args.workers, args.full)
+    if args.full:
+        print(json.dumps(res, ensure_ascii=False))
+        return
     keys = ['all_ic1', 'all_ic7', 'solo_sharpe', 'combo_sharpe', 'combo_mdd', 'solo_turnover', 'epochs_mean', 'minutes']
     print(json.dumps({k: round(float(res[k]), 4) for k in keys}, ensure_ascii=False))
     print('folds solo sharpe:', [round(float(res[f'solo_f{k}_sharpe']), 2) for k in range(len(FOLDS))])

@@ -1,0 +1,8 @@
+[I 2026-10-13 07:50:44,250] A new study created in RDB with name: model
+[3] ms_xattn_d32_do0.20_lr0.001_p5_wd1e-05_L126_gw0.75_mse_base  ic7=0.1083  combo=1.008  82.2 分钟
+/Users/jiangzhiwei/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
+[I 2026-10-13 09:13:40,930] Using an existing study with `study_name='model'` instead of creating a new one.
+[6] ms_xattn_d32_do0.20_lr0.002_p8_wd0.0_L63_gw0.5_mse+ic_no_oi  ic7=0.0974  combo=0.648  15.0 分钟
+/Users/jiangzhiwei/.local/share/uv/python/cpython-3.11.15-macos-aarch64-none/lib/python3.11/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 5 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
