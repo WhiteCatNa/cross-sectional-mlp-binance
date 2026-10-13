@@ -14,7 +14,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from xs_moo import (FOLDS, OUT, TRAIN, VAL, cached_book, feasible_trials, make_study, pareto, run_params, stats)
+from xs_moo import (FOLDS, NN, OUT, TRAIN, VAL, cached_book, feasible_trials, make_study, pareto, run_params, stats)
 
 FINALISTS = 10
 
@@ -39,6 +39,31 @@ def table(book, trials, pool):
     return pd.DataFrame(rows)
 
 
+PROD = dict(frac=0.3, tv=0.045, smooth=0.5, band=0.005, max_net=0.5, rebal=1)     # 生产组合机制的旋钮
+
+
+def baselines(book, pool, rec_params=None):
+    """不经搜索的对照：生产旋钮下的单信号与等权组合；推荐点在不同目标波动下的表现"""
+    nn = [s for s in pool if s in NN]
+    cases = {'等权：候选池全部': {s: 1.0 for s in pool}, '等权：候选池里的神经网络': {s: 1.0 for s in nn},
+             'stec_tft 独立': {'stec_tft': 1.0}, 'tft 独立': {'tft': 1.0}, '横截面动量族 独立': {'xsmom': 1.0}}
+    rows = []
+    for name, w in cases.items():
+        rows.append(row(book, name, {**{f'w_{s}': v for s, v in w.items()}, **PROD}, list(w)))
+    if rec_params is not None:
+        for tv in (0.025, 0.045, 0.06, 0.08):
+            rows.append(row(book, f'推荐点 目标波动 {tv:.1%}', {**rec_params, 'tv': tv}, pool))
+    return pd.DataFrame(rows)
+
+
+def row(book, name, params, pool):
+    tr = stats(run_params(book, params, pool, TRAIN), FOLDS)
+    va = stats(run_params(book, params, pool, VAL))
+    return {'case': name, 'tr_sharpe': tr['sharpe'], 'tr_annual': tr['annual'], 'tr_mdd': tr['mdd'],
+            'tr_turnover': tr['turnover'], 'tr_pos_folds': sum(tr[f'f{k}'] > 0 for k in range(len(FOLDS))),
+            'va_sharpe': va['sharpe'], 'va_annual': va['annual'], 'va_mdd': va['mdd'], 'va_turnover': va['turnover']}
+
+
 def main():
     pool = json.loads((OUT / "pool.json").read_text())
     study = make_study(pool)
@@ -47,6 +72,7 @@ def main():
     front = pareto(feas)
     print(f"{len(study.trials)} 次试验，{len(feas)} 次满足约束，Pareto 前沿 {len(front)} 个点")
     df = table(book, front, pool).sort_values('tr_fold_median', ascending=False)
+    df = df.drop_duplicates(subset=['weights', 'frac', 'tv', 'smooth', 'band', 'max_net', 'rebal'])
     df.to_csv(OUT / "pareto.csv", index=False)
     fin = df[df.tr_pos_folds >= 4].head(FINALISTS).copy()
     fin['val_ok'] = (fin.va_sharpe > 0) & (fin.va_mdd >= -0.10)
@@ -60,6 +86,15 @@ def main():
             'tr_turnover', 'tr_fold_median', 'tr_pos_folds', 'va_sharpe', 'va_annual', 'va_mdd', 'va_turnover']
     print(fin[cols].round(3).to_string(index=False))
     print("\n推荐：", rec[cols].round(3).to_dict('records'))
+    rp = None
+    if len(rec):
+        r = rec.iloc[0]
+        rp = {**{f'w_{s}': v for s, v in json.loads(r['weights']).items()},
+              **{k: r[k] for k in ('frac', 'tv', 'smooth', 'band', 'max_net')}, 'rebal': int(r['rebal'])}
+    base = baselines(book, pool, rp)
+    base.to_csv(OUT / "baselines.csv", index=False)
+    print("\n对照（生产旋钮，不经搜索）：")
+    print(base.round(3).to_string(index=False))
     (OUT / "summary.json").write_text(json.dumps({
         'n_trials': len(study.trials), 'n_feasible': len(feas), 'n_front': len(front), 'rank_corr_train_val': rho,
         'recommended': rec.to_dict('records')}, ensure_ascii=False, indent=1, default=float))
