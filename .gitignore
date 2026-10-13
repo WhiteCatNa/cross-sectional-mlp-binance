@@ -15,3 +15,4 @@ data_live/
 # 模拟盘的运行状态与日志
 results/paper/
 results/xs_moo/study.log
+results/xs_moo/round2/study.log
