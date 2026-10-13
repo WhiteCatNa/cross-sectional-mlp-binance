@@ -61,6 +61,8 @@ def load_signals(m, p, names=None, seeds='0-4') -> dict:
     for name in NN:
         if names is not None and name not in names:
             continue
+        if seeds != '0-4' and not (OUT / "seeds" / f"scores_{name}_s5-9.csv.gz").exists():
+            continue                                       # 没有补训种子的信号不进这本账
         arr = np.full((m.T, m.N), np.nan)
         arr[pos] = nn_scores(name, p, seeds)
         out[name] = arr
