@@ -35,7 +35,7 @@ from ensemble_strategy import Ensemble, H
 OUT = config.RESULTS_DIR / "xs_max"
 NN5 = ['stec_tft', 'tft', 'listnet_h7', 'attn_listnet_h1', 'sharpe_net_h1']
 FAC = ['mom56', 'baz', 'lowvol']
-FUND = ['carry', 'fsurp']                                          # 横截面资金费因子（Ensemble 的 carry / funding_surprise 的打分版）
+FUND = ['xs_carry', 'xs_fsurp']                                          # 横截面资金费因子（Ensemble 的 carry / funding_surprise 的打分版）
 NEW7 = ['cae', 'itrans', 'lgbm_rank', 'master', 'tft_ic', 'tft_listnet', 'tft_sharpe']
 SEEDS_DIR = x.OUT / "seeds"
 NEW_CK = config.RESULTS_DIR / "xs_new" / "ckpt"
@@ -83,15 +83,15 @@ def nn_batch(name, p, seeds):
 
 
 def funding_scores(m, name):
-    """carry：过去 3/7/14 天累计资金费的横截面秩均值取负（资金费高的做空）；
-    fsurp：同 Ensemble.funding_surprise 的打分 = −(近 1 天平均溢价指数 − 过去 7 天资金费的 4h 桶均值)"""
+    """xs_carry：过去 3/7/14 天累计资金费的横截面秩均值取负（资金费高的做空）；
+    xs_fsurp：同 Ensemble.funding_surprise 的打分 = −(近 1 天平均溢价指数 − 过去 7 天资金费的 4h 桶均值)"""
     from accounting import BARS_PER_DAY as D
     out = np.full((m.T, m.N), np.nan)
     cf = np.vstack([np.zeros((1, m.N)), np.nancumsum(m.funding, axis=0)])
     for t in np.flatnonzero(np.asarray(m.index.hour) == 0):
         if t < 14 * D:
             continue
-        if name == 'carry':
+        if name == 'xs_carry':
             R = [rank_pm1(-(cf[t + 1] - cf[t + 1 - d * D])) for d in (3, 7, 14)]
             out[t] = np.mean(R, axis=0)
         else:
@@ -274,7 +274,9 @@ def scored(batch, names, hl):
     key = ('ema', batch, hl, tuple(names))
     if key not in _S:
         S = _S
-        _S[key] = {n: ema(xs_z(S['sig'][batch][n]), S['book'].all_rows, hl) for n in names}
+        # 不平滑时直接用原始打分（与 Ensemble.xs_score 逐位一致；z 分数的舍入会改变并列打分的先后）
+        _S[key] = {n: ema(xs_z(S['sig'][batch][n]), S['book'].all_rows, hl) if hl else S['sig'][batch][n]
+                   for n in names}
     return _S[key]
 
 
@@ -363,8 +365,8 @@ def grid2_cfgs():
     打分平滑 {0, 4, 8} × 仓位平滑 {0.3, 1.0} × 分位 {0.2, 0.3}；
     信号集合 = 三套基础权重 × {不加, +随机特征岭回归, +资金费两因子, 两者都加}（新加的每个权重 0.5）"""
     base = {'rec': REC, 'nn5_ew': {n: 1.0 for n in NN5}, 'nn5+new7': {**{n: 1.0 for n in NN5}, **{n: 0.5 for n in NEW7}}}
-    add = {'': {}, '+rff': {'rff': 0.5}, '+fund': {'carry': 0.5, 'fsurp': 0.5},
-           '+rff+fund': {'rff': 0.5, 'carry': 0.5, 'fsurp': 0.5}}
+    add = {'': {}, '+rff': {'rff': 0.5}, '+fund': {'xs_carry': 0.5, 'xs_fsurp': 0.5},
+           '+rff+fund': {'rff': 0.5, 'xs_carry': 0.5, 'xs_fsurp': 0.5}}
     cfgs = []
     for (bn, bw), (an, aw), hl, sm, fr in product(base.items(), add.items(), (0, 4, 8), (0.3, 1.0), (0.2, 0.3)):
         cfgs.append(dict(wname=bn + an, weights={**bw, **aw}, construct='sum', hl=hl, smooth=sm, frac=fr, vt=False,
@@ -374,9 +376,9 @@ def grid2_cfgs():
 
 CANDS = {
     '现有最终配置（PR #29）': REC,
-    '最终配置 + 资金费两因子': {**REC, 'carry': 0.5, 'fsurp': 0.5},
-    '最终配置 + 资金费两因子 + 随机特征岭回归': {**REC, 'rff': 0.5, 'carry': 0.5, 'fsurp': 0.5},
-    '5 个神经网络等权 + 资金费两因子': {**{n: 1.0 for n in NN5}, 'carry': 0.5, 'fsurp': 0.5},
+    '最终配置 + 资金费两因子': {**REC, 'xs_carry': 0.5, 'xs_fsurp': 0.5},
+    '最终配置 + 资金费两因子 + 随机特征岭回归': {**REC, 'rff': 0.5, 'xs_carry': 0.5, 'xs_fsurp': 0.5},
+    '5 个神经网络等权 + 资金费两因子': {**{n: 1.0 for n in NN5}, 'xs_carry': 0.5, 'xs_fsurp': 0.5},
 }
 KNOBS = dict(construct='sum', hl=0, smooth=0.3, frac=0.2, vt=False, band=0.005, max_net=0.5)
 

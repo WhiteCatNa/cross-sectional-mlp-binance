@@ -4,7 +4,7 @@
     python xs_moo_forward.py --workers 8
 
 最终配置（用户 2026-10-14 选定）：第二轮推荐点 @11%（results/xs_moo/round2/recommended.json）；同时记录预承诺的默认配置
-（5 个神经网络等权 @7%），两者都从 FORWARD_START 之后第一个决策点空仓起步。
+（5 个神经网络等权 @7%），以及 xs_max 的候选（最终配置 + 横截面资金费两因子 @10.5%），三者都从 FORWARD_START 之后第一个决策点空仓起步。
 模型冻结：结构、超参数、10 个种子与测试期相同；重训时点为每年 1 月 1 日、7 月 1 日，只用重训时点前已知的标签
 （与 xs_moo_holdout 同一套 _job），前向数据不参与任何训练或选择。每个 (模型, 重训时点) 的 10 种子打分写检查点
 results/xs_moo/forward/ckpt_<模型>_<重训时点>.npy；数据变长后同一重训时点的模型不变，但要预测的日期变多，
@@ -37,6 +37,9 @@ def configs():
     return {
         'candidate_round2_tv11': ({k[2:]: v for k, v in rec.items() if k.startswith('w_') and v},
                                   {k: rec[k] for k in ('frac', 'smooth', 'band', 'max_net', 'tv')}),
+        'candidate_fund_tv105': ({**{k[2:]: v for k, v in rec.items() if k.startswith('w_') and v},
+                                  'xs_carry': 0.5, 'xs_fsurp': 0.5},
+                                 {**{k: rec[k] for k in ('frac', 'smooth', 'band', 'max_net')}, 'tv': 0.105}),
         'default_ew_tv7': ({s: 1.0 for s in H.MODELS}, dict(frac=0.3, smooth=0.5, band=0.005, max_net=0.5, tv=0.07)),
     }
 
@@ -96,6 +99,9 @@ def evaluate(m, p, scores):
             arr = np.full((m.T, m.N), np.nan)
             if s in scores:
                 arr[pos] = scores[s]
+            elif s in ('xs_carry', 'xs_fsurp'):
+                import xs_max
+                arr = xs_max.funding_scores(m, s)
             else:
                 feat, sign = FACTORS[s]
                 arr[pos] = np.where(p.mask, sign * p.feature(feat), np.nan)
