@@ -19,6 +19,10 @@
 - 在种子 15~19 上比较 B、B 贝塔中性、B + 溢价、B + 溢价 贝塔中性：目标波动 7% 下训练期、验证期夏普都高于 B，
   并且在选点批次定的杠杆（report_sel.csv）下两期回撤都 ≤ 9%，才算赢。
 - 种子数：B 在目标波动 7% 下，5 / 10 / 15 / 20 个种子的所有批次组合取平均，看夏普是否继续随种子数上升。
+
+最终结果（PROGRESS.md "继续找提升"一节）：溢价因子、贝塔中性在种子 15~19 上没通过（按选点杠杆训练期回撤 -11.7% / -11.8%）。
+种子 15~19 是一批"差种子"：PR #30 方案在 10 种子组合 10~19 上 @10.5% 训练期回撤 -10.8%，破 10% 红线。
+20 种子集成按 6 种 10 种子组合定杠杆为 9%（python xs_more.py seeds / lever20）。
 """
 import argparse
 import time
@@ -46,9 +50,12 @@ _nn_batch = xm.nn_batch
 def nn_batch(name, p, seeds):
     """在 xs_max.nn_batch 上加任意批次组合，如 '5-9+10-14'（各批 5 个种子，等权平均）"""
     if '+' not in seeds:
-        return _nn_batch(name, p, seeds)
+        if seeds in ('0-4', '5-9', '10-14', '0-9', '0-14') or name not in NN5:
+            return _nn_batch(name, p, seeds)
+        f = xm.SEEDS_DIR / f"scores_{name}_s{seeds}.csv.gz"             # 新补训的批次，如 15-19
+        return pd.read_csv(f, index_col=0, parse_dates=True).reindex(index=p.timestamps, columns=p.symbols).values
     bs = seeds.split('+')
-    return sum(_nn_batch(name, p, b) for b in bs) / len(bs)
+    return sum(nn_batch(name, p, b) for b in bs) / len(bs)
 
 
 xm.nn_batch = nn_batch
@@ -220,9 +227,54 @@ def cmd_check(a):
     print(df[cols].round(3).to_string(index=False))
 
 
+B4 = ['0-4', '5-9', '10-14', '15-19']
+ALL20 = '+'.join(B4)
+
+
+def _ev(tv, b, w=BASE, nt=None):
+    return evaluate(dict(weights=w, neutral=nt, tv=tv, **KNOBS), b)
+
+
+def cmd_seeds(a):
+    """B 在目标波动 7% 下，5 / 10 / 15 / 20 个种子的所有批次组合（写 nseeds.csv）"""
+    from itertools import combinations
+    combos = ['+'.join(c) for n in (1, 2, 3, 4) for c in combinations(B4, n)]
+    load_more(combos)
+    d = pd.DataFrame([{'seeds': b, 'n': 5 * len(b.split('+')), **_ev(0.07, b)} for b in combos])
+    d.to_csv(OUT / "nseeds.csv", index=False)
+    print(d.groupby('n')[['tr_sharpe', 'va_sharpe', 'tr_annual', 'va_annual', 'tr_mdd', 'va_mdd']].agg(['mean', 'min'])
+          .round(3).to_string())
+
+
+def cmd_lever20(a):
+    """20 种子集成的杠杆：用 6 种 10 种子组合（或 4 批 5 种子）跑回撤规则，再报 20 种子与 PR #30 @10.5% 的成绩（lever_20.csv）"""
+    from itertools import combinations
+    b10 = ['+'.join(c) for c in combinations(B4, 2)]
+    load_more(B4 + b10 + [ALL20])
+
+    def lever(bs):
+        best = None
+        for tv in np.round(np.arange(0.05, 0.2001, 0.005), 3):
+            if min(min(r['tr_mdd'], r['va_mdd']) for r in (_ev(tv, b) for b in bs)) < -xm.MDD_CAP:
+                break
+            best = tv
+        return best
+    rows = []
+    for rule, bs in (('4 批 5 种子', B4), ('6 种 10 种子组合', b10)):
+        tv = lever(bs)
+        rows += [{'rule': rule, 'tv': tv, 'seeds': b, **_ev(tv, b)} for b in bs + [ALL20]]
+    rows += [{'rule': 'PR #30 @10.5%', 'tv': 0.105, 'seeds': b, **_ev(0.105, b)} for b in b10 + [ALL20]]
+    d = pd.DataFrame(rows)
+    d.to_csv(OUT / "lever_20.csv", index=False)
+    pd.set_option('display.width', 250)
+    cols = ['rule', 'tv', 'seeds', 'tr_annual', 'tr_sharpe', 'tr_mdd', 'tr_turnover', 'va_annual', 'va_sharpe',
+            'va_mdd', 'va_turnover']
+    print(d[cols].round(3).to_string(index=False))
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['ic', 'screen', 'report', 'check'])
+    ap.add_argument('cmd', choices=['ic', 'screen', 'report', 'check', 'seeds', 'lever20'])
     ap.add_argument('--workers', type=int, default=1)
     ap.add_argument('--batches', default='0-4,5-9')
     ap.add_argument('--full', default='0-9')
@@ -230,7 +282,7 @@ def main():
     ap.add_argument('--lev', default='report_sel')
     a = ap.parse_args()
     a.out = a.out or a.cmd
-    {'ic': cmd_ic, 'screen': cmd_screen, 'report': cmd_report, 'check': cmd_check}[a.cmd](a)
+    {'ic': cmd_ic, 'screen': cmd_screen, 'report': cmd_report, 'check': cmd_check, 'seeds': cmd_seeds, 'lever20': cmd_lever20}[a.cmd](a)
 
 
 if __name__ == "__main__":
