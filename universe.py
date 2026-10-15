@@ -24,14 +24,19 @@ BAR = pd.Timedelta("4h")
 MAX_GAP = D  # 存续期内最多前向填充 1 天（6 根）缺口
 
 # 分档滑点（单边，按过去 30 天日成交额中位数，单位 USDT/天）；低于最低档视为不可交易
+# 每日文件类数据（溢价指数、持仓量、多空比、主动买卖比）的发布滞后，见 DynamicMarket(extras_lag_days=)。
+# 0 = 旧口径（假设收盘即可得，已存研究结果都是这个口径）；前向跟踪与新研究用 2
+EXTRAS_LAG_DAYS = 0
 SLIPPAGE_TIERS = [(200e6, 0.0005), (50e6, 0.0008), (10e6, 0.0015), (2e6, 0.0030)]
 
 
 class DynamicMarket:
     def __init__(self, symbols: List[str], data_dir: Path = DATA_DIR, start: Optional[str] = None,
-                 end: Optional[str] = None, extras: bool = False):
+                 end: Optional[str] = None, extras: bool = False, extras_lag_days: Optional[int] = None):
         """extras=True 时额外载入溢价指数（premium / premium_hi / premium_lo）与持仓量等衍生指标
-        （oi / oi_value / top_ls_account / top_ls_position / global_ls / taker_ls_vol），见 download_extra.py"""
+        （oi / oi_value / top_ls_account / top_ls_position / global_ls / taker_ls_vol），见 download_extra.py
+        extras_lag_days：这些数据来自每日文件，次日才发布，实盘决策时拿不到最近 1~2 天。>0 时把它们整体后移这么多天，
+        让第 t 根 K 线只看到 t − 天数×6 根及更早的值，回测与实盘同口径；None 取模块默认 EXTRAS_LAG_DAYS（研究旧结果为 0）"""
         closes, vols, funds = {}, {}, {}
         for s in symbols:
             kf = data_dir / f"{s}_klines.csv.gz"
@@ -87,7 +92,13 @@ class DynamicMarket:
                                                   'premium_lo': 'premium_low'})
             extra.update(self._load_extras('metrics4h', {c: c for c in (
                 'oi', 'oi_value', 'top_ls_account', 'top_ls_position', 'global_ls', 'taker_ls_vol')}))
+            lag = (EXTRAS_LAG_DAYS if extras_lag_days is None else extras_lag_days) * D
+            self.extras_lag_days = lag // D
             for name, arr in extra.items():
+                if lag > 0:
+                    shifted = np.full_like(arr, np.nan)
+                    shifted[lag:] = arr[:-lag]
+                    arr = shifted
                 setattr(self, name, arr)
 
     def _load_extras(self, kind: str, cols: dict) -> dict:
