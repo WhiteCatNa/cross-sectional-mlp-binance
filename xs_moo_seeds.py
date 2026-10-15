@@ -2,6 +2,7 @@
 
     python xs_moo_seeds.py stec_tft tft listnet_h7 attn_listnet_h1 sharpe_net_h1 [--workers 4]
     python xs_moo_seeds.py ... --seeds 10-14      # 再补一批种子（xs_max 的 15 种子集成与第三批复核）
+    python xs_moo_seeds.py ... --seeds 0-4 --lag 2   # 每日文件类特征滞后 2 天（实盘口径），文件名带 _lag2
 
 输出 results/xs_moo/seeds/scores_<信号>_s5-9.csv.gz（5 个种子逐日 z 分数的均值，同 xs_models.ensemble_scores）。
 已存的 5 种子打分也是 5 个 z 分数的均值，所以 10 种子集成 = 两者的平均（xs_moo.load_signals(seeds='10')）。
@@ -50,10 +51,14 @@ def main():
     ap.add_argument('names', nargs='+')
     ap.add_argument('--workers', type=int, default=os.cpu_count() or 2)
     ap.add_argument('--seeds', default='5-9')
+    ap.add_argument('--lag', type=int, default=0, help='溢价、持仓量等每日文件类特征的发布滞后（天）')
     args = ap.parse_args()
+    if args.lag:
+        import universe
+        universe.EXTRAS_LAG_DAYS = args.lag
     lo, hi = map(int, args.seeds.split('-'))
     seeds = range(lo, hi + 1)
-    sfx = tag(seeds)
+    sfx = tag(seeds) + (f"_lag{args.lag}" if args.lag else '')
     OUT.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     m, p, _, data = xs_seq_study.prepare()                 # 行情截断在 VAL_END，与已存打分相同
@@ -78,7 +83,7 @@ def main():
         for i in range(len(REFITS)):
             a = np.load(OUT / f"ckpt_{n}_{i}{sfx}.npy")
             score[a[:, 0].astype(int)] = a[:, 1:]
-        pd.DataFrame(score, index=p.timestamps, columns=p.symbols).to_csv(OUT / f"scores_{n}_s{lo}-{hi}.csv.gz")
+        pd.DataFrame(score, index=p.timestamps, columns=p.symbols).to_csv(OUT / f"scores_{n}_s{lo}-{hi}{'_lag%d' % args.lag if args.lag else ''}.csv.gz")
         print(f"{n} 完成", flush=True)
 
 
