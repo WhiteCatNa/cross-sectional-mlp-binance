@@ -16,7 +16,8 @@
 
 策略（nn_ew_backtest.py 回测过的那一个，参数见 CONFIG）：
 - 5 个神经网络 STEC-TFT、TFT、ListNet(h7)、注意力 ListNet(h1)、净夏普网络(h1)，各 10 个种子取 z 分数均值；
-- 每个模型各做一个多空组合（打分前 20% 做多、后 20% 做空，按 1/波动加权），缩放到单位波动后等权相加，
+- 每个模型各做一个多空组合（打分前 20% 做多、后 20% 做空，按 1/波动加权），缩放到单位波动后相加，
+  权重默认 TFT 2、其余各 1（--preset ew 改成纯等权；换权重要先 off 再 on），
   再缩放到目标波动 5%（把 10% 最大回撤当硬线时的杠杆，见 xs_hardline.py），净敞口不超过 50%；
 - 每天 04:00 UTC（北京时间 12:00）按 00:00 那根 4 小时 K 线的收盘调仓，仓位平滑 0.3、单币变化小于 0.5% 不调；
 - 每年 1 月 1 日、7 月 1 日重训，只用重训时点之前已知的标签；溢价指数、持仓量等每日文件数据滞后 2 天（实盘拿得到的）。
@@ -50,8 +51,10 @@ LIVE_DATA_DIR = PROJECT_ROOT / "data_live"
 OUT = config.RESULTS_DIR / "nn_ew" / "live"
 MODELS = ['stec_tft', 'tft', 'listnet_h7', 'attn_listnet_h1', 'sharpe_net_h1']
 SEQ = {'stec_tft', 'tft'}
+# 组合权重：tft2 = 用户 2026-10-17 要求的"等权 + TFT 加重"（TFT 2 倍，成品默认）；ew = 纯等权（on --preset ew）
+PRESETS = {'tft2': {**{n: 1.0 for n in MODELS}, 'tft': 2.0}, 'ew': {n: 1.0 for n in MODELS}}
 CONFIG = dict(
-    weights={n: 1.0 for n in MODELS},
+    weights=PRESETS['tft2'],
     frac=0.2, smooth=0.3, band=0.005, max_net=0.5,
     target_vol=0.05,
     seeds=10,
@@ -68,7 +71,8 @@ DEFAULT_STATE = {
     "started_at": None, "stopped_at": None,
     "last_decision_time": None, "last_decision_bar_time": None,
     "prev_target": {}, "positions": {},
-    "equity": 1.0, "peak_equity": 1.0, "updated_at": None, "config": None,
+    "equity": 1.0, "peak_equity": 1.0, "pending_cost": 0.0, "equity_pre_cost": None,   # 后两个只给模拟盘记账用
+    "updated_at": None, "config": None,
 }
 
 
@@ -252,45 +256,58 @@ def predict_scores(p, row: int, refit, paths: Paths, F=None, seeds=None) -> dict
     return out
 
 
-def build_ensemble(m, scores_at: dict, t: int) -> Ensemble:
+def build_ensemble(m, scores_at: dict, t: int, weights: Optional[dict] = None) -> Ensemble:
     """把第 t 根 K 线上的打分放进 Ensemble（其余时点为空），组合方式与回测 nn_ew_backtest.backtest 相同"""
+    weights = weights or CONFIG['weights']
     sig = {}
     for n, s in scores_at.items():
         a = np.full((m.T, m.N), np.nan)
         a[t] = s
         sig[n] = a
     ens = Ensemble(m, target_vol=CONFIG['target_vol'], smooth=CONFIG['smooth'], band=CONFIG['band'],
-                   max_net=CONFIG['max_net'], budget=CONFIG['weights'], signals=sig)
-    for n in CONFIG['weights']:
+                   max_net=CONFIG['max_net'], budget=weights, signals=sig)
+    for n in weights:
         ens.families[n] = [ens.xs_score(sig[n], frac=CONFIG['frac'])]
     return ens
 
 
 # ====================================================================== 账户：模拟盘 / 币安
 class PaperAccount:
-    """账户状态全在 state 里：上次成交后的权重、权益。按行情把权重漂移到现在，换仓扣分档成本"""
+    """账户状态全在 state 里：上次成交后的权重、成交前权益、这笔换仓的成本。记账与 accounting.hold 逐期相同
+    （换仓成本计入成交后第一个持有期的净收益，漂移分母含成本），所以模拟盘净值与连续回测一致"""
     mode = "paper"
 
     def __init__(self, state):
         self.state = state
 
     def snapshot(self, ens, t: int):
-        from paper_trade import mark_account_hold
         st = self.state
         w = as_vec(st.get("positions"), ens.m.symbols)
+        cost = float(st.get("pending_cost") or 0.0)
+        eq = float(st.get("equity_pre_cost") or st.get("equity") or 1.0) if cost else float(st.get("equity") or 1.0)
         t_from = int(ens.index.get_loc(pd.Timestamp(st["last_decision_bar_time"]))) \
-            if st.get("last_decision_bar_time") and np.any(w) else None
-        w, mult = mark_account_hold(ens, t_from, t, w)
-        return w, float(st.get("equity") or 1.0) * mult
+            if st.get("last_decision_bar_time") else None
+        if t_from is None or t <= t_from:
+            return w, eq * (1 - cost)
+        while t_from < t:                                   # 中途没有再平衡（跳过的天）按 H 根分段复利
+            nxt = min(t_from + H, t)
+            ar = np.nan_to_num(ens.settle[nxt] / ens.close[t_from] - 1.0)
+            fund = ens.funding[t_from + 1:nxt + 1].sum(axis=0)
+            net = float(w @ ar - w @ fund) - cost
+            eq *= 1 + net
+            w = w * (1 + ar) / max(1 + net, 1e-6)
+            cost, t_from = 0.0, nxt
+        return w, eq
 
     def execute(self, ens, t: int, before: np.ndarray, target: np.ndarray, equity: float, tag: str, paths: Paths):
         dw = target - before
         cost = float(np.abs(dw) @ ens.cost_rate(t))
+        self.state.update(pending_cost=cost, equity_pre_cost=float(equity))
         side = np.where(dw > 1e-9, "BUY", np.where(dw < -1e-9, "SELL", ""))
         df = pd.DataFrame({"symbol": ens.m.symbols, "side": side, "weight_before": before, "target_weight": target,
                            "delta_weight": dw, "notional_per_1usdt": dw})
         df = df[(np.abs(dw) > 1e-9) | (np.abs(target) > 1e-9)].reset_index(drop=True)
-        return equity * (1 - cost), df
+        return equity * (1 - cost), df                      # 显示用：扣掉这笔成本后的权益
 
 
 class BinanceAccount:
@@ -378,7 +395,8 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
         ens = ens0
         target = np.zeros(m.N)
     else:
-        ens = build_ensemble(m, (scorer or model_scorer(paths, workers))(m, t), t)
+        weights = (state.get("config") or {}).get("weights") or CONFIG['weights']
+        ens = build_ensemble(m, (scorer or model_scorer(paths, workers))(m, t), t, weights)
     before, equity = account.snapshot(ens, t)
     peak = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak, False, CONFIG['kill_drawdown'])
@@ -442,17 +460,19 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
     state = load_state(paths)
     if a.mode == "live" and not a.dry_run and a.confirm != CONFIRM_WORD:
         raise SystemExit(f"实盘会真的在币安下单，确认的话加 --confirm {CONFIRM_WORD}（或先用 --dry-run 看看会下哪些单）")
-    if state["status"] == "on" and state["mode"] == a.mode:
-        log(f"已经在线（{a.mode}）", paths)
+    on_preset = (state.get("config") or {}).get("preset", "tft2")
+    if state["status"] == "on" and (state["mode"] != a.mode or on_preset != a.preset):
+        raise SystemExit(f"现在以 {state['mode']} / {on_preset} 在线；先 off 再换成 {a.mode} / {a.preset}")
+    if state["status"] == "on":
+        log(f"已经在线（{a.mode} / {a.preset}）", paths)
     elif state["status"] == "killed":
         raise SystemExit("熔断中：先 python nn_ew_live.py reset-kill-switch")
     else:
-        if state["status"] == "on" and state["mode"] != a.mode:
-            raise SystemExit(f"现在以 {state['mode']} 在线；先 off 再换成 {a.mode}")
         if a.mode != state.get("mode") or a.reset_paper:
-            state.update(positions={}, prev_target={}, equity=1.0, peak_equity=1.0,
-                         last_decision_time=None, last_decision_bar_time=None)
-        state.update(mode=a.mode, testnet=a.testnet, capital=a.capital, config=CONFIG,
+            state.update(positions={}, prev_target={}, equity=1.0, peak_equity=1.0, pending_cost=0.0,
+                         equity_pre_cost=None, last_decision_time=None, last_decision_bar_time=None)
+        state.update(mode=a.mode, testnet=a.testnet, capital=a.capital,
+                     config={**CONFIG, 'preset': a.preset, 'weights': PRESETS[a.preset]},
                      started_at=datetime.now(timezone.utc).isoformat(), stopped_at=None)
         state["peak_equity"] = state.get("equity")             # 上线时峰值从当前权益起算
         if a.mode == "live" and a.dry_run:
@@ -508,7 +528,8 @@ def cmd_status(a, paths: Paths) -> dict:
     eq, pk = float(state.get("equity") or 1), float(state.get("peak_equity") or 1)
     pos = pd.Series(state.get("positions") or {}, dtype=float).sort_values()
     name = {"on": "在线", "off": "已下线", "killed": "熔断中"}[state["status"]]
-    print(f"状态：{name}（{'实盘' if state['mode'] == 'live' else '模拟盘'}"
+    print(f"状态：{name}（{'实盘' if state['mode'] == 'live' else '模拟盘'}，"
+          f"权重 {(state.get('config') or {}).get('preset', 'tft2')}"
           f"{'，测试网' if state.get('testnet') else ''}）  上线于 {state.get('started_at')}")
     print(f"最近决策：{state.get('last_decision_time')}   权益 {eq:.4f}   峰值 {pk:.4f}   回撤 {eq / pk - 1:.2%}"
           f"（{CONFIG['kill_drawdown']:.0%} 熔断）")
@@ -556,6 +577,7 @@ def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["on", "off", "run", "status", "reset-kill-switch", "train", "report"])
     ap.add_argument("--mode", choices=["paper", "live"], default="paper")
+    ap.add_argument("--preset", choices=list(PRESETS), default="tft2", help="组合权重：tft2（TFT 2 倍，默认）或 ew（纯等权）")
     ap.add_argument("--confirm", default="", help=f"实盘上线要写 {CONFIRM_WORD}")
     ap.add_argument("--dry-run", action="store_true", help="实盘演练：读账户、算订单，不下单")
     ap.add_argument("--testnet", action="store_true", help="实盘模式改用币安合约测试网")
