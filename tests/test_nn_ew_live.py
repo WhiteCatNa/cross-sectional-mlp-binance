@@ -78,11 +78,11 @@ class ReplayMatchesBacktest(Base):
         with mock.patch.object(L.risk, "PER_COIN_CAP", 10.0):     # 回测里没有单币上限，比对时放开
             for t, w in ws:
                 res = L.decide(state, self.m, self.paths, 1, account=L.PaperAccount(state), scorer=self.scorer, t=t)
-                np.testing.assert_allclose(res["target"], w, atol=2e-4)
-        # 最后一笔持有期结束后的权益 = 回测净值；模拟盘先扣成本再记持有收益，只差二阶小量
+                np.testing.assert_allclose(res["target"], w, atol=1e-9)
+        # 最后一笔持有期结束后的权益 = 回测净值（记账与 accounting.hold 相同）
         acct = L.PaperAccount(state)
         _, eq = acct.snapshot(Ensemble(self.m, budget={}), ws[-1][0] + L.H)
-        self.assertAlmostEqual(eq, float(np.prod(1 + df["net"].values)), delta=2e-3)
+        self.assertAlmostEqual(eq, float(np.prod(1 + df["net"].values)), places=10)
 
 
 class OnOffKill(Base):
@@ -142,6 +142,15 @@ class OnOffKill(Base):
         st = L.load_state(self.paths)
         self.assertEqual(st["status"], "on")
         self.assertAlmostEqual(st["peak_equity"], 0.90)           # 峰值从当前权益重算，不会立刻再熔断
+
+    def test_preset_ew_is_stored_and_used(self):
+        now, t = self.now_after_last_decision()
+        L.cmd_on(self.args("on", "--preset", "ew"), self.paths, now=now, market=self.m, scorer=self.scorer)
+        st = L.load_state(self.paths)
+        self.assertEqual(st["config"]["weights"], L.PRESETS["ew"])
+        self.assertEqual(L.CONFIG["weights"]["tft"], 2.0)                # 默认是 TFT 2 倍
+        with self.assertRaises(SystemExit):                              # 在线时换权重要先下线
+            L.cmd_on(self.args("on"), self.paths)
 
     def test_live_requires_confirmation(self):
         with self.assertRaises(SystemExit):
