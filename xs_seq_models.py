@@ -476,19 +476,25 @@ def fit(kind: str, F: np.ndarray, mask: np.ndarray, Yz: np.ndarray, tr_rows: np.
     model.eval()
 
     def predict(rows: np.ndarray, return_path: bool = False):
-        scores = np.full((len(rows), mask.shape[1]), np.nan)
-        path = np.full((len(rows), mask.shape[1], HORIZON), np.nan)
-        with torch.no_grad():
-            for i in range(0, len(rows), 64):
-                b = make_batch(F, mask, rows[i:i + 64])
-                if len(b['day']) == 0:
-                    continue
-                pr = _forward(model, b)['pred'].numpy().astype(float)
-                d, c = b['day'].numpy() + i, b['coin'].numpy()
-                path[d, c] = pr
-                scores[d, c] = pr.sum(axis=1)
-        return (scores, path) if return_path else scores
+        return predict_with(model, F, mask, rows, return_path)
 
     predict.model, predict.epochs = model, epochs
     return predict
+
+
+def predict_with(model, F: np.ndarray, mask: np.ndarray, rows: np.ndarray, return_path: bool = False):
+    """训练好的模型在 rows 上的打分（fit 返回的 predict 就是它；成品 nn_ew_live 载入存盘的模型后直接调用）"""
+    model.eval()
+    scores = np.full((len(rows), mask.shape[1]), np.nan)
+    path = np.full((len(rows), mask.shape[1], HORIZON), np.nan)
+    with torch.no_grad():
+        for i in range(0, len(rows), 64):
+            b = make_batch(F, mask, rows[i:i + 64])
+            if len(b['day']) == 0:
+                continue
+            pr = _forward(model, b)['pred'].numpy().astype(float)
+            d, c = b['day'].numpy() + i, b['coin'].numpy()
+            path[d, c] = pr
+            scores[d, c] = pr.sum(axis=1)
+    return (scores, path) if return_path else scores
 

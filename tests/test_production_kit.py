@@ -330,6 +330,34 @@ class TestRunOnceEndToEnd(unittest.TestCase):
             )
             self.assertTrue(json.loads(paths["state_path"].read_text())["kill_switch_active"])
 
+    def test_reset_rebases_peak_so_the_latch_does_not_retrigger(self):
+        """issue #12：熔断后空仓、权益不再变化；复位必须把峰值重置为当前权益，否则同一次运行就再次触发"""
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            paths = self._paths(base)
+            build_synthetic_data_dir(paths["data_dir"], n_days=300)
+            r1 = paper_trade.run_once(**paths, skip_update=True, now=build_synthetic_data_dir(paths["data_dir"], 300)
+                                      + pd.Timedelta(hours=2))
+            self.assertEqual(r1["status"], "ok")
+            state = json.loads(paths["state_path"].read_text())
+            state.update(kill_switch_active=True, equity=0.85, peak_equity=1.0,       # 回撤 15%，已空仓
+                         positions={s: 0.0 for s in state["positions"]})
+            paths["state_path"].write_text(json.dumps(state))
+            last_bar2 = build_synthetic_data_dir(paths["data_dir"], n_days=301)
+            r2 = paper_trade.run_once(**paths, skip_update=True, now=last_bar2 + pd.Timedelta(hours=2),
+                                      reset_kill_switch=True)
+            self.assertEqual(r2["status"], "ok")
+            after = json.loads(paths["state_path"].read_text())
+            self.assertFalse(after["kill_switch_active"])
+            self.assertAlmostEqual(after["peak_equity"], 0.85, delta=0.01)
+            self.assertGreater(sum(abs(v) for v in after["target_weights"].values()), 0.0,
+                               "after a reset the account must trade again")
+
+    def test_kill_threshold_leaves_room_below_the_10pct_limit(self):
+        """issue #19：每天收盘才检查一次，阈值要比 10% 的上限早"""
+        self.assertLess(risk.DRAWDOWN_KILL_THRESHOLD, 0.10)
+        self.assertTrue(risk.check_drawdown_kill_switch(0.915, 1.0, False)["active"])
+
     def test_second_kill_switch_day_stays_flat_no_ghost_orders(self):
         """Two consecutive circuit-breaker days. Day two the account is already
         flat: no orders (a ghost book would open the opposite side) and equity
