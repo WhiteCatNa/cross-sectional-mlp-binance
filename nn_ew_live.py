@@ -292,7 +292,7 @@ class PaperAccount:
         while t_from < t:                                   # 中途没有再平衡（跳过的天）按 H 根分段复利
             nxt = min(t_from + H, t)
             ar = np.nan_to_num(ens.settle[nxt] / ens.close[t_from] - 1.0)
-            fund = ens.funding[t_from + 1:nxt + 1].sum(axis=0)
+            fund = np.nansum(ens.funding[t_from + 1:nxt + 1], axis=0)
             net = float(w @ ar - w @ fund) - cost
             eq *= 1 + net
             w = w * (1 + ar) / max(1 + net, 1e-6)

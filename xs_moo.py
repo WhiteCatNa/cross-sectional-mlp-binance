@@ -100,7 +100,7 @@ class FastBook:
                 self.U[f].append(unit(sum(unit(fn(t, c)) for fn in mem) / len(mem)) if len(c['idx']) >= 2
                                  else np.zeros(len(c['idx'])))
             self.ar.append(np.nan_to_num(ens.settle[t + H] / ens.close[t] - 1))
-            self.fund.append(ens.funding[t + 1:t + H + 1].sum(axis=0))
+            self.fund.append(np.nansum(ens.funding[t + 1:t + H + 1], axis=0))
             self.cost.append(ens.cost_rate(t))
         self.index, self.N = m.index, m.N
 
