@@ -112,7 +112,17 @@ class Ensemble:
 
     # ---------------------------------------------------------- 时点上下文（均只看 <= t）
     def context(self, t):
-        """可交易子集 E 及其日收益矩阵；窗口内有缺失的币剔除（协方差需要完整样本）"""
+        """可交易子集 E 及其日收益矩阵；窗口内有缺失的币剔除（协方差需要完整样本）
+
+        最近 60 个日收益（t, t-D, …, t-60D 的差分）必须全部有限，否则该币当期离开整个币池：
+        所有策略族和协方差都看不到它，权重被清成 0。缺口愈合、这 60 个日收益再次全部有限之后，
+        下一决策点可以回来，所以币会在币池边界上进出。这是币池规则，本修复不改它。
+
+        信号层是另一条规则，只作用于回看比这 60 天更长、或窗口内有非有限价格的成员
+        （横截面动量 90 日、趋势 90/120 日、慢均线 100/150 日，以及任何未满长度的窗口）：
+        该成员的信号为 NaN，这个币不进入该成员的横截面排序，权重为 0；币仍留在币池里，
+        其它成员照常使用。两条规则不合并：60 日内的日收益缺口继续剔除整币，而不是改成“只剔这个信号”。
+        """
         E = self.m.eligible(t) if self.dynamic else np.ones(self.N, dtype=bool)
         if self.min_dqv > 0:
             E = E & (self.m.daily_quote_volume(t) >= self.min_dqv)
@@ -135,26 +145,75 @@ class Ensemble:
         return w * (max_gross / g) if g > max_gross else w
 
     def past_ret(self, t, days, idx):
-        r = self.logp[t, idx] - self.logp[max(t - D * days, 0), idx]
-        return np.nan_to_num(r)
+        """恰好 days 天的对数收益：logp[t] - logp[t - D*days]。
+
+        回看不够（t < D*days，不把起点裁到第 0 根）或闭区间 [t - D*days, t] 里有任一非有限价格时，
+        该币为 NaN。缺失不填 0：填成 0 再做横截面去均值会变成多头或空头。
+        """
+        idx = np.asarray(idx)
+        out = np.full(len(idx), np.nan)
+        span = D * days
+        if len(idx) == 0 or t < span:
+            return out
+        window = self.logp[t - span:t + 1, idx]
+        ok = np.isfinite(window).all(axis=0)
+        out[ok] = self.logp[t, idx][ok] - self.logp[t - span, idx][ok]
+        return out
+
+    def mean_log_price(self, t, days, idx):
+        """对数价格在恰好 D*days 根 K 线上的均值（含 t，从 t - D*days + 1 到 t）。
+
+        窗口不许变短：历史不足 D*days 根，或窗口内有任一非有限价格，该币为 NaN。
+        不用 nanmean（它会跳过缺失、把窗口悄悄缩短），也不把起点裁到 0。
+        """
+        idx = np.asarray(idx)
+        out = np.full(len(idx), np.nan)
+        n = D * days
+        if len(idx) == 0 or t + 1 < n:
+            return out
+        window = self.logp[t - n + 1:t + 1, idx]
+        ok = np.isfinite(window).all(axis=0)
+        if np.any(ok):
+            out[ok] = window[:, ok].mean(axis=0)
+        return out
 
     # ---------------------------------------------------------- 子策略（t, ctx -> 子集 E 上的原始权重）
     def tsmom(self, days):
-        return lambda t, c: np.sign(self.past_ret(t, days, c['idx'])) / c['vol30']
+        def fn(t, c):
+            r = self.past_ret(t, days, c['idx'])
+            # 时间序列信号没有横截面排序。NaN 表示这个成员不持有该币（权重 0），
+            # 不是把缺失收益填成 0 再取 sign。真实的 0 收益仍然是 sign 0。
+            out = np.zeros(len(c['idx']))
+            ok = np.isfinite(r)
+            out[ok] = np.sign(r[ok])
+            return out / c['vol30']
+        return fn
 
     def ma_cross(self, fast_days, slow_days):
         def fn(t, c):
-            fast = np.nanmean(self.logp[max(t - D * fast_days + 1, 0):t + 1, c['idx']], axis=0)
-            slow = np.nanmean(self.logp[max(t - D * slow_days + 1, 0):t + 1, c['idx']], axis=0)
-            return np.nan_to_num(np.sign(fast - slow)) / c['vol30']
+            diff = self.mean_log_price(t, fast_days, c['idx']) - self.mean_log_price(t, slow_days, c['idx'])
+            out = np.zeros(len(c['idx']))
+            ok = np.isfinite(diff)
+            out[ok] = np.sign(diff[ok])
+            return out / c['vol30']
         return fn
 
     def xs_momentum(self, days):
+        """横截面动量。收益为 NaN 的币不进入这一期排序（权重 0），不去均值。
+
+        每个回看各自排序：90 日窗口有缺口只剔出 90 日这个成员，30/60 日不受影响。
+        """
         def fn(t, c):
             s = self.past_ret(t, days, c['idx']) / c['vol30']
-            s = s - s.mean()
-            a = np.abs(s).sum()
-            return s / a if a > 0 else np.zeros(len(c['idx']))
+            w = np.zeros(len(c['idx']))
+            ok = np.isfinite(s)
+            if int(ok.sum()) < 2:
+                return w
+            x = s[ok] - s[ok].mean()
+            a = np.abs(x).sum()
+            if a > 0:
+                w[ok] = x / a
+            return w
         return fn
 
     def carry(self, days, frac):

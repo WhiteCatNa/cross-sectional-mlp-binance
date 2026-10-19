@@ -12,6 +12,21 @@
 订单差额 = 本次风控后的目标 − 上一笔已确认的模拟账户持仓（再按价格与资金费漂移到本决策）。
 基准不是无约束回测的 decision["positions"]（幽灵仓）。熔断或拒单之后，下一轮从账户真实持仓继续。
 权益只累乘账户实际持有的权重；空仓期间不随策略涨跌。接实盘时应改为与交易所实际持仓比较。
+
+标记规则（只处理价格。资金费缺失不在这里拒绝）：
+- 本段起点收盘价有效：收益 = settle[终点] / close[起点] - 1，与回测相同。
+- 退市：这一根以及数据集最后一根上，别的币仍有价格；这只币的价格没有再回来；
+  到本段终点，距离最后一笔有效收盘已超过 universe.MAX_GAP 根（6 根 = 24 小时，同一个常数，不另调）。
+  用 settle 上的最后成交价结算。仓位留在本轮订单里，按目标权重平掉。
+- 暂时缺失，只看本次要标记到的最后一根 t_to：这一根上整段市场都没有价格（行情还没到）才拒绝。
+  中间某一段的起点收盘价因为历史上的长缺口是 NaN（例如 2022-04-02 那种不会再补的 12 根洞），
+  而 t_to 已经有价格时，这段的起点改用 settle 上的最后成交价，不拒绝。
+  拒绝时不写订单，不推进记账检查点。连续拒绝次数写在状态文件旁边的 sidecar。
+  第 4 次（超过 3 次）记 ERROR、写告警文件，并以退出码 2 结束。成功标记之后计数归零，并删除告警文件。
+
+进程退出码（python paper_trade.py）：
+- 0  正常结束。status 可以是 ok、no_new_decision、stale_data、sanity_failed，或 missing_mark（第 1–3 次拒绝）
+- 2  missing_mark_alert。连续第 4 次及以后因为价格暂时缺失而拒绝标记
 """
 import argparse
 import json
@@ -27,7 +42,7 @@ import config_rl as config
 import risk
 from download import SYMBOLS
 from ensemble_strategy import DEFAULT_CONFIG, Ensemble, H, expected_decision_time
-from universe import DynamicMarket
+from universe import MAX_GAP, DynamicMarket
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 LIVE_DATA_DIR = PROJECT_ROOT / "data_live"
@@ -35,6 +50,14 @@ OUT_DIR = config.RESULTS_DIR / "paper"
 STATE_FILE = OUT_DIR / "state.json"
 ORDERS_FILE = OUT_DIR / "orders.csv"
 LOG_FILE = OUT_DIR / "paper_trade.log"
+# 连续拒绝计数和告警都放在状态文件同一个目录，不写进 state.json，因此不会推进记账检查点。
+# 默认：results/paper/missing_mark_refusals.json 与 results/paper/MISSING_MARK_ALERT.json
+REFUSAL_COUNT_FILENAME = "missing_mark_refusals.json"
+ALERT_FILENAME = "MISSING_MARK_ALERT.json"
+MISSING_MARK_ALERT_AFTER = 3          # 第 4 次连续拒绝（超过 3）才告警
+EXIT_OK = 0
+EXIT_MISSING_MARK_ALERT = 2
+HELD_WEIGHT_EPS = 1e-12
 
 DEFAULT_STATE = {
     "paper_start": None,            # 第一次运行的决策 K 线；回撤熔断从这里起算
@@ -85,6 +108,109 @@ def confirmed_weights(state: dict, symbols) -> np.ndarray:
     return np.array([float(held.get(s, 0.0)) for s in symbols], dtype=float)
 
 
+class MissingMarkError(RuntimeError):
+    """持仓币这一段没有可用的价格。禁止把这段缺失记成 0 收益。资金费缺失不在这里拒绝。"""
+
+    def __init__(self, message: str, coins=None, interval_start: str = "", interval_end: str = ""):
+        super().__init__(message)
+        self.coins = list(coins or [])
+        self.interval_start = interval_start
+        self.interval_end = interval_end
+
+
+def _bar_stamp(ens, bar: int) -> str:
+    index = getattr(ens, "index", None)
+    if index is None:
+        return f"bar {int(bar)}"
+    return str(pd.Timestamp(index[int(bar)]))
+
+
+def _symbols_of(ens):
+    market = getattr(ens, "m", None)
+    if market is not None and getattr(market, "symbols", None) is not None:
+        return list(market.symbols)
+    if getattr(ens, "symbols", None) is not None:
+        return list(ens.symbols)
+    return None
+
+
+def _coin_names(ens, mask) -> list:
+    symbols = _symbols_of(ens)
+    return [symbols[i] if symbols is not None else f"#{int(i)}" for i in np.flatnonzero(mask)]
+
+
+def _missing_mark_message(ens, t: int, nxt: int, bad: np.ndarray) -> MissingMarkError:
+    names = _coin_names(ens, bad)
+    start, end = _bar_stamp(ens, t), _bar_stamp(ens, nxt)
+    return MissingMarkError(
+        "WARNING: 持仓缺少可标记的价格，拒绝把缺失记为 0 收益。"
+        f"币: {', '.join(names)}；区间 {start} -> {end}。"
+        "整段市场在这段没有价格（暂时缺失），本段不标记；"
+        "模拟盘记账检查点保持上一笔已完整标记的持仓（行情补齐后从同一检查点重算）。",
+        names, start, end,
+    )
+
+
+def _others_priced(close: np.ndarray, bar: int, j: int) -> bool:
+    """除 j 以外，至少还有一个币在 bar 上有有限收盘价。"""
+    if close.shape[1] < 2:
+        return False
+    finite = np.isfinite(close[bar])
+    finite[j] = False
+    return bool(finite.any())
+
+
+def _is_delisted(close: np.ndarray, j: int, t: int, nxt: int) -> bool:
+    """退市，而不是行情还没到。
+
+    其余币的数据是齐的：标记这一根上别的币有价格，数据集最后一根上也还有别的币的价格。
+    这只币自己的价格没有再回来，并且到本段终点为止，距离最后一笔有效收盘已超过 MAX_GAP 根。
+    用终点而不是起点来数这 6 根：日频网格上，下一段的起点可能刚好落在最后价格之后的第 6 根，
+    但这一段的终点已经超过 MAX_GAP。只看起点会在每天重试同一段时永远拒绝，平仓单永远写不出来。
+    """
+    col = close[:, j]
+    if np.isfinite(col[t]) or np.isfinite(col[t:]).any():
+        return False
+    if not _others_priced(close, t, j) or not _others_priced(close, close.shape[0] - 1, j):
+        return False
+    finite = np.flatnonzero(np.isfinite(col[:t + 1]))
+    if len(finite) == 0:
+        return False
+    return (int(nxt) - int(finite[-1])) > MAX_GAP
+
+
+def _bar_has_price(close: np.ndarray, bar: int) -> bool:
+    """这一根上至少还有一个币有有限收盘价。整段市场都没有，就是行情还没到。"""
+    return bool(np.isfinite(close[int(bar)]).any())
+
+
+def _settle_return(ens, t: int, nxt: int, j: int):
+    """起点用 settle 的最后成交价。价格不可用时返回 NaN，不填 0。"""
+    start = ens.settle[t, j]
+    end = ens.settle[nxt, j]
+    if np.isfinite(start) and np.isfinite(end) and start != 0.0:
+        return float(end / start - 1.0)
+    return np.nan
+
+
+def _held_price_return(ens, t: int, nxt: int, j: int, t_to: int) -> float:
+    """持仓币这一段的价格收益。无法标记时返回 NaN（调用方拒绝，不填 0）。
+
+    起点收盘价有效时与回测相同。退市仍按 _is_delisted 用 settle。
+    起点收盘价是 NaN、但本次标记的终点 t_to 已经有价格时，这是历史上的缺口，
+    起点改用 settle 的最后成交价。只有 t_to 本身没有价格才留成 NaN，交给调用方拒绝。
+    """
+    start_close = ens.close[t, j]
+    end_settle = ens.settle[nxt, j]
+    if np.isfinite(start_close) and np.isfinite(end_settle):
+        return float(end_settle / start_close - 1.0)
+    if _is_delisted(ens.close, j, t, nxt):
+        return _settle_return(ens, t, nxt, j)
+    if not np.isfinite(start_close) and _bar_has_price(ens.close, t_to):
+        return _settle_return(ens, t, nxt, j)
+    return np.nan
+
+
 def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
 
@@ -92,6 +218,12 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     价格收益和资金费，不读回测的 full_df。权重为 0 时乘数为 1，权益不动。
     换仓成本在订单确认时另扣，因此接下来的空仓日不会因为上一笔平仓成本再动一次权益。
     两决策点之间若隔了多个调仓周期，按 H 根分段复利（中途没有再平衡）。
+
+    价格：持仓币的起点收盘有效时，用 settle[终点] / close[起点] - 1（回测同一口径）。
+    退市（见 _is_delisted）用 settle 的最后成交价结算，不把缺失填成 0。
+    拒绝只发生在终点 t_to 整段市场都没有价格时（行情还没到）。中间段的起点因为
+    历史上的长缺口是 NaN、而 t_to 已经有价格时，起点改用 settle 的最后成交价。
+    权重为 0 的币不参与价格收益，避免 0*NaN。资金费沿用原来的整段求和，缺失与否不在这里拒绝。
     """
     w = np.asarray(weights, dtype=float).copy()
     if t_from is None or t_to is None or int(t_to) <= int(t_from):
@@ -101,13 +233,73 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     t_to = int(t_to)
     while t < t_to:
         nxt = min(t + H, t_to)
-        ar = np.nan_to_num(ens.settle[nxt] / ens.close[t] - 1.0)
-        fund = ens.funding[t + 1:nxt + 1].sum(axis=0)
+        held = np.abs(w) > HELD_WEIGHT_EPS
+        ar = np.zeros(len(w), dtype=float)
+        for j in np.flatnonzero(held):
+            ar[j] = _held_price_return(ens, t, nxt, j, t_to)
+        bad = held & ~np.isfinite(ar)
+        if np.any(bad):
+            raise _missing_mark_message(ens, t, nxt, bad)
+        fund = np.asarray(ens.funding[t + 1:nxt + 1].sum(axis=0), dtype=float)
         net = float(w @ ar - w @ fund)
         multiple *= (1.0 + net)
         w = w * (1.0 + ar) / max(1.0 + net, 1e-6)
         t = nxt
     return w, multiple
+
+
+def refusal_count_path(state_path: Path, override: Optional[Path] = None) -> Path:
+    if override is not None:
+        return Path(override)
+    return Path(state_path).parent / REFUSAL_COUNT_FILENAME
+
+
+def alert_file_path(state_path: Path, override: Optional[Path] = None) -> Path:
+    if override is not None:
+        return Path(override)
+    return Path(state_path).parent / ALERT_FILENAME
+
+
+def read_refusal_count(path: Path) -> int:
+    if not path.exists():
+        return 0
+    with open(path) as f:
+        return int(json.load(f).get("consecutive_refusals", 0))
+
+
+def write_refusal_count(path: Path, count: int) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump({"consecutive_refusals": int(count)}, f, indent=2)
+        f.write("\n")
+    tmp.replace(path)
+
+
+def write_missing_mark_alert(path: Path, error: MissingMarkError, count: int, last_marked_decision_time, raised_at) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "level": "ERROR",
+        "status": "missing_mark_alert",
+        "consecutive_refusals": int(count),
+        "alert_after": MISSING_MARK_ALERT_AFTER,
+        "message": str(error),
+        "coins": list(error.coins),
+        "interval_start": error.interval_start,
+        "interval_end": error.interval_end,
+        "last_marked_decision_time": last_marked_decision_time,
+        "raised_at": raised_at,
+    }
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with open(tmp, "w") as f:
+        json.dump(record, f, indent=2)
+        f.write("\n")
+    tmp.replace(path)
+
+
+def clear_missing_mark_alert(path: Path) -> None:
+    if path.exists():
+        path.unlink()
 
 
 def _decision_bar(market, timestamp) -> int:
@@ -172,7 +364,8 @@ def paper_equity(full_df: pd.DataFrame, paper_start) -> tuple:
 
 def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orders_path: Path = ORDERS_FILE,
              log_file: Optional[Path] = LOG_FILE, skip_update: bool = False, reset_kill_switch: bool = False,
-             now: Optional[pd.Timestamp] = None) -> dict:
+             now: Optional[pd.Timestamp] = None, refusal_count_file: Optional[Path] = None,
+             alert_file: Optional[Path] = None) -> dict:
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     refresh_data(skip=skip_update)
 
@@ -208,7 +401,23 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     # 从上一笔已确认持仓漂移到本决策。拒单时不写状态，所以这里的起点仍是最后一笔成交，
     # 中间跳过的决策日按“没有再平衡、继续持有”复利，而不是重演无约束回测。
     t_from = _decision_bar(market, state["last_decision_time"]) if state.get("last_decision_time") else None
-    positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    count_path = refusal_count_path(state_path, refusal_count_file)
+    alert_path = alert_file_path(state_path, alert_file)
+    try:
+        positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
+    except MissingMarkError as e:
+        # 只追加 sidecar 计数。state.json 的检查点、持仓、权益保持不动。
+        count = read_refusal_count(count_path) + 1
+        write_refusal_count(count_path, count)
+        if count > MISSING_MARK_ALERT_AFTER:
+            write_missing_mark_alert(alert_path, e, count, state.get("last_decision_time"), now.isoformat())
+            _log(f"ERROR: {e}", log_file)
+            sys.exit(EXIT_MISSING_MARK_ALERT)
+        _log(str(e), log_file)
+        return {"status": "missing_mark", "decision": decision, "error": str(e),
+                "consecutive_refusals": count}
+    write_refusal_count(count_path, 0)
+    clear_missing_mark_alert(alert_path)
     equity = float(state.get("equity") or 1.0) * hold_multiple
     peak_equity = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak_equity, state.get("kill_switch_active", False))
@@ -260,10 +469,16 @@ def main(argv=None) -> dict:
     ap.add_argument("--log-file", default=str(LOG_FILE))
     ap.add_argument("--skip-update", action="store_true", help="不先刷新 data_live/（调试 / 离线运行）")
     ap.add_argument("--reset-kill-switch", action="store_true", help="手动清除回撤熔断")
+    ap.add_argument("--refusal-count-file", default=None,
+                    help=f"连续拒绝计数 sidecar。默认与状态文件同目录的 {REFUSAL_COUNT_FILENAME}")
+    ap.add_argument("--alert-file", default=None,
+                    help=f"第 4 次连续拒绝写入的告警。默认与状态文件同目录的 {ALERT_FILENAME}")
     args = ap.parse_args(argv)
     return run_once(data_dir=Path(args.data_dir), state_path=Path(args.state_file),
                     orders_path=Path(args.orders_file), log_file=Path(args.log_file),
-                    skip_update=args.skip_update, reset_kill_switch=args.reset_kill_switch)
+                    skip_update=args.skip_update, reset_kill_switch=args.reset_kill_switch,
+                    refusal_count_file=None if args.refusal_count_file is None else Path(args.refusal_count_file),
+                    alert_file=None if args.alert_file is None else Path(args.alert_file))
 
 
 if __name__ == "__main__":
