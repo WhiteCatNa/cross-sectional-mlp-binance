@@ -1,0 +1,16 @@
+{
+ "w_stec_tft": 0.5,
+ "w_tft": 0.5,
+ "w_listnet_h7": 1.0,
+ "w_attn_listnet_h1": 0.5,
+ "w_sharpe_net_h1": 1.5,
+ "w_mom56": 0.5,
+ "w_baz": 0.5,
+ "w_lowvol": 0.0,
+ "frac": 0.2,
+ "smooth": 0.3,
+ "band": 0.005,
+ "tv": 0.11,
+ "max_net": 0.5,
+ "rebal": 1
+}
