@@ -16,3 +16,5 @@ data_live/
 results/paper/
 results/xs_moo/study.log
 results/xs_moo/round2/study.log
+# 成品 nn_ew_live 的运行状态、订单、模型（每台机器自己的）
+results/nn_ew/live/
