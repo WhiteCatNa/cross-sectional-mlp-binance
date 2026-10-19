@@ -153,7 +153,7 @@ class TradingEnvironment:
         target = self._action_to_positions(np.asarray(action, dtype=float))
 
         asset_ret = self.m.close[t + self.h] / self.m.close[t] - 1
-        funding = self.m.funding[t + 1:t + self.h + 1].sum(axis=0)
+        funding = np.nansum(self.m.funding[t + 1:t + self.h + 1], axis=0)  # 缺失桶按 0，与 Ensemble.run 相同
         # 记账口径与组合策略相同；持有期结束后仓位随价格漂移（用于下一步计算换手）
         net_ret, self.positions, turnover, cost = hold(target, self.positions, asset_ret, funding,
                                                        config.TRADING_FEE + config.SLIPPAGE)

@@ -5,6 +5,8 @@
 - xsmom  横截面动量：过去 L 天收益 / 单币波动，横截面去均值、多空中性，L ∈ {30,60,90}
 - carry  资金费套利：做多过去 d 天资金费最低的 k 个币、做空最高的 k 个，(d,k) ∈ {(3,5),(7,5),(14,5),(7,3)}
          （k 按 16 币时的比例随可交易币数缩放：5/16、3/16；16 币时与原定义完全相同）
+         回看窗口里任一 4h 桶没有资金费数据（NaN）的币不参与本期排序，缺失不会被当成 0 去做多。
+         其他策略族仍可能持有它：持有期只加总已观测到的结算，没观测到的桶按 0 计入盈亏（不臆造收付，净收益保持有限）
 每个成员与每个族都先缩放到 10% 年化波动，三族相加后整体缩放到 TARGET_VOL，再对目标仓位做指数平滑（SMOOTH）。
 
 币池（--universe）：
@@ -217,14 +219,21 @@ class Ensemble:
         return fn
 
     def carry(self, days, frac):
+        """资金费套利。k 仍按全部可交易币数缩放。回看窗口没有完整资金费观测的币不参与排序；
+        观测到的币不够同时排成多空两侧时，这个成员空仓，而不是用缺失值去补齐名额。"""
         def fn(t, c):
             n = len(c['idx'])
             k = max(1, int(round(frac * n)))
             w = np.zeros(n)
             if n < 2 * k:
                 return w
-            f = self.funding[max(t - D * days + 1, 0):t + 1, c['idx']].sum(axis=0)
-            order = np.argsort(f)
+            window = self.funding[max(t - D * days + 1, 0):t + 1, c['idx']]
+            ok = np.isfinite(window).all(axis=0)
+            if int(ok.sum()) < 2 * k:
+                return w
+            # 全部可交易币都有数据时，与原先 np.argsort(window.sum(0)) 的并列次序相同
+            observed = window[:, ok].sum(axis=0)
+            order = np.flatnonzero(ok)[np.argsort(observed)]
             w[order[:k]], w[order[-k:]] = 1.0, -1.0
             return w / c['vol30']
         return fn
@@ -233,7 +242,9 @@ class Ensemble:
         """资金费"意外"：近 1 天平均溢价指数（下一次资金费的预测）减去过去 7 天资金费按 4h 桶的平均。
         意外为正（资金费在升温）的币做空、为负的做多；按 1/波动加权。第六轮研究选出，只用 <= t 的数据。
         单位注意：后一项是每个 4h 桶的平均，对 8 小时结算的币约为每次结算费率的一半、对 4 小时结算的币等于每次费率，
-        两项并不同单位。研究结论针对的正是这个定义，因此保持原样，只在这里注明。"""
+        两项并不同单位。研究结论针对的正是这个定义，因此保持原样，只在这里注明。
+        7 天窗口里任一 4h 桶为 NaN 时，求和为 NaN，该币本期不参与排序，不会被当成资金费为 0。
+        与旧的 fillna(0) 相比，只有窗口里真的出现缺失时，第六轮的持仓才会不同。"""
         def fn(t, c):
             idx = c['idx']
             with warnings.catch_warnings():
@@ -335,7 +346,9 @@ class Ensemble:
             w, E = self._decide(t, prev_w, pos)
             prev_w = w
             ar = np.nan_to_num(self.settle[t + H] / self.close[t] - 1)  # 持有期内下架按最后价格结算
-            fund = self.funding[t + 1:t + H + 1].sum(axis=0)
+            # 缺失桶（NaN）按 0 计入：不臆造没看到的资金费收付，也不让缺失把组合净收益变成 NaN。
+            # 窗口里已经观测到的结算照常收取。资金费套利不会因为这个 0 去新开仓（见 carry）。
+            fund = np.nansum(self.funding[t + 1:t + H + 1], axis=0)
             net, new_pos, turnover, cost = hold(w, pos, ar, fund, self.cost_rate(t))
             if on_step is not None:
                 on_step(t=t, w=w, E=E, ar=ar, fund=fund, net=net, pos=pos)

@@ -285,8 +285,10 @@ class TestFundingBuckets(unittest.TestCase):
             self.assertAlmostEqual(market.funding[100, 0], 0.00025, places=12,
                                    msg="two 2h settlements inside bar 100's bucket must be SUMMED")
             self.assertAlmostEqual(market.funding[101, 0], 0.0002, places=12)
-            others = [i for i in range(market.T) if i not in (100, 101)]
-            self.assertTrue(np.allclose(market.funding[others, 0], 0.0))
+            # 没有覆盖的桶保持 NaN，不再整列填 0。最后一笔结算之后不足 8h 的那根（bar 102）仍是合法的 0。
+            self.assertEqual(market.funding[102, 0], 0.0)
+            self.assertTrue(np.isnan(market.funding[99, 0]))
+            self.assertTrue(np.isnan(market.funding[103, 0]))
 
 
 # ===========================================================================
