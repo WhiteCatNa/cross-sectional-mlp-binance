@@ -379,8 +379,11 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
         _log(f"WARNING: 决策 K 线 {decision['timestamp']} 不在 {DEFAULT_CONFIG['decision_hour']:02d}:00 UTC 网格上", log_file)
 
     if reset_kill_switch and state.get("kill_switch_active"):
-        _log("手动复位：清除回撤熔断", log_file)
+        # 复位同时把权益峰值重置为当前权益：熔断后空仓、权益不再变化，若保留旧峰值，回撤仍超阈值，
+        # 同一次运行里会立刻再次触发，等于永久锁死（issue #12）
+        _log("手动复位：清除回撤熔断，权益峰值从当前权益重新起算", log_file)
         state["kill_switch_active"] = False
+        state["peak_equity"] = None
         save_state(state, state_path)
 
     stale = risk.check_staleness(market.index[-1], now)
