@@ -161,7 +161,7 @@ class Book:
             c = ens.context(t)
             self.ctx.append((c['E'], c['idx'], c['cov'], c['vol30']))
             self.ar.append(np.nan_to_num(ens.settle[t + H] / ens.close[t] - 1))
-            self.fund.append(ens.funding[t + 1:t + H + 1].sum(axis=0))
+            self.fund.append(np.nansum(ens.funding[t + 1:t + H + 1], axis=0))
             self.cost.append(ens.cost_rate(t))
         # 决策行的历史行（含训练期之前），给打分平滑预热用
         self.all_rows = np.array(ens.decision_bars(None, x.VAL[1]))

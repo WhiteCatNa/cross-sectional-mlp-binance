@@ -48,7 +48,7 @@ def sequences(F: np.ndarray, rows: np.ndarray, L: int = SEQ_LEN) -> np.ndarray:
 def path_returns(m, bars: np.ndarray, H: int = HORIZON) -> Tuple[np.ndarray, pd.DatetimeIndex]:
     """[B, N, H]：第 h 期 = 决策 K 线 t+(h-1)D 收盘到 t+hD 收盘的做多总收益 settle[t+hD] / close[t+(h-1)D] − 1 − 期间资金费；
     起点已下架（close 为 NaN）或终点超出数据末尾为 NaN。另返回全部 H 期标签完全可知的时刻 [B]（NaT 表示不可知）"""
-    cf = np.vstack([np.zeros((1, m.N)), np.cumsum(m.funding, axis=0)])
+    cf = np.vstack([np.zeros((1, m.N)), np.nancumsum(m.funding, axis=0)])
     out = np.full((len(bars), m.N, H), np.nan)
     for h in range(1, H + 1):
         s, e = bars + (h - 1) * D, bars + h * D
