@@ -224,7 +224,7 @@ def pit_returns(m, log: pd.DataFrame) -> pd.DataFrame:
     for t in range(min(plan), m.T - HB, HB):
         w = plan.get(t, pos if w is not None else np.zeros(m.N))
         ar = np.nan_to_num(ens.settle[t + HB] / ens.close[t] - 1)
-        fund = ens.funding[t + 1:t + HB + 1].sum(axis=0)
+        fund = np.nansum(ens.funding[t + 1:t + HB + 1], axis=0)
         net, pos, turn, _ = hold(w, pos, ar, fund, ens.cost_rate(t))
         out.append({'timestamp': m.index[t], 'net': net, 'turnover': turn, 'logged': t in plan})
     return pd.DataFrame(out)
