@@ -176,3 +176,29 @@ class TestStecformerParts(unittest.TestCase):
         k = M.CASCADE_SPLIT
         torch.testing.assert_close(a['pred'][:, :k], a['q1'][:, :k])
         torch.testing.assert_close(a['pred'][:, k:], a['q2'][:, k:])
+
+
+class TestForwardModelCache(unittest.TestCase):
+    def test_saved_model_reloads_to_identical_predictions(self):
+        import tempfile as tf
+        import xs_seq_forward
+        rng = np.random.default_rng(1)
+        B, N = 50, 5
+        F = rng.standard_normal((B, N, len(CHANNELS))).astype(np.float32)
+        mask = np.ones((B, N), bool)
+        Yz = rng.standard_normal((B, N, HORIZON))
+        old = xs_seq_forward.MODEL_DIR
+        with tf.TemporaryDirectory() as d:
+            try:
+                xs_seq_forward.MODEL_DIR = Path(d)
+                for kind in ('stec_tft', 'stecformer'):
+                    predict = M.fit(kind, F, mask, Yz, np.arange(30), np.arange(30, 40), seed=3, max_epochs=1)
+                    torch.save(predict.model.state_dict(), Path(d) / f"{kind}_seed3.pt")
+                    again = xs_seq_forward.load_predictor(kind, 3, F, mask)
+                    np.testing.assert_allclose(again(np.arange(40, 50)), predict(np.arange(40, 50)), rtol=1e-6)
+            finally:
+                xs_seq_forward.MODEL_DIR = old
+
+    def test_stec_tft_is_always_a_candidate(self):
+        import xs_seq_forward
+        self.assertIn('stec_tft', xs_seq_forward.candidates())

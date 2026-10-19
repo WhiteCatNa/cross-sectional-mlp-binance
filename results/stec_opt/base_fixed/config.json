@@ -1,0 +1,43 @@
+{
+ "kind": "stec_tft",
+ "d": 16,
+ "heads": 4,
+ "dropout": 0.2,
+ "lr": 0.001,
+ "batch_days": 16,
+ "max_epochs": 40,
+ "patience": 5,
+ "graph_weight": 0.5,
+ "graph_mid": 8,
+ "graph_rank": 4,
+ "cascade_split": 2,
+ "cascade_lambda": [
+  0.9,
+  1.0
+ ],
+ "seq_len": 63,
+ "data": "data_fixed",
+ "oi_lag": 0,
+ "ts_channels": [
+  "nr_1d",
+  "nr_7d",
+  "nr_28d",
+  "nr_56d",
+  "baz_8_24",
+  "baz_16_48",
+  "baz_32_96",
+  "mkt_nr_1d"
+ ],
+ "rank_channels": [
+  "r_28d",
+  "r_56d",
+  "vol_28",
+  "fund_7d",
+  "dvol_30",
+  "oi_chg_7d"
+ ],
+ "score_weights": null,
+ "loss": "mse",
+ "weight_decay": 0.0,
+ "seeds": 5
+}
