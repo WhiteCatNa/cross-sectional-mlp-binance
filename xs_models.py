@@ -124,6 +124,13 @@ def _predict_list(model, X, mask) -> np.ndarray:
     return np.where(mask, s, np.nan)
 
 
+def _predictor(model) -> Callable:
+    """predict(X, mask)；带 .model，成品（nn_ew_live）把训练好的网络存盘，之后每天只做预测"""
+    fn = lambda X, mask: _predict_list(model, X, mask)
+    fn.model = model
+    return fn
+
+
 # ---------------------------------------------------------------- ridge
 def fit_ridge(tr, va, seed=0) -> Callable:
     v_tr, v_va = _valid(tr), _valid(va)
@@ -171,7 +178,7 @@ def fit_nn3(tr, va, seed=0, l1=1e-4, lr=1e-3, batch=1024, epochs=100, patience=5
                 break
     net.load_state_dict(best)
     model = PerCoin(net)
-    return lambda X, mask: _predict_list(model, X, mask)
+    return _predictor(model)
 
 
 # ---------------------------------------------------------------- ListNet（Poh 等）
@@ -217,7 +224,7 @@ def _fit_list(model, tr, va, seed, lr=1e-3, batch=32, epochs=100, patience=10) -
             if bad >= patience:
                 break
     model.load_state_dict(best)
-    return lambda X, mask: _predict_list(model, X, mask)
+    return _predictor(model)
 
 
 def fit_listnet(tr, va, seed=0) -> Callable:
@@ -275,7 +282,7 @@ def fit_sharpe_net(tr, va, seed=0, lr=1e-3, weight_decay=1e-4, steps=500, patien
             if bad >= patience:
                 break
     model.load_state_dict(best)
-    return lambda X, mask: _predict_list(model, X, mask)
+    return _predictor(model)
 
 
 FIT: Dict[str, Callable] = {'ridge': fit_ridge, 'nn3': fit_nn3, 'listnet': fit_listnet,
