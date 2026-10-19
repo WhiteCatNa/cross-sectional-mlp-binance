@@ -53,7 +53,7 @@
 ├── loss_compare.py         # 损失函数对比：同一网络 MSE vs 夏普损失（描述性）
 ├── model_compare.py        # 16 个横截面模型的同口径对比（描述性）
 ├── stec_topk.py            # STEC+TFT 按打分选前 k 个：收益、回撤、夏普（描述性）
-├── tests/                  # 106 条不变量与回归测试（全部用合成数据）
+├── tests/                  # 109 条不变量与回归测试（全部用合成数据）
 ├── data/  data_live/       # 历史行情 / 增量行情（data_live/ 不入库，由 update_data.py 从 data/ 重建）
 ├── results/                # 回测、诊断、前向检验与模拟盘输出
 └── requirements.txt
@@ -64,8 +64,9 @@
 ```bash
 pip install -r requirements.txt
 python download.py --tradfi        # 60 币 + 21 个传统金融合约的 4h K 线与资金费（2021-01 ~ 2026-08）
-python -m pytest -q tests          # 47 条测试，只用合成数据
-python ensemble_strategy.py        # 默认组合：训练 / 验证 / 测试；研究新改动时请用 --splits train,val
+python -m pytest -q tests          # 109 条测试，只用合成数据
+python ensemble_strategy.py        # 默认只跑训练 / 验证，不计算、不打印测试集
+python ensemble_strategy.py --evaluate-test  # 显式看测试集（2025-09 之后）并打印目标达成；默认不要加
 python update_data.py              # 把研究截止后的新行情追加到 data_live/
 python forward_test.py             # 前向检验 + 最新目标仓位
 python paper_trade.py              # 每日模拟盘（不下单、不需要密钥），输出在 results/paper/
@@ -181,6 +182,8 @@ python gap_analysis.py             # 差距诊断，输出在 results/gap/
 
 测试期（2025-09 ~ 2026-08）在研究中被反复用来比较方案，不能再当作干净的样本外：组合策略这一族在测试期上被查看过至少 8 次（第二至第六轮的方案比较与诊断、修复僵尸 K 线后的重跑、另一个研究会话的低回撤实验，以及固定决策时刻后的这次再测量）。固定决策时刻后的再测量只用于更新数字，没有据此调整任何参数。
 2026-10-01 低回撤配置在训练/验证上选定后看了一次测试集（第 9 次），没有据此调整。今后判断策略好坏应以前向检验和模拟盘为准。
+
+测试集纪律：无参数的 `python ensemble_strategy.py` 只计算并打印训练集和验证集，不对 2025-09 之后的区间算绩效，也不打印「目标达成」。这两件事都要显式加上 `--evaluate-test`（默认关闭）。在 `--splits` 里写上 `test` 但没有这个开关会直接退出，避免沿用旧默认值再看一次测试集。对外只引用 2026-09 之后的前向结果。
 
 ### 历史版本（旧决策网格，测试集）
 
