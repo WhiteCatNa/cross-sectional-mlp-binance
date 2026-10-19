@@ -59,6 +59,14 @@ EXIT_OK = 0
 EXIT_MISSING_MARK_ALERT = 2
 HELD_WEIGHT_EPS = 1e-12
 
+# 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过该值，视为全市场资金费未更新。
+# 预先规定为 0.5，不根据回测调参。恰好等于 0.5 仍标记，不拒绝。
+FUNDING_STALE_FRACTION = 0.5
+
+
+class StaleFundingError(RuntimeError):
+    """全市场最新 4h 资金费桶暂时缺失。拒绝本次标记，不写权益。"""
+
 DEFAULT_STATE = {
     "paper_start": None,            # 第一次运行的决策 K 线；回撤熔断从这里起算
     "last_decision_bar": None, "last_decision_time": None,
@@ -211,7 +219,41 @@ def _held_price_return(ens, t: int, nxt: int, j: int, t_to: int) -> float:
     return np.nan
 
 
-def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
+def _bar_label(ens, i: int) -> str:
+    index = getattr(ens, "index", None)
+    if index is None:
+        market = getattr(ens, "m", None)
+        index = getattr(market, "index", None) if market is not None else None
+    if index is None:
+        return f"bar {i}"
+    return str(pd.Timestamp(index[i]))
+
+
+def _symbol_names(ens, n: int):
+    market = getattr(ens, "m", None)
+    names = getattr(market, "symbols", None) if market is not None else None
+    if names is None:
+        names = getattr(ens, "symbols", None)
+    if names is None:
+        return [f"coin{j}" for j in range(n)]
+    return list(names)
+
+
+def latest_funding_nan_fraction(ens, t_to: int) -> float:
+    """当前有成交（最新价有限）的币里，最新一根 4h 桶资金费为 NaN 的比例。
+
+    没有这种币时返回 0（价格缺失和下架不在这里判断）。
+    """
+    close = np.asarray(ens.close[int(t_to)], dtype=float)
+    fund = np.asarray(ens.funding[int(t_to)], dtype=float)
+    live = np.isfinite(close)
+    n_live = int(live.sum())
+    if n_live == 0:
+        return 0.0
+    return float((~np.isfinite(fund[live])).sum()) / n_live
+
+
+def mark_account_hold(ens, t_from, t_to, weights: np.ndarray, log_file: Optional[Path] = None):
     """把已确认权重从 t_from 的收盘漂移到 t_to 的收盘。
 
     返回 (漂移后权重, 权益乘数)。乘数只含这段时间账户实际持有的权重上的
@@ -223,7 +265,13 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     退市（见 _is_delisted）用 settle 的最后成交价结算，不把缺失填成 0。
     拒绝只发生在终点 t_to 整段市场都没有价格时（行情还没到）。中间段的起点因为
     历史上的长缺口是 NaN、而 t_to 已经有价格时，起点改用 settle 的最后成交价。
-    权重为 0 的币不参与价格收益，避免 0*NaN。资金费沿用原来的整段求和，缺失与否不在这里拒绝。
+    权重为 0 的币不参与价格收益，避免 0*NaN。
+    资金费只在本函数里处理（价格和下架另算）：
+    - 权重为 0 的币不进入资金费点积（0 * NaN 不能把权益变成 NaN）。
+    - 有价格、但仍持有、而某个 4h 桶资金费为 NaN：该桶按 0，并用 _log 打 WARNING
+      （与其它模拟盘警告同一条路径，写入 log_file；run_once 传入的就是 paper_trade.log）。
+    - 当前有价格的币里，最新一根 4h 桶资金费为 NaN 的比例超过 FUNDING_STALE_FRACTION
+      时，视为全市场资金费未更新，抛 StaleFundingError，不返回部分标记。
     """
     w = np.asarray(weights, dtype=float).copy()
     if t_from is None or t_to is None or int(t_to) <= int(t_from):
@@ -231,6 +279,11 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
     multiple = 1.0
     t = int(t_from)
     t_to = int(t_to)
+    frac = latest_funding_nan_fraction(ens, t_to)
+    if frac > FUNDING_STALE_FRACTION:
+        raise StaleFundingError(
+            f"最新 4h 桶 {_bar_label(ens, t_to)} 上，有价格的币里 {frac:.3f} 资金费为 NaN，"
+            f"超过 {FUNDING_STALE_FRACTION:.1f}，全市场资金费暂时缺失")
     while t < t_to:
         nxt = min(t + H, t_to)
         held = np.abs(w) > HELD_WEIGHT_EPS
@@ -240,7 +293,20 @@ def mark_account_hold(ens, t_from, t_to, weights: np.ndarray):
         bad = held & ~np.isfinite(ar)
         if np.any(bad):
             raise _missing_mark_message(ens, t, nxt, bad)
-        fund = np.asarray(ens.funding[t + 1:nxt + 1].sum(axis=0), dtype=float)
+        block = np.asarray(ens.funding[t + 1:nxt + 1], dtype=float)
+        if block.ndim == 1:
+            block = block.reshape(1, -1)
+        if block.shape[0] == 0:
+            fund = np.zeros(w.shape[0], dtype=float)
+        else:
+            missing = held & ~np.isfinite(block).all(axis=0)
+            if missing.any():
+                names = _symbol_names(ens, w.shape[0])
+                for j in np.flatnonzero(missing):
+                    rows = np.flatnonzero(~np.isfinite(block[:, j]))
+                    when = ", ".join(_bar_label(ens, t + 1 + int(r)) for r in rows)
+                    _log(f"WARNING: 持仓 {names[j]} 缺少资金费，这些 4h 桶按 0 计入: {when}", log_file)
+            fund = np.where(held, np.nansum(block, axis=0), 0.0)
         net = float(w @ ar - w @ fund)
         multiple *= (1.0 + net)
         w = w * (1.0 + ar) / max(1.0 + net, 1e-6)
@@ -276,7 +342,7 @@ def write_refusal_count(path: Path, count: int) -> None:
     tmp.replace(path)
 
 
-def write_missing_mark_alert(path: Path, error: MissingMarkError, count: int, last_marked_decision_time, raised_at) -> None:
+def write_missing_mark_alert(path: Path, error: Exception, count: int, last_marked_decision_time, raised_at) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     record = {
         "level": "ERROR",
@@ -284,9 +350,9 @@ def write_missing_mark_alert(path: Path, error: MissingMarkError, count: int, la
         "consecutive_refusals": int(count),
         "alert_after": MISSING_MARK_ALERT_AFTER,
         "message": str(error),
-        "coins": list(error.coins),
-        "interval_start": error.interval_start,
-        "interval_end": error.interval_end,
+        "coins": list(getattr(error, "coins", []) or []),
+        "interval_start": getattr(error, "interval_start", ""),
+        "interval_end": getattr(error, "interval_end", ""),
         "last_marked_decision_time": last_marked_decision_time,
         "raised_at": raised_at,
     }
@@ -407,15 +473,21 @@ def run_once(data_dir: Path = LIVE_DATA_DIR, state_path: Path = STATE_FILE, orde
     count_path = refusal_count_path(state_path, refusal_count_file)
     alert_path = alert_file_path(state_path, alert_file)
     try:
-        positions_before, hold_multiple = mark_account_hold(ens, t_from, t_star, confirmed_weights(state, symbols))
-    except MissingMarkError as e:
-        # 只追加 sidecar 计数。state.json 的检查点、持仓、权益保持不动。
+        positions_before, hold_multiple = mark_account_hold(
+            ens, t_from, t_star, confirmed_weights(state, symbols), log_file=log_file)
+    except (MissingMarkError, StaleFundingError) as e:
+        # 只追加 sidecar 计数（价格缺失与全市场资金费缺失共用一个连续拒绝计数）。
+        # state.json 的检查点、持仓、权益保持不动，不下单。
         count = read_refusal_count(count_path) + 1
         write_refusal_count(count_path, count)
         if count > MISSING_MARK_ALERT_AFTER:
             write_missing_mark_alert(alert_path, e, count, state.get("last_decision_time"), now.isoformat())
             _log(f"ERROR: {e}", log_file)
             sys.exit(EXIT_MISSING_MARK_ALERT)
+        if isinstance(e, StaleFundingError):
+            _log(f"WARNING: 全市场资金费暂时缺失，拒绝标记账户：{e}", log_file)
+            return {"status": "stale_funding", "decision": decision, "stale": stale,
+                    "consecutive_refusals": count}
         _log(str(e), log_file)
         return {"status": "missing_mark", "decision": decision, "error": str(e),
                 "consecutive_refusals": count}
