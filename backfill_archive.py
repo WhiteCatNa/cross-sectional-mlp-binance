@@ -23,6 +23,8 @@ from download import INTERVAL, KCOLS, SYMBOLS, _read_csv
 from download_extra import PCOLS
 
 ARCHIVE = "https://data.binance.vision/data/futures/um"
+# data.binance.vision 背后就是这个公开 S3 桶，内容相同；云端环境只放行 amazonaws.com 时用 --mirror s3
+S3_MIRROR = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision/"
 FCOLS = ["calc_time", "funding_interval_hours", "last_funding_rate"]
 
 
@@ -128,6 +130,8 @@ def main():
     ap.add_argument("--src", default="data")
     ap.add_argument("--dst", default="data_fixed")
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--mirror", choices=["vision", "s3"], default="vision",
+                    help="s3：改从 data.binance.vision 的源 S3 桶下载（同一份归档）")
     ap.add_argument("--today", default=None, help="补到这一天的前一天（默认今天 UTC）")
     a = ap.parse_args()
     src, dst = Path(a.src), Path(a.dst)
@@ -135,6 +139,8 @@ def main():
         raise SystemExit(f"{dst} 已存在，先删除或换个目录")
     shutil.copytree(src, dst, symlinks=False)
     fetch = update_data._daily_zip
+    if a.mirror == "s3":
+        fetch = lambda url, _f=fetch: _f(url.replace("https://data.binance.vision/", S3_MIRROR))
     today = pd.Timestamp(a.today) if a.today else pd.Timestamp.now("UTC").tz_localize(None).normalize()
     ref = max(pd.to_datetime(pd.read_csv(dst / f"{s}_klines.csv.gz", usecols=["open_time"])["open_time"].max(), unit="ms")
               for s in SYMBOLS if (dst / f"{s}_klines.csv.gz").exists())
