@@ -3,7 +3,7 @@
     python backfill_archive.py --src data --dst data_fixed
 
 把 src 复制到 dst，然后：
-1. 补缺口：每个币在"首尾真实数据之间"、不超过 MAX_FILL 天的 4h K 线 / 溢价指数缺口，逐日下载每日文件补齐
+1. 补缺口：每个币在"首尾真实数据之间"、不超过 MAX_FILL 天的 4h K 线 / 溢价指数 / 持仓量缺口，逐日下载每日文件补齐
    （只补成交额 > 0 的 K 线，与 universe.py / backfill_gaps.py 口径一致）
 2. 补到最新：K 线、溢价指数、持仓量用每日文件补到昨天；资金费用月度文件补到上个完整月
    （归档每日文件次日才发布，资金费没有每日文件，所以最新的几天到本月的资金费要等月度文件或在 Mac 上用 REST 补）
@@ -38,7 +38,11 @@ def funding_url(sym, m):
     return f"{ARCHIVE}/monthly/fundingRate/{sym}/{sym}-fundingRate-{m.strftime("%Y-%m")}.zip"
 
 
-def fill_gaps(f: Path, sym: str, url_of, cols, valid_col, log, fetch):
+def metrics_url(sym, d):
+    return f"{ARCHIVE}/daily/metrics/{sym}/{sym}-metrics-{d:%Y-%m-%d}.zip"
+
+
+def fill_gaps(f: Path, sym: str, url_of, cols, valid_col, log, fetch, parse=None):
     df = pd.read_csv(f)
     ok = df[valid_col] > 0 if valid_col else pd.Series(True, index=df.index)
     added = []
@@ -49,7 +53,8 @@ def fill_gaps(f: Path, sym: str, url_of, cols, valid_col, log, fetch):
         for d in pd.date_range(pd.to_datetime(lo, unit="ms").normalize(), pd.to_datetime(hi, unit="ms"), freq="D"):
             raw = fetch(url_of(sym, d))
             if raw is not None:
-                got.append(_read_csv(raw, cols))
+                got.append(parse(raw) if parse else _read_csv(raw, cols))
+        got = [g for g in got if len(g)]
         new = pd.concat(got).apply(pd.to_numeric) if got else pd.DataFrame(columns=cols)
         new = new[(new.open_time >= lo) & (new.open_time <= hi)]
         if valid_col:
@@ -142,6 +147,9 @@ def main():
             ext["klines"] = extend_klines(k, s, today, ref, fetch)
         if p.exists():
             fill_gaps(p, s, premium_url, PCOLS, None, log, fetch)
+        if m.exists():
+            fill_gaps(m, s, metrics_url, pd.read_csv(m, nrows=0).columns.tolist(), None, log, fetch,
+                      update_data._parse_metrics)
         if fr.exists():
             ext["funding"] = extend_funding(fr, s, today, ref, fetch)
         # 溢价指数 / 持仓量补到最新直接复用 update_data（同一个下载函数，口径一致）
