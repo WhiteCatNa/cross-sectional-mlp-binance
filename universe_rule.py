@@ -17,11 +17,19 @@ TOP = 60
 MIN_DAYS = 150
 LOOKBACK_DAYS = 30
 OUT = Path(__file__).parent / "results" / "universe"
+# 只要加密货币：股票 / ETF / 贵金属 / 大宗商品永续不进币池（按资产类别排除，不看收益）。
+# 币安上新的 TradFi 合约要手动加到这里（归档文件里没有资产类别字段）。
+TRADFI_EXTRA = ["BZUSDT", "CRCLUSDT", "EWYUSDT", "INTCUSDT", "MUUSDT", "SNDKUSDT"]
+
+
+def tradfi() -> set:
+    from download import TRADFI_SYMBOLS
+    return set(TRADFI_SYMBOLS) | set(TRADFI_EXTRA)
 
 
 def daily_quote_volume(data_dir: Path, symbols: Optional[Iterable[str]] = None) -> pd.DataFrame:
-    """[日 × 币] 成交额（USDT），没有真实成交的日子为 NaN"""
-    files = sorted(data_dir.glob("*_klines.csv.gz"))
+    """[日 × 币] 成交额（USDT），没有真实成交的日子为 NaN；TradFi 合约不算"""
+    files = [f for f in sorted(data_dir.glob("*_klines.csv.gz")) if f.name.split("_")[0] not in tradfi()]
     if symbols is not None:
         keep = set(symbols)
         files = [f for f in files if f.name.split("_")[0] in keep]
