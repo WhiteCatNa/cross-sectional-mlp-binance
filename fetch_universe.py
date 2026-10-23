@@ -100,13 +100,16 @@ def fetch_symbol(root, dst: Path, sym, today) -> dict:
     return {"symbol": sym, "klines": _rows(k_f), "premium": _rows(p_f), "funding": _rows(f_f)}
 
 
-def fetch_metrics(root, dst: Path, sym, today) -> dict:
-    """持仓量等只有每日文件：从 K 线首日逐日下到昨天，按 4h 汇总（与 update_data 同一口径）"""
+def fetch_metrics(root, dst: Path, sym, today, window=None) -> dict:
+    """持仓量等只有每日文件：从 K 线首日逐日下到昨天，按 4h 汇总（与 update_data 同一口径）。
+    window=(起, 止)：只下这段（币池外的日子用不到，省请求）"""
     m_f, k_f = dst / f"{sym}_metrics4h.csv.gz", dst / f"{sym}_klines.csv.gz"
     if not m_f.exists() and k_f.exists():
         k = pd.read_csv(k_f, usecols=["open_time"])["open_time"]
         lo = max(pd.to_datetime(k.min(), unit="ms").normalize(), pd.Timestamp("2020-12-15"))
         hi = min(pd.to_datetime(k.max(), unit="ms").normalize() + pd.Timedelta(days=1), today - pd.Timedelta(days=1))
+        if window is not None:
+            lo, hi = max(lo, pd.Timestamp(window[0])), min(hi, pd.Timestamp(window[1]))
         got = []
         for d in pd.date_range(lo, hi, freq="D"):
             raw = _fetch_zip(f"{root}{UM}/daily/metrics/{sym}/{sym}-metrics-{d:%Y-%m-%d}.zip")
@@ -124,16 +127,23 @@ def main():
     ap.add_argument("--mirror", choices=["vision", "s3"], default="vision")
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--today", default=None, help="补到这一天的前一天（默认今天 UTC）")
-    ap.add_argument("--metrics", default=None, help="只给这个 CSV 里 symbol 列的币下载持仓量")
+    ap.add_argument("--metrics", default=None, help="只给这个 CSV 里 symbol 列的币下载持仓量（有 start / end 列时只下这段）")
+    ap.add_argument("--shard", default="0/1", help="k/n：只做第 k 份（多进程并行用）")
     a = ap.parse_args()
     root = S3 if a.mirror == "s3" else VISION
     dst = Path(a.dst)
     dst.mkdir(parents=True, exist_ok=True)
     today = pd.Timestamp(a.today) if a.today else pd.Timestamp.now("UTC").tz_localize(None).normalize()
     if a.metrics:
-        syms, job, prog = sorted(set(pd.read_csv(a.metrics)["symbol"])), fetch_metrics, "progress_metrics.csv"
+        tab = pd.read_csv(a.metrics).drop_duplicates("symbol").set_index("symbol")
+        win = {s: (r.start, r.end) for s, r in tab.iterrows()} if "start" in tab else {}
+        syms, prog = sorted(tab.index), "progress_metrics.csv"
+        job = lambda root, dst, s, today: fetch_metrics(root, dst, s, today, win.get(s))
     else:
         syms, job, prog = usdt_perps(), fetch_symbol, "progress.csv"
+    k, n = map(int, a.shard.split("/"))
+    syms = syms[k::n]
+    prog = prog if n == 1 else prog.replace(".csv", f"_{k}.csv")
     print(f"{len(syms)} 个合约", flush=True)
     rows = []
     with ThreadPoolExecutor(a.workers) as ex:
