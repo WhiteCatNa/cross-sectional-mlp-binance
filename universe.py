@@ -80,11 +80,13 @@ def align_funding(buckets: Optional[pd.Series], index: pd.DatetimeIndex) -> np.n
 
 class DynamicMarket:
     def __init__(self, symbols: List[str], data_dir: Path = DATA_DIR, start: Optional[str] = None,
-                 end: Optional[str] = None, extras: bool = False, extras_lag_days: Optional[int] = None):
+                 end: Optional[str] = None, extras: bool = False, extras_lag_days: Optional[int] = None,
+                 members: Optional[pd.DataFrame] = None):
         """extras=True 时额外载入溢价指数（premium / premium_hi / premium_lo）与持仓量等衍生指标
         （oi / oi_value / top_ls_account / top_ls_position / global_ls / taker_ls_vol），见 download_extra.py
         extras_lag_days：这些数据来自每日文件，次日才发布，实盘决策时拿不到最近 1~2 天。>0 时把它们整体后移这么多天，
-        让第 t 根 K 线只看到 t − 天数×6 根及更早的值，回测与实盘同口径；None 取模块默认 EXTRAS_LAG_DAYS（研究旧结果为 0）"""
+        让第 t 根 K 线只看到 t − 天数×6 根及更早的值，回测与实盘同口径；None 取模块默认 EXTRAS_LAG_DAYS（研究旧结果为 0）
+        members：universe_rule 的每月名单，给定时只有当月在名单里的币可交易（并进 eligible）"""
         closes, vols, funds = {}, {}, {}
         for s in symbols:
             kf = data_dir / f"{s}_klines.csv.gz"
@@ -135,6 +137,10 @@ class DynamicMarket:
         self.T, self.N = self.close.shape
         self._daily_qv = None
         self.data_dir = data_dir
+        self.member = None
+        if members is not None:
+            from universe_rule import member_mask
+            self.member = member_mask(members, self.index, self.symbols)
         if extras:
             extra = self._load_extras('premium', {'premium': 'premium_close', 'premium_hi': 'premium_high',
                                                   'premium_lo': 'premium_low'})
@@ -223,4 +229,5 @@ class DynamicMarket:
     def eligible(self, t: int, min_history_days: int = 150) -> np.ndarray:
         """t 时刻可交易：当根有真实价格、上市满 min_history_days、流动性达到最低档"""
         hist_ok = (t - self.first_idx) >= D * min_history_days
-        return self.alive[t] & hist_ok & np.isfinite(self.slippage(t))
+        ok = self.alive[t] & hist_ok & np.isfinite(self.slippage(t))
+        return ok if self.member is None else ok & self.member[t]
