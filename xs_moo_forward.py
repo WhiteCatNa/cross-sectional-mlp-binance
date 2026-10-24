@@ -38,7 +38,7 @@ import xs_seq
 from ensemble_strategy import Ensemble, metrics
 from forward_test import FORWARD_START, LIVE
 from xs_hardline import HARD_LINE_TV
-from xs_seq_study import zscore_paths
+from nn_core import GAP_WINDOWS, check_gaps, zscore_paths  # noqa: F401
 
 OUT = config.RESULTS_DIR / "xs_moo" / "forward"
 DECIDE_AFTER_DAYS = 180
@@ -46,7 +46,6 @@ EXTRA_SEEDS = range(10, 20)                                   # 20 种子候选�
 FACTORS = {'mom56': ('r_56d', 1), 'baz': ('baz', 1), 'lowvol': ('vol_28', -1)}
 EXTRAS_LAG_DAYS = 2                                           # 每日文件类数据的发布滞后（天）
 DECISIONS = OUT / "decisions.csv"                             # 逐日决策日志（只追加）
-GAP_WINDOWS = [("2022-02-26", "2022-03-01"), ("2022-04-01", "2022-04-03")]   # issue #9 的数据源缺口
 
 
 def configs():
@@ -71,18 +70,6 @@ def _configs():
                                      'xs_carry': 0.5, 'xs_fsurp': 0.5},
                                     {**{k: rec[k] for k in ('frac', 'smooth', 'band', 'max_net')}, 'tv': 0.09}, '20'),
     }
-
-
-def check_gaps(m, windows=GAP_WINDOWS) -> list:
-    """缺口窗口前后都在交易、窗口里却有缺失 K 线的币"""
-    bad = []
-    for lo, hi in windows:
-        a, b = m.index.searchsorted(pd.Timestamp(lo)), m.index.searchsorted(pd.Timestamp(hi))
-        if b <= a:
-            continue
-        live = (m.first_idx < a) & (m.last_idx >= b)
-        bad += [m.symbols[j] for j in np.flatnonzero(live & ~m.alive[a:b].all(axis=0))]
-    return sorted(set(bad))
 
 
 def prepare(data_dir=LIVE, allow_gaps=False):

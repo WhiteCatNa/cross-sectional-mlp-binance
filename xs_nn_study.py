@@ -22,6 +22,7 @@ from ensemble_strategy import RESEARCH_TARGET_VOL, ROUND5, Ensemble, metrics
 from universe import DynamicMarket
 from xs_features import HORIZONS, build_panel
 import xs_models
+from nn_core import INNER_VAL, block, split_rows  # noqa: F401（研究脚本仍从这里 import）
 
 OUT = config.RESULTS_DIR / "xs_nn"
 REFITS = pd.date_range("2022-01-01", config.VAL_END, freq="6MS")        # 2022-01-01 起每 6 个月重训一次
@@ -30,7 +31,6 @@ PERIODS = {'train_oos': ("2022-01-01", config.TRAIN_END),             # 选模�
 VARIANTS = [f"{m}_h{h}" for m in ('ridge', 'nn3', 'listnet', 'attn_listnet') for h in HORIZONS] + ['sharpe_net_h1']
 HEURISTICS = {'mom28': ('r_28d', 1), 'rev1': ('r_1d', -1), 'baz': ('baz', 1)}   # 不训练的对照：(特征, 方向)
 SEEDS = 5
-INNER_VAL = 0.2
 TOP = 0.3
 
 _P = None
@@ -43,28 +43,10 @@ def _init(panel):
     torch.set_num_threads(1)
 
 
-def split_rows(p, refit: pd.Timestamp, h: int, inner: float = INNER_VAL):
-    """重训时点 refit 的训练日期：标签在 refit 之前完全可知、当期至少 MIN_LIST 个有效币。
-    最后 inner 比例的日期做早停用的内部验证；训练段只保留标签在内部验证段开始前已知的日期（清除重叠标签）"""
-    known = np.asarray(p.label_end[h] <= refit)
-    n_valid = (p.mask & np.isfinite(p.fwd[h])).sum(axis=1)
-    rows = np.flatnonzero(known & (n_valid >= xs_models.MIN_LIST))
-    if len(rows) < 20:
-        raise ValueError(f"{refit:%Y-%m-%d} 之前可用的训练日期只有 {len(rows)} 个")
-    cut = rows[int(len(rows) * (1 - inner))]
-    va = rows[rows >= cut]
-    tr = rows[(rows < cut) & np.asarray(p.label_end[h][rows] <= p.timestamps[cut])]
-    return tr, va
-
-
 def predict_rows(p, i: int) -> np.ndarray:
     """第 i 个重训时点的模型负责的决策日：[REFITS[i], REFITS[i+1])"""
     hi = REFITS[i + 1] if i + 1 < len(REFITS) else p.timestamps[-1] + pd.Timedelta('1D')
     return np.flatnonzero((p.timestamps >= REFITS[i]) & (p.timestamps < hi))
-
-
-def block(p, rows, h):
-    return {'X': p.X[rows], 'mask': p.mask[rows], 'y': p.fwd[h][rows], 'r1': p.fwd[1][rows], 'cost': p.cost[rows]}
 
 
 def _job(args):
