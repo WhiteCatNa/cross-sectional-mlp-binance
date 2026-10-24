@@ -190,6 +190,12 @@ class FakeSession:
             return FakeResp([{"symbol": s, "markPrice": "50"} for s in SYMS])
         if path == "/fapi/v1/order":
             return FakeResp({"status": "FILLED", "executedQty": params["quantity"], "avgPrice": "50", "orderId": 1})
+        if path == "/fapi/v1/time":
+            return FakeResp({"serverTime": int(pd.Timestamp.now(tz="UTC").value // 10**6)})
+        if path == "/fapi/v1/ticker/bookTicker":
+            return FakeResp([{"symbol": s, "bidPrice": "49.99", "askPrice": "50.01"} for s in SYMS])
+        if path == "/fapi/v1/income":
+            return FakeResp([])
         return FakeResp({}, 404)
 
 
@@ -237,7 +243,7 @@ class BinanceTest(unittest.TestCase):
             sent = [p for meth, path, p in sess.calls if path == "/fapi/v1/order"]
             if dry:
                 self.assertEqual(sent, [])
-                self.assertTrue((res["orders"]["status"] == "DRY_RUN").all())
+                self.assertTrue(res["orders"]["status"].isin(["DRY_RUN", "SKIPPED"]).all())    # SKIPPED：交易所没有的币
             else:
                 self.assertGreater(len(sent), 0)
                 self.assertTrue(all(p["newClientOrderId"].startswith("nnew_") for p in sent))
