@@ -9,10 +9,11 @@
     python nn_ew_live.py train                   # 只训练当前重训时点的模型（第一次上线前可以先跑，最慢的一步）
     python nn_ew_live.py report                  # 画权益 / 回撤图 results/nn_ew/live/equity.png
 
-    # 实盘（币安 U 本位永续，单向持仓；建议用专门的子账户）：
-    export BINANCE_API_KEY=... BINANCE_API_SECRET=...
-    python nn_ew_live.py on --mode live --capital 1000 --dry-run      # 先看会下哪些单，不真下
-    python nn_ew_live.py on --mode live --capital 1000 --confirm 实盘  # 真下单
+    # 实盘（币安 U 本位永续，单向持仓；建议用专门的子账户；完整步骤见 docs/实盘上线.md）：
+    export BINANCE_API_KEY=... BINANCE_API_SECRET=...                  # 只放环境变量（或 ~/.nn_ew_env），不写进仓库
+    python nn_ew_live.py on --mode live --capital 1000 --testnet --confirm 实盘   # 1) 测试网真下单演练
+    python nn_ew_live.py on --mode live --capital 1000 --dry-run      # 2) 真实账户：只算订单，不下单
+    python nn_ew_live.py on --mode live --capital 1000 --confirm 实盘  # 3) 真下单
 
 策略（nn_ew_backtest.py 回测过的那一个，参数见 CONFIG）：
 - 5 个神经网络 STEC-TFT、TFT、ListNet(h7)、注意力 ListNet(h1)、净夏普网络(h1)，各 10 个种子取 z 分数均值；
@@ -23,7 +24,11 @@
 - 每年 1 月 1 日、7 月 1 日重训，只用重训时点之前已知的标签；溢价指数、持仓量等每日文件数据滞后 2 天（实盘拿得到的）。
   训练好的模型存盘（results/nn_ew/live/models/<重训时点>/），平时只做预测；
 - 风控：数据过期不下单；从峰值回撤 8% 熔断（清仓并停住，直到人工复位）；单币 20%、总杠杆、净敞口上限；
-  总杠杆超过回测平均的 2.5 倍拒单。
+  总杠杆超过回测平均的 2.5 倍拒单；某个币当天没数据时整次不下单（断 2 天以上：交易所还在交易的冻结仓位并告警）。
+- 实盘：权益只算本策略自己的（--capital + 上线以来本策略币的已实现盈亏、资金费、手续费 + 未实现盈亏），
+  熔断按它算，充值 / 提现 / 账户里别的仓位都不影响；每小时还会查一次权益，盘中破 8% 也立刻清仓；
+  下单是限价 IOC（对手价 ± 0.5%），没成交完的再挂两轮，下完对账，有偏差就告警（Mac 通知 + 可选 NN_EW_ALERT_WEBHOOK）。
+- 1 月 1 日、7 月 1 日重训当天先用上一期模型决策，下完单再训练新模型。
 
 上线 / 下线：
 - 状态写在 results/nn_ew/live/state.json（status = on / off / killed）。off 和 killed 时 run 什么都不做；
@@ -63,6 +68,8 @@ CONFIG = dict(
     kill_drawdown=risk.DRAWDOWN_KILL_THRESHOLD,     # 8%
     typical_gross_per_vol=7.0,                      # 回测平均总杠杆 ≈ 0.35 @ 目标波动 5%
     sanity_multiple=2.5,                            # 回测里最高 0.69（2 倍平均），2.5 倍以上视为出错
+    data_grace_days=2,                              # 单个币数据断了几天以内只等不动（审查报告 B）
+    stale_alert_hours=12,                           # 过了应有的决策时点这么久还没决策就告警
 )
 CONFIRM_WORD = "实盘"
 
@@ -73,6 +80,8 @@ DEFAULT_STATE = {
     "prev_target": {}, "positions": {},
     "equity": 1.0, "peak_equity": 1.0, "pending_cost": 0.0, "equity_pre_cost": None,   # 后两个只给模拟盘记账用
     "updated_at": None, "config": None,
+    # 只给实盘：上线以来本策略币池的已实现盈亏 + 资金费 + 手续费（USDT）、income 流水游标、上次记下的交易所持仓数量
+    "live_pnl": 0.0, "income_cursor_ms": None, "income_ids_at_cursor": [], "live_qty": None,
 }
 
 
@@ -106,6 +115,33 @@ def log(msg: str, paths: Paths) -> None:
     paths.root.mkdir(parents=True, exist_ok=True)
     with open(paths.log, "a") as f:
         f.write(line + "\n")
+
+
+def alert(msg: str, paths: Paths) -> None:
+    """需要人看的事：写日志和 alerts.log；Mac 上弹系统通知；设置了 NN_EW_ALERT_WEBHOOK 时再 POST 一份
+    （JSON {"text": ...}，可接企业微信 / 飞书 / Telegram 机器人等）。告警本身失败不影响交易流程"""
+    log("告警：" + msg, paths)
+    try:
+        with open(paths.root / "alerts.log", "a") as f:
+            f.write(f"{datetime.now(timezone.utc):%Y-%m-%d %H:%M:%S}Z  {msg}\n")
+    except OSError:
+        pass
+    if sys.platform == "darwin" and not os.environ.get("NN_EW_NO_NOTIFY"):
+        try:
+            import subprocess
+            text = msg.replace('"', "'")[:200]
+            subprocess.run(["osascript", "-e", f'display notification "{text}" with title "nn_ew 实盘告警"'],
+                           timeout=10, capture_output=True)
+        except Exception:
+            pass
+    url = os.environ.get("NN_EW_ALERT_WEBHOOK")
+    if url:
+        try:
+            import requests
+            text = f"[nn_ew] {msg}"
+            requests.post(url, json={"text": text, "msg_type": "text", "content": {"text": text}}, timeout=10)
+        except Exception as e:
+            log(f"告警 webhook 发送失败：{type(e).__name__}", paths)
 
 
 LEDGER_COLS = ["logged_at", "event", "mode", "status", "decision", "equity", "peak_equity", "drawdown", "gross", "net",
@@ -148,8 +184,8 @@ def refresh_data(skip: bool) -> None:
 
 def build_market(data_dir: Path, symbols=None, allow_gaps: bool = False):
     from download import SYMBOLS
+    from nn_core import check_gaps
     from universe import DynamicMarket
-    from xs_moo_forward import check_gaps
     m = DynamicMarket(symbols or SYMBOLS, data_dir=data_dir, extras=True, extras_lag_days=CONFIG['extras_lag_days'])
     bad = check_gaps(m)
     if bad and not allow_gaps:
@@ -181,7 +217,7 @@ def _train_job(job):
     import xs_models
     import xs_seq
     import xs_seq_models
-    from xs_nn_study import block, split_rows
+    from nn_core import block, split_rows
     name, refit, seed, path = job
     p, t0 = _G['p'], time.time()
     if name in SEQ:
@@ -199,7 +235,7 @@ def _train_job(job):
 
 def seq_inputs(m, p):
     import xs_seq
-    from xs_seq_study import zscore_paths
+    from nn_core import zscore_paths
     Y, _ = xs_seq.path_returns(m, p.bars)
     return xs_seq.step_features(p), zscore_paths(Y, p.mask)
 
@@ -280,7 +316,7 @@ class PaperAccount:
     def __init__(self, state):
         self.state = state
 
-    def snapshot(self, ens, t: int):
+    def snapshot(self, ens, t: int, paths: Optional[Paths] = None):
         st = self.state
         w = as_vec(st.get("positions"), ens.m.symbols)
         cost = float(st.get("pending_cost") or 0.0)
@@ -311,54 +347,172 @@ class PaperAccount:
 
 
 class BinanceAccount:
-    """实盘：持仓和权益以交易所为准。权益 = 账户保证金余额；下单用的资金 = min(权益, capital)"""
+    """实盘：持仓以交易所为准，权益按"本策略自己"记（审查报告 A）：
+
+        策略权益 = 上线时的 capital + 上线以来本策略币池里的已实现盈亏 + 资金费 + 手续费（币安 income 流水）
+                   + 本策略币池里持仓的未实现盈亏
+
+    充值、提现、账户里其他币的仓位都不影响它，所以 8% 熔断量的是策略资金的回撤。下单基数 = min(策略权益, 账户保证金余额)。
+    前提：本策略币池里的币只由本策略交易（建议用专门的子账户）；上线时这些币必须是空仓（cmd_on 会检查）"""
     mode = "live"
 
-    def __init__(self, state, client=None, dry_run: bool = False):
+    def __init__(self, state, client=None, dry_run: bool = False, universe=None):
         from binance_futures import BinanceFutures
         self.state = state
         self.c = client or BinanceFutures(testnet=bool(state.get("testnet")))
         self.dry_run = dry_run
+        self.universe = set(universe) if universe is not None else None
+        self.account_equity = None
+        self.held, self.prices = {}, {}
         self.c.check_one_way_mode()
 
-    def base(self, equity):
-        cap = self.state.get("capital")
-        return min(equity, float(cap)) if cap else equity
+    def _mine(self, sym) -> bool:
+        return self.universe is None or sym in self.universe
 
-    def snapshot(self, ens, t: int):
-        equity = self.c.equity()
-        self.held = self.c.positions()
+    def sync_income(self, paths: Optional[Paths] = None) -> float:
+        """把上次之后的 income 流水累加进 state['live_pnl']，返回累计值。按时间游标 + 同一毫秒的 id 去重"""
+        st = self.state
+        cursor = int(st.get("income_cursor_ms") or 0)
+        seen = set(st.get("income_ids_at_cursor") or [])
+        rows = [r for r in self.c.income(cursor) if not (r["time"] == cursor and r["id"] in seen)]
+        pnl = float(st.get("live_pnl") or 0.0)
+        for r in rows:
+            if not self._mine(r["symbol"]):
+                continue
+            if r["asset"] != "USDT":                       # 例如开了"用 BNB 抵扣手续费"：这部分不是 USDT，记不进策略权益
+                if paths is not None:
+                    alert(f"有非 USDT 的 {r['type']} 流水（{r['income']} {r['asset']}，{r['symbol']}），没记进策略权益；"
+                          f"建议在币安关掉 BNB 抵扣手续费", paths)
+                continue
+            pnl += r["income"]
+        if rows:
+            last = max(r["time"] for r in rows)
+            ids = [r["id"] for r in rows if r["time"] == last] + (list(seen) if last == cursor else [])
+            st.update(income_cursor_ms=last, income_ids_at_cursor=sorted(set(ids)))
+        st["live_pnl"] = pnl
+        return pnl
+
+    def strategy_equity(self, paths: Optional[Paths] = None) -> float:
+        cap = float(self.state.get("capital") or 0.0)
+        pnl = self.sync_income(paths)
+        self.held = {s: v for s, v in self.c.positions().items() if self._mine(s)}
+        return cap + pnl + sum(v.get("upnl", 0.0) for v in self.held.values())
+
+    def base(self, equity):
+        acct = self.account_equity
+        return max(0.0, min(equity, acct)) if acct is not None else max(equity, 0.0)
+
+    def snapshot(self, ens, t: int, paths: Optional[Paths] = None):
+        if self.universe is None:
+            self.universe = set(ens.m.symbols)
+        equity = self.strategy_equity(paths)
+        self.account_equity = self.c.equity()
         self.prices = self.c.mark_prices()
         b = self.base(equity)
         w = np.array([self.held.get(s, {}).get("qty", 0.0) * self.prices.get(s, 0.0) / b if b > 0 else 0.0
                       for s in ens.m.symbols])
+        if paths is not None:
+            self.check_unexpected(paths)
         return w, equity
+
+    def check_unexpected(self, paths: Paths) -> None:
+        """交易所上的持仓和上次本策略记下的不一样（手动下过单、强平、别的程序）就告警；以交易所为准继续"""
+        last = self.state.get("live_qty")
+        if last is None:
+            return
+        flt = self.c.filters()
+        diff = {s: (last.get(s, 0.0), self.held.get(s, {}).get("qty", 0.0)) for s in set(last) | set(self.held)}
+        diff = {s: v for s, v in diff.items() if abs(v[0] - v[1]) > flt.get(s, {}).get("step", 0.0) / 2 + 1e-12}
+        if diff:
+            alert("交易所持仓和上次记录不一致（手动下过单、被强平或有别的程序在交易这些币？）："
+                  + "，".join(f"{s} 记录 {a:g} 现在 {b:g}" for s, (a, b) in sorted(diff.items())), paths)
 
     def execute(self, ens, t: int, before, target, equity, tag: str, paths: Paths):
         b = self.base(equity)
-        strategy_syms = set(ens.m.symbols)
-        held = {s: v for s, v in self.held.items() if s in strategy_syms}       # 只动本策略币池里的币
         tn = {s: float(w) * b for s, w in zip(ens.m.symbols, target) if abs(w) > 1e-9}
-        orders = self.c.plan_orders(tn, held, self.prices)
+        orders = self.c.plan_orders(tn, self.held, self.prices)
+        rows = []
+        for k, o in enumerate(orders):
+            r = dict(o)
+            if "skip" in o:
+                r["status"] = "SKIPPED"
+                if self.held.get(o["symbol"], {}).get("qty"):
+                    alert(f"{o['symbol']} 有持仓但不能下单（{o['skip']}），需要人工处理", paths)
+            elif self.dry_run:
+                r["status"] = "DRY_RUN"
+            else:
+                try:
+                    res = self.c.send(o, f"{tag}_{k}")
+                    r.update(status=res["status"], executed_qty=res["executed_qty"], avg_price=res["avg_price"],
+                             unfilled_qty=res["unfilled_qty"], order_id=",".join(map(str, res["order_ids"])))
+                except Exception as e:                                   # 单个币失败不影响其他币
+                    r.update(status="ERROR", error=str(e)[:300])
+                    log(f"下单失败 {o['symbol']}：{e}", paths)
+            rows.append(r)
+        df = pd.DataFrame(rows)
+        if self.dry_run:
+            return equity, df
+        time.sleep(1)
+        equity_after = self.strategy_equity(paths)
+        self.reconcile(ens, target, b, df, tag, paths)
+        return equity_after, df
+
+    def reconcile(self, ens, target, base, df, tag: str, paths: Paths) -> pd.DataFrame:
+        """下单后对账：交易所实际持仓 vs 目标。差额超过最小下单额的币写进 reconcile/<tag>.csv 并告警"""
+        flt = self.c.filters()
+        rows = []
+        for s, w in zip(ens.m.symbols, target):
+            if s not in flt:                                     # 交易所没有的币下不了单，plan_orders 已记为 SKIPPED
+                continue
+            px = self.prices.get(s) or 0.0
+            want = float(w) * base / px if px > 0 else 0.0
+            have = self.held.get(s, {}).get("qty", 0.0)
+            if want == 0 and have == 0:
+                continue
+            gap = (have - want) * px
+            rows.append({"symbol": s, "target_qty": want, "actual_qty": have, "gap_usdt": gap,
+                         "ok": abs(gap) < max(binance_min_order(), flt.get(s, {}).get("min_notional", 5.0))
+                         or (want == 0 and have == 0)})
+        rec = pd.DataFrame(rows, columns=["symbol", "target_qty", "actual_qty", "gap_usdt", "ok"])
+        d = paths.root / "reconcile"
+        d.mkdir(parents=True, exist_ok=True)
+        rec.to_csv(d / f"{tag}.csv", index=False)
+        self.state["live_qty"] = {s: v["qty"] for s, v in self.held.items()}
+        bad = rec[~rec["ok"].astype(bool)]
+        failed = df[df.get("status", pd.Series(dtype=str)).isin(["ERROR", "PARTIAL", "UNFILLED"])] \
+            if "status" in df else df.iloc[:0]
+        if len(bad) or len(failed):
+            alert(f"对账：{len(bad)} 个币的持仓和目标差超过最小下单额，{len(failed)} 笔单没有完全成交"
+                  f"（见 reconcile/{tag}.csv、orders/{tag}.csv）；下一次决策会自动补齐", paths)
+        return rec
+
+    def flatten_all(self, tag: str, paths: Paths) -> pd.DataFrame:
+        """不需要行情数据的清仓（盘中熔断用）：本策略币池里的全部持仓下 reduceOnly 单"""
+        self.strategy_equity(paths)
+        self.prices = self.c.mark_prices()
+        orders = self.c.plan_orders({}, self.held, self.prices)
         rows = []
         for k, o in enumerate(orders):
             r = dict(o)
             if "skip" not in o and not self.dry_run:
                 try:
                     res = self.c.send(o, f"{tag}_{k}")
-                    r.update(status=res.get("status"), executed_qty=res.get("executedQty"),
-                             avg_price=res.get("avgPrice"), order_id=res.get("orderId"))
-                except Exception as e:                                   # 单个币失败不影响其他币
+                    r.update(status=res["status"], executed_qty=res["executed_qty"], avg_price=res["avg_price"])
+                except Exception as e:
                     r.update(status="ERROR", error=str(e)[:300])
-                    log(f"下单失败 {o['symbol']}：{e}", paths)
-            elif self.dry_run:
-                r["status"] = "DRY_RUN"
+                    alert(f"清仓下单失败 {o['symbol']}：{e}", paths)
             rows.append(r)
-        df = pd.DataFrame(rows)
-        if self.dry_run:
-            return equity, df
         time.sleep(1)
-        return self.c.equity(), df
+        self.strategy_equity(paths)
+        self.state["live_qty"] = {s: v["qty"] for s, v in self.held.items()}
+        if self.held:
+            alert(f"清仓后还有持仓：{sorted(self.held)}，需要人工处理", paths)
+        return pd.DataFrame(rows)
+
+
+def binance_min_order() -> float:
+    from binance_futures import MIN_ORDER_USDT
+    return MIN_ORDER_USDT
 
 
 def make_account(state, dry_run=False, client=None):
@@ -366,38 +520,55 @@ def make_account(state, dry_run=False, client=None):
 
 
 # ====================================================================== 主流程
+def models_ready(paths: Paths, refit, symbols) -> bool:
+    d = paths.models / f"{refit:%Y%m%d}"
+    meta_f = d / "meta.json"
+    if not meta_f.exists() or json.loads(meta_f.read_text()).get('symbols') != list(symbols):
+        return False
+    return all(model_path(paths, refit, n, s).exists() for n in MODELS for s in range(CONFIG['seeds']))
+
+
 def model_scorer(paths: Paths, workers: int):
-    """默认打分器：(行情, t) -> {模型: [N]}。需要时先训练当前重训时点的模型"""
+    """默认打分器：(行情, t) -> {模型: [N]}。当前重训时点的模型还没训练、而上一期的齐全时（1 月 1 日、7 月 1 日当天），
+    先用上一期的模型决策，并把新的重训时点记在 score.pending_refit，由 cmd_run 下完单再训练（审查报告 G）；
+    第一次上线没有上一期模型，就先训练"""
     def score(m, t):
         from xs_features import build_panel
         p = build_panel(m)
         ts = m.index[t]
         row = int(p.timestamps.get_loc(ts))
         refit = refit_for(ts)
+        prev = refit_for(refit - pd.Timedelta("1D"))
         F = Yz = None
         if any(n in SEQ for n in MODELS):
             F, Yz = seq_inputs(m, p)
+        if not models_ready(paths, refit, p.symbols) and models_ready(paths, prev, p.symbols):
+            score.pending_refit = refit
+            return predict_scores(p, row, prev, paths, F)
         ensure_models(m, p, refit, paths, workers, F, Yz)
         return predict_scores(p, row, refit, paths, F)
+    score.pending_refit = None
     return score
 
 
 def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten: bool = False,
-           reason: str = "decision", scorer=None, t: Optional[int] = None) -> dict:
-    """在最新的决策 K 线 t*（或给定的 t）上作决策并执行。flatten=True 时目标直接为 0（下线 / 熔断）"""
+           reason: str = "decision", scorer=None, t: Optional[int] = None, freeze=()) -> dict:
+    """在最新的决策 K 线 t*（或给定的 t）上作决策并执行。flatten=True 时目标直接为 0（下线 / 熔断）。
+    freeze 里的币（数据断了但交易所还在交易）保持现有仓位不动，不按"不可交易"清仓"""
     ens0 = Ensemble(m, budget={})
     if t is None:
         t = ens0.decision_bars(None, None, include_open=True)[-1]
     ts = m.index[t]
     symbols = list(m.symbols)
     account = account or make_account(state)
+    account.state = state                                      # 实盘记账（income 游标、累计盈亏）写进这次要保存的 state
     if flatten:
         ens = ens0
         target = np.zeros(m.N)
     else:
         weights = (state.get("config") or {}).get("weights") or CONFIG['weights']
         ens = build_ensemble(m, (scorer or model_scorer(paths, workers))(m, t), t, weights)
-    before, equity = account.snapshot(ens, t)
+    before, equity = account.snapshot(ens, t, paths)
     peak = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak, False, CONFIG['kill_drawdown'])
     killed = ks["active"] and not flatten
@@ -410,6 +581,9 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
         target, _ = ens._decide(t, prev, before)
         target = risk.apply_position_caps(target, per_coin_cap=risk.PER_COIN_CAP, gross_cap=config.MAX_LEVERAGE,
                                           net_cap=CONFIG['max_net'])
+        for s in freeze:
+            j = symbols.index(s)
+            target[j] = before[j]
         typical = CONFIG['typical_gross_per_vol'] * CONFIG['target_vol']
         san = risk.sanity_check_gross(target, typical, CONFIG['sanity_multiple'])
         if not san["ok"]:
@@ -435,6 +609,70 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
     return {"status": "killed" if killed else "ok", "orders": orders, "target": target, "equity": equity_after}
 
 
+def missing_coins(m, t: int, state) -> dict:
+    """审查报告 B：上一个决策点还在交易、或本策略持有的币，在决策 K 线 t 上却没有数据。
+    返回 {币: 断了几天}；update_data 某个币下载失败时会出现，数据回来之前不能把它当成下架清仓"""
+    held = {s for s, v in (state.get("positions") or {}).items() if abs(v) > 1e-10}
+    prev = max(t - H, 0)
+    out = {}
+    for j, s in enumerate(m.symbols):
+        if m.alive[t, j] or not (m.alive[prev, j] or s in held):
+            continue
+        out[s] = (t - int(m.last_idx[j])) / H
+    return out
+
+
+def check_data(m, t: int, state, account, paths: Paths):
+    """决策前逐币检查数据。断了不到 DATA_GRACE_DAYS 天：整次不下单，下个小时再试（大多是下载抖动）；
+    超过的：实盘里交易所还在交易的币冻结仓位并告警，交易所已下架的（或模拟盘）按回测规则当下架处理。
+    返回 (能否决策, 冻结的币)"""
+    miss = missing_coins(m, t, state)
+    if not miss:
+        return True, []
+    trading = account.c.filters() if isinstance(account, BinanceAccount) else None
+    recent = {s: d for s, d in miss.items() if d <= CONFIG['data_grace_days']
+              and (trading is None or s in trading)}               # 交易所已经下架的不用等
+    if recent:
+        log(f"数据不全：{', '.join(f'{s}（断 {d:.1f} 天）' for s, d in sorted(recent.items()))} 在决策 K 线 {m.index[t]} 上没有数据，"
+            f"本次不下单，下个小时再试", paths)
+        return False, []
+    freeze = sorted(s for s in miss if s in trading) if trading is not None else []
+    if freeze:
+        alert(f"{', '.join(freeze)} 的行情数据已断超过 {CONFIG['data_grace_days']} 天，但交易所还在交易：仓位冻结不动，"
+              f"请检查 update_data 为什么拿不到这些币", paths)
+    gone = sorted(set(miss) - set(freeze))
+    if gone:
+        log(f"{', '.join(gone)} 没有数据且已下架或断了超过 {CONFIG['data_grace_days']} 天，按下架处理（清仓）", paths)
+    return True, freeze
+
+
+def intraday_check(state, paths: Paths, account=None) -> dict:
+    """实盘每小时查一次策略权益：没有新决策的小时里回撤也超过熔断线就立刻清仓并停住（不用等第二天决策）"""
+    acct = account or make_account(state)
+    acct.state = state
+    from download import SYMBOLS
+    if acct.universe is None:
+        acct.universe = set(SYMBOLS)
+    equity = acct.strategy_equity(paths)
+    acct.check_unexpected(paths)
+    peak = float(state.get("peak_equity") or equity)
+    ks = risk.check_drawdown_kill_switch(equity, peak, False, CONFIG['kill_drawdown'])
+    state.update(equity=float(equity), live_qty={s: v["qty"] for s, v in acct.held.items()},
+                 updated_at=pd.Timestamp.now(tz="UTC").isoformat())
+    if not ks["active"]:
+        save_state(state, paths)
+        return {"status": "no_new_decision", "equity": equity}
+    alert(f"盘中熔断：策略权益 {equity:.2f}，峰值 {peak:.2f}，回撤 {ks['drawdown']:.1%}，清仓并停住，直到人工复位", paths)
+    tag = f"{pd.Timestamp.now(tz='UTC'):%Y%m%d%H}_kill"
+    orders = acct.flatten_all(tag, paths)
+    paths.orders.mkdir(parents=True, exist_ok=True)
+    orders.to_csv(paths.orders / f"{tag}.csv", index=False)
+    state.update(status="killed", positions={}, prev_target={}, equity=float(acct.strategy_equity(paths)))
+    save_state(state, paths)
+    ledger(paths, "kill_switch", state, n_orders=len(orders), note="intraday")
+    return {"status": "killed", "orders": orders}
+
+
 def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -> dict:
     state = load_state(paths)
     if state["status"] != "on":
@@ -444,6 +682,8 @@ def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     expected = expected_decision_time(now)
     if state.get("last_decision_time") and pd.Timestamp(state["last_decision_time"]) >= expected:
+        if state.get("mode") == "live" and not getattr(a, 'dry_run', False):
+            return intraday_check(state, paths, account)
         return {"status": "no_new_decision"}                   # 每小时调用时大多数情况在这里退出，不碰数据
     refresh_data(a.skip_update)
     m = market or build_market(Path(a.data_dir), allow_gaps=a.allow_gaps)
@@ -451,15 +691,57 @@ def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -
     last_dec = Ensemble(m, budget={}).decision_bars(None, None, include_open=True)[-1]
     if m.index[last_dec] < expected or stale["stale"]:
         log(f"数据过期：最新 K 线 {m.index[-1]}，决策 K 线 {m.index[last_dec]} 早于应有的 {expected}，本次不下单", paths)
+        if now - expected > pd.Timedelta(hours=CONFIG['stale_alert_hours']):
+            alert(f"已经 {(now - expected).total_seconds() / 3600:.0f} 小时没能决策（数据过期），请检查数据更新", paths)
         return {"status": "stale_data"}
     acct = account or make_account(state, getattr(a, 'dry_run', False))
-    return decide(state, m, paths, a.workers, now, acct, scorer=scorer)
+    ok, freeze = check_data(m, last_dec, state, acct, paths)
+    if not ok:
+        if now - expected > pd.Timedelta(hours=CONFIG['stale_alert_hours']):
+            alert(f"已经 {(now - expected).total_seconds() / 3600:.0f} 小时没能决策（个别币数据缺失），请检查数据更新", paths)
+        return {"status": "incomplete_data"}
+    sc = scorer or model_scorer(paths, a.workers)
+    res = decide(state, m, paths, a.workers, now, acct, scorer=sc, freeze=freeze)
+    pending = getattr(sc, "pending_refit", None)
+    if pending is not None:                                    # 重训当天：先用上一期模型决策，下完单再训练新模型
+        log(f"决策用的是上一期模型；现在训练重训时点 {pending:%Y-%m-%d} 的新模型，明天起用", paths)
+        from xs_features import build_panel
+        p = build_panel(m)
+        ensure_models(m, p, pending, paths, a.workers)
+    return res
+
+
+def setup_live(state, acct, a, paths: Paths) -> None:
+    """实盘上线前：本策略币池里必须是空仓（否则这些仓位的盈亏会混进策略权益）；
+    之前 off --keep 留下的本策略仓位可以接着管，权益记账也接着算。新上线时权益 = capital，income 流水从现在起算"""
+    from download import SYMBOLS
+    acct.universe = set(SYMBOLS)
+    held = {s: v["qty"] for s, v in acct.c.positions().items() if s in acct.universe}
+    resume = bool(state.get("live_qty")) and set(held) <= set(state["live_qty"])
+    if held and not resume:
+        msg = (f"账户里本策略币池的币已有持仓：{', '.join(sorted(held))}。实盘要求这些币空仓上线"
+               f"（建议用专门的子账户），先手动平掉再 on")
+        if a.dry_run:
+            log("注意：" + msg, paths)
+        else:
+            raise SystemExit(msg)
+    if resume:
+        log(f"接着管理 off --keep 留下的 {len(held)} 个仓位，权益记账接着算", paths)
+        return
+    state.update(equity=float(a.capital), peak_equity=float(a.capital), live_pnl=0.0,
+                 income_cursor_ms=int(time.time() * 1000), income_ids_at_cursor=[], live_qty={},
+                 positions={}, prev_target={}, last_decision_time=None, last_decision_bar_time=None)
+    acct.account_equity = acct.c.equity()
+    if acct.account_equity < a.capital:
+        log(f"注意：账户保证金 {acct.account_equity:.2f} USDT 少于 --capital {a.capital}，下单按账户实际资金算", paths)
 
 
 def cmd_on(a, paths: Paths, **kw) -> dict:
     state = load_state(paths)
     if a.mode == "live" and not a.dry_run and a.confirm != CONFIRM_WORD:
         raise SystemExit(f"实盘会真的在币安下单，确认的话加 --confirm {CONFIRM_WORD}（或先用 --dry-run 看看会下哪些单）")
+    if a.mode == "live" and not (a.capital and a.capital > 0):
+        raise SystemExit("实盘必须用 --capital 指定本策略的资金（USDT）：权益、熔断和下单都按这笔资金算，不看整个账户")
     on_preset = (state.get("config") or {}).get("preset", "tft2")
     if state["status"] == "on" and (state["mode"] != a.mode or on_preset != a.preset):
         raise SystemExit(f"现在以 {state['mode']} / {on_preset} 在线；先 off 再换成 {a.mode} / {a.preset}")
@@ -475,13 +757,17 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
                      config={**CONFIG, 'preset': a.preset, 'weights': PRESETS[a.preset]},
                      started_at=datetime.now(timezone.utc).isoformat(), stopped_at=None)
         state["peak_equity"] = state.get("equity")             # 上线时峰值从当前权益起算
+        if a.mode == "live":
+            acct = kw.get('account') or make_account(state, a.dry_run)
+            setup_live(state, acct, a, paths)
+            kw['account'] = acct
         if a.mode == "live" and a.dry_run:
             log("实盘演练（--dry-run）：只读账户、算订单，不下单，也不改状态", paths)
             st = dict(state, status="on", last_decision_time=None, prev_target={})
             m = kw.get('market') or build_market(Path(a.data_dir), allow_gaps=a.allow_gaps)
             tmp = Paths(paths.root / "dry_run")
-            return decide(st, m, tmp, a.workers, account=kw.get('account') or make_account(st, True),
-                          scorer=kw.get('scorer'))
+            acct.state = st
+            return decide(st, m, tmp, a.workers, account=acct, scorer=kw.get('scorer'))
         state["status"] = "on"
         save_state(state, paths)
         ledger(paths, "on", state)
@@ -533,6 +819,9 @@ def cmd_status(a, paths: Paths) -> dict:
           f"{'，测试网' if state.get('testnet') else ''}）  上线于 {state.get('started_at')}")
     print(f"最近决策：{state.get('last_decision_time')}   权益 {eq:.4f}   峰值 {pk:.4f}   回撤 {eq / pk - 1:.2%}"
           f"（{CONFIG['kill_drawdown']:.0%} 熔断）")
+    if state["mode"] == "live":
+        print(f"实盘资金 {state.get('capital')} USDT（权益单位 USDT），上线以来已实现盈亏 + 资金费 + 手续费 "
+              f"{float(state.get('live_pnl') or 0):+.2f}；告警见 {paths.root / 'alerts.log'}")
     print(f"持仓 {len(pos)} 个币，总杠杆 {pos.abs().sum():.2f}，净敞口 {pos.sum():+.2f}")
     if len(pos):
         print(pd.concat([pos.head(5), pos.tail(5)]).drop_duplicates().round(4).to_string())

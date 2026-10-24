@@ -25,6 +25,7 @@ from ensemble_strategy import Ensemble, metrics
 from universe import DynamicMarket
 from xs_features import build_panel
 import xs_models
+from nn_core import zscore_paths  # noqa: F401（研究脚本仍从这里 import）
 import xs_nn_study
 from xs_nn_study import PERIODS, REFITS, predict_rows, split_rows, to_signal
 from xs_seq import HORIZON, SEQ_LEN, path_returns, step_features
@@ -37,12 +38,6 @@ PRIMARY = 'stec_tft'                  # 唯一参与采用判断的变体；其�
 SEEDS = 5
 REPLACE = {'trend': 1, 'carry': 1, 'xs': 1}
 _G: dict = {}
-
-
-def zscore_paths(Y: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """每个预测期在当天可交易且标签有效的币上做横截面 z 分数（截断 ±3），无效处为 NaN"""
-    return np.stack([xs_models.xs_zscore(Y[:, :, h], mask & np.isfinite(Y[:, :, h])) for h in range(Y.shape[2])],
-                    axis=2)
 
 
 def _init(data):
