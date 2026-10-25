@@ -76,11 +76,26 @@ input[type=number], input[type=text], select { font: inherit; padding: 4px 8px; 
 .banner { grid-column: span 12; padding: 10px 14px; border-radius: 8px; background: var(--err); color: #fff; display: none; }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 460px; }
 dialog::backdrop { background: rgba(0,0,0,.35); }
+.view[hidden] { display: none !important; }
+#tabs { display: inline-flex; gap: 2px; background: var(--chip); padding: 3px; border-radius: 8px; }
+#tabs button, .seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 6px; }
+#tabs button.on, .seg button.on { background: var(--card); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg { display: inline-flex; gap: 1px; background: var(--chip); padding: 2px; border-radius: 7px; flex-wrap: wrap; }
+.seg button { padding: 3px 10px; font-size: 13px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tv { width: 100%; position: relative; }
+.legend { font-weight: 400; font-variant-numeric: tabular-nums; font-size: 12px; }
+.legendbox { font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 6px; min-height: 18px; }
+table.heat td, table.heat th { text-align: center; padding: 4px 3px; font-size: 12px; }
+#kWrap:fullscreen { background: var(--card); padding: 16px; overflow: auto; }
+#kWrap:fullscreen #cK { height: 70vh !important; }
+#perfHist text { fill: var(--muted); font-size: 11px; }
 </style>
 </head>
 <body>
 <header>
   <h1>nn_ew 策略控制台</h1>
+  <nav id="tabs"><button data-v="overview" class="on">总览</button><button data-v="perf">收益分析</button><button data-v="chart">K 线</button></nav>
   <span id="pStatus" class="pill">…</span>
   <span id="pMode" class="pill">…</span>
   <span id="pPreset" class="pill">…</span>
@@ -88,7 +103,7 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   <span class="muted" id="refreshed">加载中…</span>
   <button id="btnRefresh">刷新</button>
 </header>
-<main>
+<main id="view-overview" class="view">
   <div class="banner" id="banner"></div>
 
   <section class="card span12">
@@ -170,6 +185,83 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   </section>
 </main>
 
+<main id="view-perf" class="view" hidden>
+  <section class="card span12">
+    <div class="toolbar">
+      <span class="seg" id="perfSource">
+        <button data-v="backtest" class="on">回测</button><button data-v="live">模拟盘 / 实盘</button>
+      </span>
+      <span class="seg" id="perfPreset"><button data-v="tft2" class="on">TFT 2 倍</button><button data-v="ew">纯等权</button></span>
+      <span class="seg" id="perfRange">
+        <button data-v="30">1月</button><button data-v="90">3月</button><button data-v="180">6月</button>
+        <button data-v="ytd">今年</button><button data-v="365">1年</button><button data-v="all" class="on">全部</button>
+      </span>
+      <span class="seg" id="perfScale"><button data-v="2" class="on">收益 %</button><button data-v="1">对数</button><button data-v="0">净值</button></span>
+      <label><input type="checkbox" id="perfBench" checked> 对比 BTC</label>
+      <span class="spacer"></span>
+      <button id="perfShot" title="把净值图存成图片">截图</button>
+    </div>
+    <div class="note" id="perfNote"></div>
+  </section>
+  <section class="card span12" id="perfEmpty" hidden><p class="muted" id="perfEmptyText"></p></section>
+  <section class="card span12 perfbody">
+    <div class="kpis" id="perfKpis"></div>
+    <div id="perfSplits"></div>
+  </section>
+  <section class="card span12 perfbody">
+    <h2>净值 <span class="muted legend" id="lgEq"></span></h2>
+    <div class="tv" id="cEq" style="height:360px"></div>
+    <h2 style="margin-top:10px">回撤 <span class="muted legend" id="lgDd"></span></h2>
+    <div class="tv" id="cDd" style="height:140px"></div>
+    <h2 style="margin-top:10px">日收益 <span class="muted legend" id="lgRet"></span></h2>
+    <div class="tv" id="cRet" style="height:140px"></div>
+    <h2 style="margin-top:10px">滚动夏普（30 天 / 90 天） <span class="muted legend" id="lgRoll"></span></h2>
+    <div class="tv" id="cRoll" style="height:160px"></div>
+    <div class="note">拖动平移、滚轮缩放、双击复位；四张图时间轴和十字光标联动。时间为北京时间。</div>
+  </section>
+  <section class="card span8 perfbody">
+    <h2>月度收益</h2>
+    <div class="scroll" id="perfMonthly" style="max-height:none"></div>
+  </section>
+  <section class="card span4 perfbody">
+    <h2>日收益分布</h2>
+    <svg id="perfHist" viewBox="0 0 400 220" aria-label="日收益分布"></svg>
+    <div class="note" id="perfHistNote"></div>
+  </section>
+  <section class="card span12 perfbody" id="perfAttrCard" hidden>
+    <h2>按币贡献 <span class="muted" style="font-weight:400">权重 × 持有期涨跌，未含资金费和手续费</span></h2>
+    <div id="perfAttr"></div>
+  </section>
+</main>
+
+<main id="view-chart" class="view" hidden>
+  <section class="card span12">
+    <div class="toolbar">
+      <input type="text" id="kSym" list="kSymList" value="BTCUSDT" autocomplete="off" style="width:140px" aria-label="币种">
+      <datalist id="kSymList"></datalist>
+      <span class="seg" id="kTf"><button data-v="4h" class="on">4小时</button><button data-v="1d">日</button><button data-v="1w">周</button></span>
+      <span class="seg" id="kInd">
+        <button data-v="ma20" class="on">MA20</button><button data-v="ma60" class="on">MA60</button>
+        <button data-v="ema20">EMA20</button><button data-v="boll">布林</button><button data-v="vol" class="on">成交量</button>
+      </span>
+      <span class="seg" id="kOsc"><button data-v="rsi" class="on">RSI</button><button data-v="macd">MACD</button><button data-v="none">无</button></span>
+      <label><input type="checkbox" id="kPos" checked> 本策略持仓与调仓</label>
+      <span class="seg" id="kDraw"><button data-v="hline" title="点图上价格画水平线">画水平线</button><button data-v="clear">清除</button></span>
+      <span class="spacer"></span>
+      <button id="kShot">截图</button><button id="kFull">全屏</button>
+    </div>
+    <div class="note" id="kHeld"></div>
+  </section>
+  <section class="card span12" id="kWrap">
+    <div class="legendbox" id="kLegend"></div>
+    <div class="tv" id="cK" style="height:460px"></div>
+    <div class="tv" id="cOsc" style="height:150px"></div>
+    <div class="tv" id="cPos" style="height:110px"></div>
+    <div class="note">K 线来自本机 data_live/（每小时更新）；下方第二张是本策略在这个币上的目标权重（正 = 多，负 = 空），
+      箭头是每次调仓。拖动平移、滚轮缩放；时间为北京时间。</div>
+  </section>
+</main>
+
 <dialog id="dlgLive">
   <h3 style="margin-top:0">实盘上线：会真的在币安下单</h3>
   <p id="dlgText"></p>
@@ -181,6 +273,7 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
   </div>
 </dialog>
 
+<script src="/static/lightweight-charts.js"></script>
 <script>
 "use strict";
 const TOKEN = "__NN_TOKEN__";
@@ -366,6 +459,390 @@ $("dlgGo").onclick = () => {
 $("btnRefresh").onclick = refresh;
 refresh();
 setInterval(refresh, 15000);
+
+/* ================= 图表：收益分析、K 线（TradingView Lightweight Charts） ================= */
+const LWC = window.LightweightCharts;
+const BJ = 8 * 3600;                                     // 图表时间轴显示北京时间
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = () => ({text: css("--muted"), line: css("--line"), card: css("--card"), accent: css("--accent"),
+  up: css("--long"), down: css("--short"), warn: css("--warn"), info: css("--info"), err: css("--err")});
+
+function mkChart(el, extra = {}) {
+  const c = COL();
+  return LWC.createChart(el, Object.assign({
+    autoSize: true,
+    layout: {background: {type: "solid", color: c.card}, textColor: c.text, fontSize: 11,
+      fontFamily: '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'},
+    grid: {vertLines: {color: c.line}, horzLines: {color: c.line}},
+    rightPriceScale: {borderColor: c.line, minimumWidth: 78}, leftPriceScale: {borderColor: c.line},
+    timeScale: {borderColor: c.line, timeVisible: true, secondsVisible: false, rightOffset: 3},
+    crosshair: {mode: 0},
+    localization: {locale: "zh-CN"},
+  }, extra));
+}
+const pctFmt = {type: "custom", minMove: 0.0001, formatter: (v) => (v * 100).toFixed(2) + "%"};
+const shift = (arr) => arr.map((d) => ({...d, time: d.time + BJ}));
+const fmtDate = (t) => { const d = new Date((t) * 1000); const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`; };
+const fmtDT = (t) => { const d = new Date((t) * 1000); const p = (n) => String(n).padStart(2, "0");
+  return `${fmtDate(t)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
+
+/* 一组图：时间轴平移缩放、十字光标联动 */
+function linkCharts(items) {                               // items: [{chart, series, map}]；各图数据点一一对应，按逻辑区间联动
+  const same = (a, b) => a && b && Math.abs(a.from - b.from) < 1e-6 && Math.abs(a.to - b.to) < 1e-6;
+  items.forEach((a) => {
+    a.chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (!r) return;
+      items.forEach((b) => {
+        if (b === a) return;
+        const ts = b.chart.timeScale();
+        if (!same(ts.getVisibleLogicalRange(), r)) ts.setVisibleLogicalRange(r);
+      });
+    });
+    a.chart.subscribeCrosshairMove((p) => {
+      items.forEach((b) => {
+        if (b === a || !b.series) return;
+        if (!p.time) { b.chart.clearCrosshairPosition(); return; }
+        const v = b.map && b.map.get(p.time);
+        if (v != null) b.chart.setCrosshairPosition(v, p.time, b.series); else b.chart.clearCrosshairPosition();
+      });
+      items.forEach((b) => b.onMove && b.onMove(p.time));
+    });
+  });
+}
+const toMap = (arr, key = "value") => new Map(arr.map((d) => [d.time, d[key]]));
+
+function segInit(id, onChange, multi = false) {
+  const seg = $(id);
+  seg.querySelectorAll("button").forEach((b) => b.onclick = () => {
+    if (multi) b.classList.toggle("on");
+    else { seg.querySelectorAll("button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); }
+    onChange(b.dataset.v, b);
+  });
+}
+const segVal = (id) => ($(id).querySelector("button.on") || {}).dataset?.v;
+const segOn = (id, v) => !!$(id).querySelector(`button.on[data-v="${v}"]`);
+
+function download(canvas, name) {
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png"); a.download = name; a.click();
+}
+
+/* ---------------- 收益分析 ---------------- */
+const P = {built: false, data: null};
+
+function buildPerf() {
+  if (P.built) return;
+  P.built = true;
+  const c = COL();
+  P.eq = mkChart($("cEq"), {rightPriceScale: {borderColor: c.line, minimumWidth: 78, mode: 2}});
+  P.eqS = P.eq.addLineSeries({color: c.accent, lineWidth: 2, title: "策略"});
+  P.bS = P.eq.addLineSeries({color: c.warn, lineWidth: 1, title: "BTC", lastValueVisible: false});
+  P.dd = mkChart($("cDd"));
+  P.ddS = P.dd.addBaselineSeries({baseValue: {type: "price", price: 0}, bottomLineColor: c.down,
+    bottomFillColor1: c.down + "22", bottomFillColor2: c.down + "77", topLineColor: c.down, lineWidth: 1, priceFormat: pctFmt});
+  P.ret = mkChart($("cRet"));
+  P.retS = P.ret.addHistogramSeries({priceFormat: pctFmt});
+  P.roll = mkChart($("cRoll"));
+  P.r30 = P.roll.addLineSeries({color: c.accent, lineWidth: 1, title: "30天"});
+  P.r90 = P.roll.addLineSeries({color: c.warn, lineWidth: 2, title: "90天"});
+  P.r90.createPriceLine({price: 0, color: c.text, lineStyle: 2, lineWidth: 1, axisLabelVisible: false});
+  P.items = [
+    {chart: P.eq, series: P.eqS, onMove: (t) => legendPerf(t)},
+    {chart: P.dd, series: P.ddS}, {chart: P.ret, series: P.retS}, {chart: P.roll, series: P.r90},
+  ];
+  linkCharts(P.items);
+  segInit("perfSource", () => loadPerf());
+  segInit("perfPreset", () => loadPerf());
+  segInit("perfRange", (v) => setRange(v));
+  segInit("perfScale", (v) => P.eq.priceScale("right").applyOptions({mode: +v}));
+  $("perfBench").onchange = () => P.bS.applyOptions({visible: $("perfBench").checked});
+  $("perfShot").onclick = () => download(P.eq.takeScreenshot(), "净值.png");
+}
+
+function legendPerf(t) {
+  const d = P.data; if (!d || d.empty) return;
+  const last = (m) => t != null ? m.get(t) : [...m.values()].pop();
+  const e = last(P.mEq), dd = last(P.mDd), r = last(P.mRet), b = P.mB && last(P.mB);
+  const when = t != null ? fmtDate(t) : "最新";
+  $("lgEq").textContent = `${when}  策略 ${e != null ? e.toFixed(4) : "–"}` + (b != null ? `  BTC ${b.toFixed(3)}` : "");
+  $("lgDd").textContent = dd != null ? pct(dd) : "";
+  $("lgRet").textContent = r != null ? pct(r) : "";
+  const r9 = t != null ? P.m90.get(t) : null;
+  $("lgRoll").textContent = r9 != null ? `90 天 ${r9.toFixed(2)}` : "";
+}
+
+async function loadPerf() {
+  buildPerf();
+  const src = segVal("perfSource"), preset = segVal("perfPreset");
+  $("perfPreset").style.display = src === "backtest" ? "" : "none";
+  let d;
+  try { d = await api(`/api/performance?source=${src}&preset=${preset}`); }
+  catch (e) { $("perfNote").textContent = "读取失败：" + e.message; return; }
+  P.data = d;
+  $("perfNote").textContent = d.note || "";
+  const empty = !!d.empty;
+  $("perfEmpty").hidden = !empty;
+  document.querySelectorAll(".perfbody").forEach((x) => x.hidden = empty);
+  if (empty) {
+    $("perfEmptyText").textContent = src === "live" ? "模拟盘 / 实盘还没有记录：上线后每天决策一次，记满两天就能看到曲线。先看看回测。" : "没找到回测结果（results/nn_ew/returns_*.csv），先跑 python nn_ew_backtest.py";
+    return;
+  }
+  const c = COL();
+  const eq = shift(d.equity), dd = shift(d.drawdown), ret = shift(d.returns);
+  P.eqS.setData(eq);
+  const bench = d.benchmark ? shift(d.benchmark.equity) : [];
+  P.bS.setData(bench);
+  P.bS.applyOptions({visible: $("perfBench").checked && bench.length > 0});
+  P.ddS.setData(dd);
+  P.retS.setData(ret.map((x) => ({...x, color: x.value >= 0 ? c.up : c.down})));
+  const pad = (rows) => { const m = new Map(shift(rows).map((x) => [x.time, x.sharpe]));       // 补成和净值同样的时间点（联动要一一对应）
+    return eq.map((x) => m.has(x.time) ? {time: x.time, value: m.get(x.time)} : {time: x.time}); };
+  const r30 = pad(d.rolling30), r90 = pad(d.rolling90);
+  P.r30.setData(r30); P.r90.setData(r90);
+  P.mEq = toMap(eq); P.mDd = toMap(dd); P.mRet = toMap(ret); P.m90 = toMap(r90.filter((x) => x.value != null)); P.mB = bench.length ? toMap(bench) : null;
+  P.items[1].map = P.mDd; P.items[2].map = P.mRet; P.items[3].map = P.m90;
+  P.eqS.setMarkers((d.splits || []).map((s) => ({time: s.start + BJ, position: "aboveBar", color: c.info,
+    shape: "square", text: s.name})));
+  renderKpis(d); renderMonthly(d.monthly); renderHist(d.histogram); renderAttr(d.attribution);
+  setRange(segVal("perfRange"));
+  legendPerf(null);
+}
+
+function setRange(v) {
+  if (!P.data || P.data.empty) return;
+  const last = P.data.equity[P.data.equity.length - 1].time + BJ, first = P.data.equity[0].time + BJ;
+  let from = first;
+  if (v === "ytd") from = Date.UTC(new Date(last * 1000).getUTCFullYear(), 0, 1) / 1000;
+  else if (v !== "all") from = last - (+v) * 86400;
+  from = Math.max(first, from);
+  P.eq.timeScale().setVisibleRange({from, to: last});                // 其余三张图跟着联动
+}
+
+function renderKpis(d) {
+  const k = d.kpis, f2 = (x) => x == null ? "–" : x.toFixed(2);
+  const tiles = [
+    ["年化收益", pct(k.annual_return)], ["总收益", pct(k.total_return)], ["年化波动", pct(k.annual_vol)],
+    ["夏普", f2(k.sharpe)], ["Sortino", f2(k.sortino)], ["Calmar", f2(k.calmar)],
+    ["最大回撤", pct(k.max_drawdown)], ["最长回撤", (k.longest_drawdown_days ?? "–") + " 天"],
+    ["胜率（按天）", pct(k.win_rate, 1)], ["最好 / 最差一天", `${pct(k.best_day)} / ${pct(k.worst_day)}`],
+  ];
+  if (k.avg_daily_turnover != null) tiles.push(["日均换手", pct(k.avg_daily_turnover)]);
+  if (d.benchmark && d.benchmark.correlation != null) tiles.push(["与 BTC 相关", f2(d.benchmark.correlation)]);
+  $("perfKpis").innerHTML = tiles.map(([l, v]) => `<div class="kpi"><div class="l">${l}</div><div class="v" style="font-size:19px">${v}</div></div>`).join("")
+    + `<div class="kpi"><div class="l">区间</div><div class="v" style="font-size:14px">${k.start} ~ ${k.end}</div><div class="l">${k.days} 天</div></div>`;
+  const by = d.kpis_by_split || {};
+  const names = Object.keys(by);
+  $("perfSplits").innerHTML = names.length ? `<table style="margin-top:12px"><thead><tr><th>分段</th><th>区间</th><th>年化</th><th>夏普</th><th>最大回撤</th><th>波动</th><th>日均换手</th></tr></thead><tbody>` +
+    names.map((n) => { const x = by[n]; return `<tr><td>${n}</td><td>${x.start} ~ ${x.end}</td><td>${pct(x.annual_return)}</td><td>${f2(x.sharpe)}</td><td>${pct(x.max_drawdown)}</td><td>${pct(x.annual_vol)}</td><td>${pct(x.avg_daily_turnover)}</td></tr>`; }).join("") + "</tbody></table>" : "";
+}
+
+function heat(v, lim) {
+  if (v == null) return "";
+  const a = Math.min(1, Math.abs(v) / lim);
+  const rgb = v >= 0 ? "31,138,76" : "197,48,48";
+  return `background:rgba(${rgb},${(0.12 + 0.6 * a).toFixed(2)})`;
+}
+function renderMonthly(rows) {
+  const all = rows.flatMap((r) => r.months.filter((x) => x != null));
+  const lim = Math.max(0.005, ...all.map(Math.abs));
+  $("perfMonthly").innerHTML = `<table class="heat"><thead><tr><th>年</th>${[...Array(12)].map((_, i) => `<th>${i + 1}月</th>`).join("")}<th>全年</th></tr></thead><tbody>` +
+    rows.slice().reverse().map((r) => `<tr><td>${r.year}</td>${r.months.map((v) => `<td style="${heat(v, lim)}">${v == null ? "" : (v * 100).toFixed(1)}</td>`).join("")}<td style="${heat(r.total, lim * 3)};font-weight:600">${(r.total * 100).toFixed(1)}</td></tr>`).join("") + "</tbody></table>";
+}
+function renderHist(h) {
+  const svg = $("perfHist"), W = 400, H = 220, L = 30, B = 24;
+  if (!h.counts.length) { svg.innerHTML = ""; return; }
+  const n = h.counts.length, mx = Math.max(...h.counts), bw = (W - L - 6) / n, c = COL();
+  let s = "";
+  h.counts.forEach((v, i) => {
+    const mid = (h.edges[i] + h.edges[i + 1]) / 2, hh = v / mx * (H - B - 10);
+    s += `<rect x="${(L + i * bw + 0.5).toFixed(1)}" y="${(H - B - hh).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${hh.toFixed(1)}" fill="${mid >= 0 ? c.up : c.down}" opacity=".8"><title>${(h.edges[i] * 100).toFixed(2)}% ~ ${(h.edges[i + 1] * 100).toFixed(2)}%：${v} 天</title></rect>`;
+  });
+  const x0 = L + (0 - h.edges[0]) / (h.edges[n] - h.edges[0]) * (W - L - 6);
+  s += `<line x1="${x0}" x2="${x0}" y1="6" y2="${H - B}" stroke="${c.text}" stroke-dasharray="3 3"/>`;
+  s += `<text x="${L}" y="${H - 6}">${(h.edges[0] * 100).toFixed(1)}%</text><text x="${W - 6}" y="${H - 6}" text-anchor="end">${(h.edges[n] * 100).toFixed(1)}%</text><text x="${x0}" y="${H - 6}" text-anchor="middle">0</text>`;
+  svg.innerHTML = s;
+  const tot = h.counts.reduce((a, b) => a + b, 0);
+  $("perfHistNote").textContent = `${tot} 天；两端 0.5% 的极端日并进了最边上的柱子`;
+}
+function renderAttr(rows) {
+  $("perfAttrCard").hidden = !(rows && rows.length);
+  if (!rows || !rows.length) return;
+  const mx = Math.max(...rows.map((r) => Math.abs(r.contribution)), 1e-9);
+  $("perfAttr").innerHTML = rows.slice().sort((a, b) => b.contribution - a.contribution).map((r) => {
+    const w = Math.abs(r.contribution) / mx * 50, left = r.contribution >= 0 ? 50 : 50 - w;
+    return `<div class="posrow"><span>${esc(r.symbol.replace(/USDT$/, ""))}</span><span class="posbar"><i style="left:${left}%;width:${w}%;background:var(--${r.contribution >= 0 ? "long" : "short"})"></i></span><span class="num">${pct(r.contribution, 3)}</span></div>`;
+  }).join("");
+}
+
+/* ---------------- K 线 ---------------- */
+const K = {built: false, lines: [], data: null};
+const sma = (v, n) => v.map((_, i) => i < n - 1 ? null : v.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n);
+function ema(v, n) { const k = 2 / (n + 1); let e = null; return v.map((x, i) => (e = e == null ? x : x * k + e * (1 - k), i < n - 1 ? null : e)); }
+function rsi(v, n = 14) {
+  let g = 0, l = 0; const out = [null];
+  for (let i = 1; i < v.length; i++) {
+    const d = v[i] - v[i - 1], up = Math.max(d, 0), dn = Math.max(-d, 0);
+    if (i <= n) { g += up / n; l += dn / n; out.push(i < n ? null : 100 - 100 / (1 + g / (l || 1e-12))); }
+    else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out.push(100 - 100 / (1 + g / (l || 1e-12))); }
+  }
+  return out;
+}
+function stdev(v, n) { const m = sma(v, n); return v.map((_, i) => i < n - 1 ? null : Math.sqrt(v.slice(i - n + 1, i + 1).reduce((a, x) => a + (x - m[i]) ** 2, 0) / n)); }
+const ser = (bars, vals) => bars.map((b, i) => vals[i] == null ? {time: b.time} : {time: b.time, value: vals[i]});
+
+function buildK() {
+  if (K.built) return;
+  K.built = true;
+  const c = COL();
+  K.main = mkChart($("cK"));
+  K.candle = K.main.addCandlestickSeries({upColor: c.up, downColor: c.down, borderVisible: false, wickUpColor: c.up, wickDownColor: c.down});
+  K.vol = K.main.addHistogramSeries({priceFormat: {type: "volume"}, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false});
+  K.main.priceScale("vol").applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
+  K.ov = {
+    ma20: K.main.addLineSeries({color: "#f0a020", lineWidth: 1, title: "MA20", lastValueVisible: false, priceLineVisible: false}),
+    ma60: K.main.addLineSeries({color: "#8e5cd9", lineWidth: 1, title: "MA60", lastValueVisible: false, priceLineVisible: false}),
+    ema20: K.main.addLineSeries({color: "#1aa3b8", lineWidth: 1, title: "EMA20", lastValueVisible: false, priceLineVisible: false}),
+    bu: K.main.addLineSeries({color: c.info, lineWidth: 1, lineStyle: 2, lastValueVisible: false, priceLineVisible: false}),
+    bm: K.main.addLineSeries({color: c.info, lineWidth: 1, lastValueVisible: false, priceLineVisible: false}),
+    bl: K.main.addLineSeries({color: c.info, lineWidth: 1, lineStyle: 2, lastValueVisible: false, priceLineVisible: false}),
+  };
+  K.osc = mkChart($("cOsc"));
+  K.o1 = K.osc.addLineSeries({color: c.accent, lineWidth: 1, priceLineVisible: false});
+  K.o2 = K.osc.addLineSeries({color: c.warn, lineWidth: 1, priceLineVisible: false});
+  K.oh = K.osc.addHistogramSeries({priceLineVisible: false, lastValueVisible: false});
+  K.pos = mkChart($("cPos"));
+  K.posS = K.pos.addBaselineSeries({baseValue: {type: "price", price: 0}, topLineColor: c.up, topFillColor1: c.up + "55", topFillColor2: c.up + "11",
+    bottomLineColor: c.down, bottomFillColor1: c.down + "11", bottomFillColor2: c.down + "55", lineWidth: 1, priceFormat: pctFmt, lineType: 1});
+  K.items = [{chart: K.main, series: K.candle, onMove: (t) => legendK(t)}, {chart: K.osc, series: K.o1}, {chart: K.pos, series: K.posS}];
+  linkCharts(K.items);
+  segInit("kTf", () => loadK());
+  segInit("kInd", () => applyInd(), true);
+  segInit("kOsc", () => applyOsc());
+  segInit("kDraw", (v, b) => {
+    if (v === "clear") { K.lines.forEach((l) => K.candle.removePriceLine(l)); K.lines = []; b.classList.remove("on"); K.drawing = false; }
+    else K.drawing = b.classList.contains("on");
+  });
+  K.main.subscribeClick((p) => {
+    if (!K.drawing || !p.point) return;
+    const price = K.candle.coordinateToPrice(p.point.y);
+    if (price == null) return;
+    K.lines.push(K.candle.createPriceLine({price, color: COL().accent, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: ""}));
+  });
+  $("kPos").onchange = () => { applyMarkers(); $("cPos").style.display = $("kPos").checked ? "" : "none"; };
+  $("kSym").onchange = () => loadK();
+  $("kShot").onclick = () => download(K.main.takeScreenshot(), `${$("kSym").value}.png`);
+  $("kFull").onclick = () => { const w = $("kWrap"); (document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen()).catch(() => {}); };
+}
+
+async function loadSymbols() {
+  try {
+    const s = await api("/api/symbols");
+    const held = Object.keys(s.held || {});
+    $("kSymList").innerHTML = [...held, ...s.symbols.filter((x) => !held.includes(x))].map((x) => `<option value="${esc(x)}">${held.includes(x) ? "持仓中" : ""}</option>`).join("");
+    $("kHeld").textContent = held.length ? "本策略持仓：" + held.map((x) => `${x.replace(/USDT$/, "")} ${(s.held[x] * 100).toFixed(1)}%`).join("，") : `本地有 ${s.symbols.length} 个币的行情；本策略当前空仓`;
+  } catch (e) { $("kHeld").textContent = e.message; }
+}
+
+async function loadK() {
+  buildK();
+  const sym = $("kSym").value.trim().toUpperCase(), tf = segVal("kTf");
+  const seq = K.seq = (K.seq || 0) + 1;                       // 连点几次时只用最后一次请求的结果
+  let d;
+  try { d = await api(`/api/klines?symbol=${encodeURIComponent(sym)}&tf=${tf}`); }
+  catch (e) { if (seq === K.seq) $("kLegend").textContent = e.message; return; }
+  if (seq !== K.seq) return;
+  const c = COL();
+  d.bars = shift(d.bars); d.position = shift(d.position); d.markers = shift(d.markers);
+  K.data = d;
+  K.candle.setData(d.bars.map(({time, open, high, low, close}) => ({time, open, high, low, close})));
+  K.vol.setData(d.bars.map((b) => ({time: b.time, value: b.volume, color: (b.close >= b.open ? c.up : c.down) + "66"})));
+  K.close = d.bars.map((b) => b.close);
+  K.mBar = new Map(d.bars.map((b) => [b.time, b]));
+  applyInd(); applyOsc();
+  // 持仓是阶梯：在每根 K 线上取不晚于它的最近一次目标权重
+  let j = -1;
+  const pos = d.bars.map((b) => { while (j + 1 < d.position.length && d.position[j + 1].time <= b.time) j++; return {time: b.time, value: j >= 0 ? d.position[j].value : 0}; });
+  K.posS.setData(d.position.length ? pos : []);
+  K.items[2].map = toMap(pos);
+  applyMarkers();
+  const n = d.bars.length, show = tf === "4h" ? 180 : tf === "1d" ? 240 : 150;
+  K.main.timeScale().setVisibleLogicalRange({from: Math.max(0, n - show), to: n + 3});
+  legendK(null);
+}
+
+function applyInd() {
+  if (!K.data) return;
+  const b = K.data.bars, v = K.close;
+  K.ov.ma20.setData(segOn("kInd", "ma20") ? ser(b, sma(v, 20)) : []);
+  K.ov.ma60.setData(segOn("kInd", "ma60") ? ser(b, sma(v, 60)) : []);
+  K.ov.ema20.setData(segOn("kInd", "ema20") ? ser(b, ema(v, 20)) : []);
+  const on = segOn("kInd", "boll"), m = sma(v, 20), s = stdev(v, 20);
+  K.ov.bm.setData(on ? ser(b, m) : []);
+  K.ov.bu.setData(on ? ser(b, m.map((x, i) => x == null ? null : x + 2 * s[i])) : []);
+  K.ov.bl.setData(on ? ser(b, m.map((x, i) => x == null ? null : x - 2 * s[i])) : []);
+  K.vol.applyOptions({visible: segOn("kInd", "vol")});
+}
+
+function applyOsc() {
+  if (!K.data) return;
+  const which = segVal("kOsc"), b = K.data.bars, v = K.close, c = COL();
+  $("cOsc").style.display = which === "none" ? "none" : "";
+  [K.o1, K.o2, K.oh].forEach((x) => x.setData([]));
+  (K.oscLines || []).forEach((l) => K.o1.removePriceLine(l)); K.oscLines = [];
+  if (which === "rsi") {
+    const r = ser(b, rsi(v, 14));
+    K.o1.setData(r); K.o1.applyOptions({title: "RSI14"});
+    K.oscLines = [70, 30].map((p) => K.o1.createPriceLine({price: p, color: c.text, lineStyle: 2, lineWidth: 1, axisLabelVisible: false}));
+    K.items[1].map = toMap(r.filter((x) => x.value != null));
+  } else if (which === "macd") {
+    const e12 = ema(v, 12), e26 = ema(v, 26), dif = e12.map((x, i) => x == null || e26[i] == null ? null : x - e26[i]);
+    const start = dif.findIndex((x) => x != null), sig = Array(v.length).fill(null);
+    if (start >= 0) ema(dif.slice(start), 9).forEach((x, i) => sig[start + i] = x);
+    K.o1.setData(ser(b, dif)); K.o1.applyOptions({title: "DIF"});
+    K.o2.setData(ser(b, sig)); K.o2.applyOptions({title: "DEA"});
+    K.oh.setData(b.map((x, i) => dif[i] == null || sig[i] == null ? {time: x.time} : {time: x.time, value: 2 * (dif[i] - sig[i]), color: dif[i] >= sig[i] ? c.up + "99" : c.down + "99"}));
+    K.items[1].map = toMap(ser(b, dif).filter((x) => x.value != null));
+  }
+}
+
+function applyMarkers() {
+  if (!K.data) return;
+  const c = COL(), times = K.data.bars.map((b) => b.time);
+  if (!$("kPos").checked || !K.data.markers.length) { K.candle.setMarkers([]); return; }
+  const snap = (t) => { let lo = 0, hi = times.length - 1, r = null; while (lo <= hi) { const m = (lo + hi) >> 1; if (times[m] <= t) { r = times[m]; lo = m + 1; } else hi = m - 1; } return r; };
+  const mk = [], sparse = K.data.markers.length <= 30;       // 调仓点多时只画箭头，数字看上面的图例
+  K.data.markers.forEach((m) => {
+    const t = snap(m.time); if (t == null) return;
+    const up = m.to > m.from;
+    mk.push({time: t, position: up ? "belowBar" : "aboveBar", color: up ? c.up : c.down, shape: up ? "arrowUp" : "arrowDown",
+      size: 0.7, text: sparse ? `${(m.from * 100).toFixed(1)}→${(m.to * 100).toFixed(1)}%` : ""});
+  });
+  mk.sort((a, b) => a.time - b.time);
+  K.candle.setMarkers(mk);
+}
+
+function legendK(t) {
+  if (!K.data || !K.data.bars.length) return;
+  const b = t != null ? K.mBar.get(t) : K.data.bars[K.data.bars.length - 1];
+  if (!b) return;
+  const chg = (b.close / b.open - 1) * 100, col = chg >= 0 ? "var(--long)" : "var(--short)";
+  const f = (x) => x >= 100 ? x.toFixed(2) : x >= 1 ? x.toFixed(4) : x.toPrecision(4);
+  const pos = K.items[2].map && K.items[2].map.get(b.time);
+  $("kLegend").innerHTML = `<b>${esc(K.data.symbol)}</b> · ${({"4h": "4小时", "1d": "日", "1w": "周"})[K.data.tf]} · ${fmtDT(b.time)}　开 <span style="color:${col}">${f(b.open)}</span> 高 <span style="color:${col}">${f(b.high)}</span> 低 <span style="color:${col}">${f(b.low)}</span> 收 <span style="color:${col}">${f(b.close)}</span> <span style="color:${col}">${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%</span>　量 ${Math.round(b.volume).toLocaleString()}` + (pos != null && K.data.position.length ? `　本策略权重 <b>${(pos * 100).toFixed(2)}%</b>` : "");
+}
+
+/* ---------------- 页签 ---------------- */
+function showView(v) {
+  document.querySelectorAll(".view").forEach((x) => x.hidden = x.id !== "view-" + v);
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  try { localStorage.setItem("nn_ew_tab", v); } catch (e) { /* 无痕模式 */ }
+  if (v === "perf" && !P.data) loadPerf();
+  if (v === "chart" && !K.data) { loadSymbols(); loadK(); }
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => showView(b.dataset.v));
+if (!LWC) document.querySelectorAll("#tabs button:not([data-v=overview])").forEach((b) => { b.disabled = true; b.title = "图表库没加载上"; });
+(() => { let v = "overview"; try { v = localStorage.getItem("nn_ew_tab") || v; } catch (e) { /* */ } showView(LWC ? v : "overview"); })();
 </script>
 </body>
 </html>

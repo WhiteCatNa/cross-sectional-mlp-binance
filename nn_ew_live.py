@@ -162,6 +162,14 @@ def ledger(paths: Paths, event: str, state: dict, n_orders=None, note: str = "")
                                                     index=False)
 
 
+def record_positions(paths: Paths, ts, positions: dict, event: str) -> None:
+    """每次调仓后的目标权重追加一行到 positions.jsonl（操作界面画持仓和调仓点、算按币贡献用；只追加）"""
+    paths.root.mkdir(parents=True, exist_ok=True)
+    with open(paths.root / "positions.jsonl", "a") as f:
+        f.write(json.dumps({"t": str(pd.Timestamp(ts)), "event": event,
+                            "w": {k: round(float(v), 8) for k, v in (positions or {}).items()}}) + "\n")
+
+
 def as_vec(d: dict, symbols) -> np.ndarray:
     d = d or {}
     return np.array([float(d.get(s, 0.0)) for s in symbols])
@@ -606,6 +614,7 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
         state["status"] = "killed"
     save_state(state, paths)
     ledger(paths, "kill_switch" if killed else reason, state, n_orders=len(orders))
+    record_positions(paths, ts, state["positions"], "kill_switch" if killed else reason)
     log(f"{'熔断清仓' if killed else reason}：决策 {ts}，{len(orders)} 条订单；权益 {equity_after:.4f}，"
         f"回撤 {equity_after / peak - 1:.2%}；总杠杆 {np.abs(target).sum():.2f}，净敞口 {target.sum():+.2f}", paths)
     return {"status": "killed" if killed else "ok", "orders": orders, "target": target, "equity": equity_after}
@@ -672,6 +681,7 @@ def intraday_check(state, paths: Paths, account=None) -> dict:
     state.update(status="killed", positions={}, prev_target={}, equity=float(acct.strategy_equity(paths)))
     save_state(state, paths)
     ledger(paths, "kill_switch", state, n_orders=len(orders), note="intraday")
+    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None), {}, "kill_switch")
     return {"status": "killed", "orders": orders}
 
 
