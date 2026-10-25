@@ -18,6 +18,7 @@
 import argparse
 import hmac
 import json
+import math
 import os
 import secrets
 import subprocess
@@ -30,11 +31,15 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import parse_qs, urlparse
 
+import nn_ew_charts
 import nn_ew_live as L
 import nn_ew_ops
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 HTML = PROJECT_ROOT / "deploy" / "nn_ew" / "console.html"
+# 页面要的静态文件（图表库是 TradingView 开源的 Lightweight Charts，Apache-2.0，随仓库带着，不用联网）
+STATIC = {"/static/lightweight-charts.js": PROJECT_ROOT / "deploy" / "nn_ew" / "vendor"
+          / "lightweight-charts.standalone.production.js"}
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
@@ -158,6 +163,17 @@ def _redact(args):
     return list(args)                     # 参数里本来就没有密钥；留这个口子，以后加参数也不会把秘密写进审计日志
 
 
+def _clean(x):
+    """NaN / inf 不是合法 JSON（浏览器解析会失败），换成 null"""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_clean(v) for v in x]
+    return x
+
+
 def audit(out: Path, rec: dict) -> None:
     Path(out).mkdir(parents=True, exist_ok=True)
     with open(Path(out) / "console_audit.log", "a") as f:
@@ -175,7 +191,8 @@ def make_handler(jobs: Jobs, token: str, port: int, platform_checks: bool = True
             pass
 
         def _send(self, code, body, ctype="application/json; charset=utf-8"):
-            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False, default=str).encode()
+            data = body if isinstance(body, bytes) else json.dumps(_clean(body), ensure_ascii=False,
+                                                                   default=str).encode()
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
@@ -185,7 +202,7 @@ def make_handler(jobs: Jobs, token: str, port: int, platform_checks: bool = True
             self.send_header("Referrer-Policy", "no-referrer")
             if ctype.startswith("text/html"):
                 self.send_header("Content-Security-Policy",
-                                 "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                                 "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
                                  "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(data)
@@ -210,6 +227,10 @@ def make_handler(jobs: Jobs, token: str, port: int, platform_checks: bool = True
                     return
                 html = HTML.read_text(encoding="utf-8").replace("__NN_TOKEN__", token)
                 return self._send(200, html.encode(), "text/html; charset=utf-8")
+            if u.path in STATIC:
+                if not self._guard(need_token=False):
+                    return
+                return self._send(200, STATIC[u.path].read_bytes(), "text/javascript; charset=utf-8")
             if not self._guard():
                 return
             q = parse_qs(u.query)
@@ -222,6 +243,23 @@ def make_handler(jobs: Jobs, token: str, port: int, platform_checks: bool = True
                                 actions={k: {"label": v[0], "readonly": v[2]} for k, v in ACTIONS.items()},
                                 confirm_word=L.CONFIRM_WORD)
                     return self._send(200, snap)
+                if u.path == "/api/symbols":
+                    held = (L.load_state(paths).get("positions") or {})
+                    return self._send(200, {"symbols": nn_ew_charts.symbols(jobs.data_dir), "held": held})
+                if u.path == "/api/klines":
+                    sym, tf = q.get("symbol", [""])[0], q.get("tf", ["4h"])[0]
+                    try:
+                        return self._send(200, nn_ew_charts.kline_payload(jobs.data_dir, paths.root, sym, tf))
+                    except KeyError:
+                        raise Refused(f"没有 {sym} 的行情")
+                    except ValueError as e:
+                        raise Refused(str(e))
+                if u.path == "/api/performance":
+                    try:
+                        return self._send(200, nn_ew_charts.performance(
+                            q.get("source", ["live"])[0], jobs.data_dir, paths.root, q.get("preset", ["tft2"])[0]))
+                    except ValueError as e:
+                        raise Refused(str(e))
                 if u.path == "/api/job":
                     return self._send(200, jobs.get(q.get("id", [""])[0]))
                 if u.path == "/api/equity.png":

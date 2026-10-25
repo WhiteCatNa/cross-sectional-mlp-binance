@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import nn_ew_charts as G  # noqa: E402
 import nn_ew_console as C  # noqa: E402
 import nn_ew_live as L  # noqa: E402
 import nn_ew_ops as O  # noqa: E402
@@ -137,6 +138,103 @@ class Health(unittest.TestCase):
         json.dumps(out, default=str)
 
 
+def write_ohlc(d: Path, sym: str, start="2026-01-01", n=6 * 60, seed=0):
+    import numpy as np
+    d.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range(start, periods=n, freq="4h")
+    close = 100 * np.exp(np.cumsum(rng.normal(0, 0.01, n)))
+    df = pd.DataFrame({"open_time": (idx - pd.Timestamp(0)) // pd.Timedelta("1ms"), "open": close, "high": close * 1.01,
+                       "low": close * 0.99, "close": close, "volume": 1.0})
+    df.to_csv(d / f"{sym}_klines.csv.gz", index=False)
+    return df
+
+
+class Charts(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.data = self.dir / "data"
+        self.paths = L.Paths(self.dir / "live")
+        write_ohlc(self.data, "BTCUSDT")
+        write_ohlc(self.data, "AUSDT", seed=1)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_resample_daily_and_weekly(self):
+        k = G.load_klines(self.data, "AUSDT")
+        d = G.resample(k, "1d")
+        self.assertEqual(len(d), 60)
+        first = k.iloc[:6]
+        self.assertAlmostEqual(d["high"].iloc[0], first["high"].max())
+        self.assertAlmostEqual(d["close"].iloc[0], first["close"].iloc[-1])
+        self.assertAlmostEqual(d["volume"].iloc[0], 6.0)
+        w = G.resample(k, "1w")
+        self.assertTrue((w.index.dayofweek == 0).all())                  # 周线从周一开始
+        with self.assertRaises(KeyError):
+            G.load_klines(self.data, "../../etc/passwd")
+
+    def test_positions_and_markers(self):
+        for t, w in (("2026-01-02", {"AUSDT": 0.02}), ("2026-01-03", {"AUSDT": 0.02}),
+                     ("2026-01-04", {"AUSDT": -0.01}), ("2026-01-05", {})):
+            L.record_positions(self.paths, pd.Timestamp(t), w, "decision")
+        k = G.kline_payload(self.data, self.paths.root, "AUSDT", "1d")
+        self.assertEqual([p["value"] for p in k["position"]], [0.02, 0.02, -0.01, 0.0])
+        self.assertEqual([(m["from"], m["to"]) for m in k["markers"]], [(0.0, 0.02), (0.02, -0.01), (-0.01, 0.0)])
+        a = G.attribution(self.data, self.paths.root)
+        self.assertEqual([r["symbol"] for r in a], ["AUSDT"])
+        with self.assertRaises(ValueError):
+            G.kline_payload(self.data, self.paths.root, "AUSDT", "3m")
+
+    def test_kpis_known_series(self):
+        idx = pd.date_range("2025-01-01", periods=4, freq="D")
+        r = pd.Series([0.1, -0.5, 0.0, 0.2], index=idx)
+        k = G.kpis(r)
+        self.assertAlmostEqual(k["total_return"], 1.1 * 0.5 * 1.2 - 1)
+        self.assertAlmostEqual(k["max_drawdown"], -0.5)
+        self.assertEqual(k["longest_drawdown_days"], 3)
+        self.assertAlmostEqual(k["win_rate"], 2 / 3)
+        m = G.monthly_table(r)
+        self.assertEqual(m[0]["year"], 2025)
+        self.assertAlmostEqual(m[0]["months"][0], k["total_return"])
+        self.assertIsNone(m[0]["months"][1])
+
+    def test_backtest_performance_matches_splits(self):
+        root = self.dir / "bt"
+        root.mkdir()
+        for sp, start in (("train", "2026-01-01"), ("val", "2026-01-21"), ("test", "2026-02-10")):
+            idx = pd.date_range(start, periods=20, freq="D")
+            pd.DataFrame({"timestamp": idx, "net": 0.001, "turnover": 0.02}).to_csv(
+                root / G.BACKTEST_FILES["tft2"].format(sp), index=False)
+        p = G.performance("backtest", self.data, self.paths.root, "tft2", root=root)
+        self.assertFalse(p["empty"])
+        self.assertEqual([s["name"] for s in p["splits"]], ["训练期", "验证期", "测试期"])
+        self.assertAlmostEqual(p["kpis"]["total_return"], 1.001 ** 60 - 1)
+        self.assertAlmostEqual(p["kpis_by_split"]["验证期"]["avg_daily_turnover"], 0.02)
+        self.assertIn("benchmark", p)
+        json.dumps(C._clean(p), allow_nan=False)
+        with self.assertRaises(ValueError):
+            G.performance("backtest", self.data, self.paths.root, "x", root=root)
+
+    def test_live_performance_from_ledger(self):
+        self.assertTrue(G.performance("live", self.data, self.paths.root)["empty"])
+        st = json.loads(json.dumps(L.DEFAULT_STATE))
+        self.paths.root.mkdir(parents=True)
+        rows = []
+        for k, eq in enumerate([1.0, 1.01, 1.0, 1.03]):
+            rows.append({"logged_at": f"2026-01-0{k + 1} 04:10:00", "event": "on" if k == 0 else "decision",
+                         "equity": eq, "peak_equity": 1.03})
+        pd.DataFrame(rows, columns=L.LEDGER_COLS).to_csv(self.paths.ledger, index=False)
+        p = G.performance("live", self.data, self.paths.root)
+        self.assertEqual(len(p["returns"]), 3)
+        self.assertAlmostEqual(p["kpis"]["total_return"], 0.03)
+        del st
+
+    def test_clean_nan(self):
+        self.assertEqual(C._clean({"a": [float("nan"), 1.0, float("inf")]}), {"a": [None, 1.0, None]})
+
+
 class Actions(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -238,6 +336,21 @@ class Server(unittest.TestCase):
     def test_malformed_body(self):
         self.assertEqual(self.req("POST", "/api/action", [1, 2])[0], 400)
         self.assertEqual(self.req("POST", "/api/action", {"action": "health", "params": [1]})[0], 400)
+
+    def test_chart_endpoints(self):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", "/static/lightweight-charts.js")
+        r = c.getresponse()
+        body = r.read()
+        self.assertEqual(r.status, 200)
+        self.assertIn(b"Lightweight Charts", body[:400])
+        self.assertEqual(self.req("GET", "/api/klines?symbol=NOPE&tf=4h")[0], 400)
+        self.assertEqual(self.req("GET", "/api/klines?symbol=BTCUSDT", token=False)[0], 403)
+        code, d = self.req("GET", "/api/performance?source=live")
+        self.assertEqual(code, 200)
+        self.assertTrue(d["empty"])
+        self.assertEqual(self.req("GET", "/api/performance?source=x")[0], 400)
+        self.assertEqual(self.req("GET", "/api/symbols")[0], 200)
 
     def test_cross_site_post_refused(self):
         code, _ = self.req("POST", "/api/action", {"action": "health"}, origin="https://evil.example")
