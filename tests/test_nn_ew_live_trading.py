@@ -195,7 +195,7 @@ class StrategyEquityKillSwitch(Base):
         _, acct, now, t = self.live_on(ex, capital=1000.0)
         st = L.load_state(self.paths)
         # 策略亏 100（已实现 -60、资金费 -10、未实现 -30）= 策略资金的 10%，只是账户的 1%
-        ts = st["income_cursor_ms"] + 10
+        ts = st["income_cursor_ms"]          # 不能比"现在"晚：income 查询的 endTime 是当前时刻，CI 跑得快时 +10ms 会落在窗口外
         ex.incomes += [{"symbol": "R1USDT", "incomeType": "REALIZED_PNL", "income": "-60", "asset": "USDT",
                         "time": ts, "tranId": 1},
                        {"symbol": "R2USDT", "incomeType": "FUNDING_FEE", "income": "-10", "asset": "USDT",
