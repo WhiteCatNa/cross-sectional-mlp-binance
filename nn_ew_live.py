@@ -8,6 +8,8 @@
     python nn_ew_live.py reset-kill-switch       # 回撤熔断后人工复位（权益峰值从当前权益重新算）
     python nn_ew_live.py train                   # 只训练当前重训时点的模型（第一次上线前可以先跑，最慢的一步）
     python nn_ew_live.py report                  # 画权益 / 回撤图 results/nn_ew/live/equity.png
+    python nn_ew_live.py health                  # 健康检查（数据、模型、决策进度、回撤、告警、定时任务…），有错误时退出码 1
+    python nn_ew_live.py status --json           # 状态快照 JSON；网页操作界面：python nn_ew_console.py（见 docs/操作界面.md）
 
     # 实盘（币安 U 本位永续，单向持仓；建议用专门的子账户；完整步骤见 docs/实盘上线.md）：
     export BINANCE_API_KEY=... BINANCE_API_SECRET=...                  # 只放环境变量（或 ~/.nn_ew_env），不写进仓库
@@ -832,6 +834,11 @@ def cmd_reset(a, paths: Paths) -> dict:
 
 
 def cmd_status(a, paths: Paths) -> dict:
+    if getattr(a, 'json', False):
+        import nn_ew_ops
+        snap = nn_ew_ops.snapshot(paths, Path(a.data_dir))
+        print(json.dumps(snap, ensure_ascii=False, indent=2, default=str))
+        return snap
     state = load_state(paths)
     eq, pk = float(state.get("equity") or 1), float(state.get("peak_equity") or 1)
     pos = pd.Series(state.get("positions") or {}, dtype=float).sort_values()
@@ -848,6 +855,16 @@ def cmd_status(a, paths: Paths) -> dict:
     if len(pos):
         print(pd.concat([pos.head(5), pos.tail(5)]).drop_duplicates().round(4).to_string())
     return state
+
+
+def cmd_health(a, paths: Paths) -> dict:
+    import nn_ew_ops
+    h = nn_ew_ops.health(paths, Path(a.data_dir))
+    if getattr(a, 'json', False):
+        print(json.dumps(h, ensure_ascii=False, indent=2))
+    else:
+        nn_ew_ops.print_health(h)
+    return h
 
 
 def cmd_train(a, paths: Paths) -> None:
@@ -886,7 +903,8 @@ def cmd_report(a, paths: Paths) -> Optional[Path]:
 
 def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["on", "off", "run", "status", "reset-kill-switch", "train", "report"])
+    ap.add_argument("cmd", choices=["on", "off", "run", "status", "reset-kill-switch", "train", "report",
+                                    "health"])
     ap.add_argument("--mode", choices=["paper", "live"], default="paper")
     ap.add_argument("--preset", choices=list(PRESETS), default="tft2", help="组合权重：tft2（TFT 2 倍，默认）或 ew（纯等权）")
     ap.add_argument("--confirm", default="", help=f"实盘上线要写 {CONFIRM_WORD}")
@@ -901,6 +919,7 @@ def parser():
     ap.add_argument("--data-dir", default=str(LIVE_DATA_DIR))
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--json", action="store_true", help="status / health 输出 JSON")
     return ap
 
 
@@ -908,7 +927,12 @@ def main(argv=None):
     a = parser().parse_args(argv)
     paths = Paths(Path(a.out))
     fn = {"on": cmd_on, "off": cmd_off, "run": cmd_run, "status": cmd_status, "reset-kill-switch": cmd_reset,
-          "train": cmd_train, "report": cmd_report}[a.cmd]
+          "train": cmd_train, "report": cmd_report, "health": cmd_health}[a.cmd]
+    if a.cmd == "health":
+        h = fn(a, paths)
+        if h["level"] == "error":
+            raise SystemExit(1)
+        return h
     if a.cmd in ("status", "report"):
         return fn(a, paths)
     import fcntl

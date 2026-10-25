@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nn_ew 策略控制台</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --line: #e3e6ea; --text: #1d232b; --muted: #66707c;
+  --accent: #2a6fdb; --ok: #1f8a4c; --warn: #b7791f; --err: #c53030; --info: #5a6b7d;
+  --long: #1f8a4c; --short: #c53030; --chip: #eef1f5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12161b; --card: #1a2028; --line: #2a323d; --text: #e4e8ed; --muted: #9aa5b1;
+    --accent: #5b9bff; --ok: #48bb78; --warn: #ecc94b; --err: #fc8181; --info: #a0aec0;
+    --long: #48bb78; --short: #fc8181; --chip: #242c36;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 20px;
+  background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+.pill { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--chip); }
+.pill.on { color: var(--ok); } .pill.off { color: var(--muted); } .pill.killed { color: #fff; background: var(--err); }
+.pill.live { color: #fff; background: var(--err); } .pill.paper { color: var(--accent); }
+.spacer { flex: 1; }
+.muted { color: var(--muted); }
+main { padding: 16px 20px 40px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); max-width: 1400px; margin: 0 auto; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.card h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.span12 { grid-column: span 12; } .span8 { grid-column: span 8; } .span4 { grid-column: span 4; } .span6 { grid-column: span 6; }
+@media (max-width: 980px) { .span8, .span4, .span6 { grid-column: span 12; } }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.kpi .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .l { font-size: 12px; color: var(--muted); }
+.ddbar { height: 6px; background: var(--chip); border-radius: 3px; margin-top: 6px; overflow: hidden; }
+.ddbar i { display: block; height: 100%; background: var(--warn); }
+.checks { list-style: none; margin: 0; padding: 0; }
+.checks li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.checks li:last-child { border-bottom: 0; }
+.dot { flex: 0 0 9px; height: 9px; border-radius: 50%; margin-top: 6px; }
+.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.error { background: var(--err); } .dot.info { background: var(--info); }
+.checks b { font-weight: 600; white-space: nowrap; }
+svg { width: 100%; display: block; }
+svg text { fill: var(--muted); font-size: 11px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { color: var(--muted); font-weight: 500; }
+.scroll { overflow: auto; max-height: 320px; }
+.posrow { display: grid; grid-template-columns: 110px 1fr 70px; gap: 8px; align-items: center; padding: 2px 0; font-size: 13px; }
+.posbar { position: relative; height: 12px; }
+.posbar::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--line); }
+.posbar i { position: absolute; top: 2px; height: 8px; border-radius: 2px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+pre { margin: 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+.logbox { max-height: 300px; overflow: auto; background: var(--bg); border-radius: 6px; padding: 8px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; border: 1px solid var(--line); background: var(--chip); color: var(--text); padding: 6px 12px;
+  border-radius: 7px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.danger { color: var(--err); border-color: var(--err); background: transparent; }
+button.danger.solid { color: #fff; background: var(--err); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 12px; }
+legend { padding: 0 6px; color: var(--muted); font-size: 12px; }
+label { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+input[type=number], input[type=text], select { font: inherit; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text); width: 120px; }
+.note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.jobs td { font-size: 12px; }
+.st-running { color: var(--accent); } .st-done { color: var(--ok); } .st-failed { color: var(--err); }
+.banner { grid-column: span 12; padding: 10px 14px; border-radius: 8px; background: var(--err); color: #fff; display: none; }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 460px; }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+</style>
+</head>
+<body>
+<header>
+  <h1>nn_ew 策略控制台</h1>
+  <span id="pStatus" class="pill">…</span>
+  <span id="pMode" class="pill">…</span>
+  <span id="pPreset" class="pill">…</span>
+  <span class="spacer"></span>
+  <span class="muted" id="refreshed">加载中…</span>
+  <button id="btnRefresh">刷新</button>
+</header>
+<main>
+  <div class="banner" id="banner"></div>
+
+  <section class="card span12">
+    <div class="kpis">
+      <div class="kpi"><div class="l">权益</div><div class="v" id="kEq">–</div><div class="l" id="kEqSub"></div></div>
+      <div class="kpi"><div class="l">从峰值回撤</div><div class="v" id="kDD">–</div>
+        <div class="ddbar"><i id="kDDbar" style="width:0"></i></div><div class="l" id="kDDsub"></div></div>
+      <div class="kpi"><div class="l">总杠杆 / 净敞口</div><div class="v" id="kGross">–</div><div class="l" id="kGrossSub"></div></div>
+      <div class="kpi"><div class="l">最近决策（北京时间）</div><div class="v" id="kLast" style="font-size:17px">–</div><div class="l" id="kLastSub"></div></div>
+      <div class="kpi"><div class="l">下次决策（北京时间）</div><div class="v" id="kNext" style="font-size:17px">–</div><div class="l">每天 12:00 后，定时任务每小时检查</div></div>
+    </div>
+  </section>
+
+  <section class="card span8">
+    <h2>权益与回撤 <span class="muted" style="font-weight:400" id="chartNote"></span></h2>
+    <svg id="chart" viewBox="0 0 800 300" preserveAspectRatio="none" aria-label="权益与回撤曲线"></svg>
+  </section>
+
+  <section class="card span4">
+    <h2>健康检查 <span id="hLevel" class="pill"></span></h2>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section class="card span4">
+    <h2>持仓 <span class="muted" style="font-weight:400" id="posNote"></span></h2>
+    <div class="scroll" id="positions"></div>
+  </section>
+
+  <section class="card span8">
+    <h2>操作</h2>
+    <fieldset>
+      <legend>模拟盘（默认，不碰真钱）</legend>
+      <label>权重 <select id="preset"><option value="tft2">TFT 2 倍（默认）</option><option value="ew">纯等权</option></select></label>
+      <label><input type="checkbox" id="resetPaper"> 权益从 1 重新开始</label>
+      <div class="btns" style="margin-top:8px">
+        <button class="primary" data-act="paper_on">上线并运行</button>
+        <button data-act="run">立即运行一次</button>
+        <button data-act="train">训练模型</button>
+        <button data-act="off_keep" data-confirm="暂停调仓、保留现有仓位？">下线（保留仓位）</button>
+        <button class="danger" data-act="off" data-confirm="下线并平掉本策略的全部仓位？">下线并平仓</button>
+        <button data-act="reset" data-confirm="确认熔断原因已查清，复位后下一个决策点重新建仓？">熔断复位</button>
+        <button data-act="health">健康检查</button>
+        <button data-act="report">画图</button>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>实盘（币安 U 本位永续）</legend>
+      <label>本策略资金 USDT <input type="number" id="capital" min="1" step="1" placeholder="例如 1000"></label>
+      <label><input type="checkbox" id="testnet"> 测试网</label>
+      <span class="muted" id="keys"></span>
+      <div class="btns" style="margin-top:8px">
+        <button data-act="live_dry_run">实盘演练（只算订单，不下单）</button>
+        <button data-act="live_off_dry_run">下线演练</button>
+        <button class="danger solid" id="btnLive">实盘上线…</button>
+      </div>
+      <div class="note">实盘上线要亲手输入确认词，界面和命令行都会再查一遍；密钥只在 Mac 的 ~/.nn_ew_env，不经过这个页面。
+        顺序建议：测试网真下单 → 真实账户演练 → 小资金实盘（见 docs/实盘上线.md）。</div>
+    </fieldset>
+    <h2>任务</h2>
+    <div class="scroll" style="max-height:150px"><table class="jobs"><thead><tr><th>开始（北京）</th><th>操作</th><th>状态</th><th></th></tr></thead><tbody id="jobs"></tbody></table></div>
+    <div class="logbox" style="margin-top:8px"><pre id="jobOut" class="muted">点一个按钮后，这里显示它的输出</pre></div>
+  </section>
+
+  <section class="card span6">
+    <h2>最近订单 <span class="muted" style="font-weight:400" id="ordNote"></span></h2>
+    <div class="scroll" id="orders"></div>
+  </section>
+
+  <section class="card span6">
+    <h2>告警</h2>
+    <div class="logbox"><pre id="alerts" class="muted">没有告警</pre></div>
+    <h2 style="margin-top:12px">对账 <span class="muted" style="font-weight:400" id="recNote"></span></h2>
+    <div class="scroll" id="reconcile" style="max-height:180px"></div>
+  </section>
+
+  <section class="card span12">
+    <h2>运行日志</h2>
+    <div class="logbox"><pre id="log"></pre></div>
+  </section>
+</main>
+
+<dialog id="dlgLive">
+  <h3 style="margin-top:0">实盘上线：会真的在币安下单</h3>
+  <p id="dlgText"></p>
+  <p>确认的话输入 <b id="dlgWord"></b>：</p>
+  <p><input type="text" id="dlgInput" autocomplete="off" style="width:100%"></p>
+  <div class="btns" style="justify-content:flex-end">
+    <button id="dlgCancel">取消</button>
+    <button class="danger solid" id="dlgGo">确认实盘上线</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const TOKEN = "__NN_TOKEN__";
+let SNAP = null, CUR_JOB = null, CONFIRM = "实盘";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const pct = (x, d = 2) => (x == null || isNaN(x)) ? "–" : (x * 100).toFixed(d) + "%";
+
+function bj(iso) {                       // UTC 字符串 -> 北京时间 "MM-DD HH:mm"
+  if (!iso) return "–";
+  let s = String(iso).trim().replace(" ", "T");
+  if (!/[zZ]|[+-]\d\d:?\d\d$/.test(s)) s += "Z";
+  const d = new Date(s);
+  if (isNaN(d)) return String(iso);
+  const b = new Date(d.getTime() + 8 * 3600e3);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${b.getUTCFullYear()}-${p(b.getUTCMonth() + 1)}-${p(b.getUTCDate())} ${p(b.getUTCHours())}:${p(b.getUTCMinutes())}`;
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {...opts, headers: {"X-NN-Token": TOKEN, "Content-Type": "application/json", ...(opts.headers || {})}});
+  const ct = r.headers.get("Content-Type") || "";
+  const body = ct.includes("json") ? await r.json() : await r.blob();
+  if (!r.ok) throw new Error(body.error || r.statusText);
+  return body;
+}
+
+function banner(msg) { const b = $("banner"); b.textContent = msg || ""; b.style.display = msg ? "block" : "none"; }
+
+function render(s) {
+  SNAP = s; CONFIRM = s.confirm_word || CONFIRM;
+  const st = s.state, live = st.mode === "live";
+  const sName = {on: "在线", off: "已下线", killed: "熔断中"}[st.status] || st.status;
+  $("pStatus").textContent = sName; $("pStatus").className = "pill " + st.status;
+  $("pMode").textContent = live ? ("实盘" + (st.testnet ? "·测试网" : "")) : "模拟盘";
+  $("pMode").className = "pill " + (live ? "live" : "paper");
+  $("pPreset").textContent = s.preset === "ew" ? "纯等权" : "TFT 2 倍";
+  $("refreshed").textContent = "更新于 " + bj(s.now) + (s.busy ? " · 有进程在运行" : "");
+  banner(st.status === "killed" ? "回撤熔断已触发：仓位已清空，策略停住。查清原因后点「熔断复位」。" : "");
+
+  $("kEq").textContent = live ? s.equity.toFixed(2) + " U" : s.equity.toFixed(4);
+  $("kEqSub").textContent = live ? `资金 ${st.capital} USDT，累计盈亏 ${(+st.live_pnl || 0).toFixed(2)}` : "模拟盘，从 1 起算";
+  $("kDD").textContent = pct(s.drawdown);
+  const frac = Math.min(1, Math.max(0, -s.drawdown / s.kill_drawdown));
+  $("kDDbar").style.width = (frac * 100).toFixed(1) + "%";
+  $("kDDbar").style.background = frac > .75 ? "var(--err)" : frac > .5 ? "var(--warn)" : "var(--ok)";
+  $("kDDsub").textContent = `${pct(s.kill_drawdown, 0)} 熔断，目标波动 ${pct(s.target_vol, 0)}`;
+  $("kGross").textContent = `${s.gross.toFixed(2)} / ${s.net >= 0 ? "+" : ""}${s.net.toFixed(2)}`;
+  $("kGrossSub").textContent = `${s.positions.length} 个币`;
+  $("kLast").textContent = bj(s.last_decision_at);
+  $("kLastSub").textContent = st.started_at ? "上线于 " + bj(st.started_at) : "";
+  $("kNext").textContent = st.status === "on" ? bj(s.next_decision) : "–";
+
+  const h = s.health, word = {ok: "正常", info: "提示", warn: "注意", error: "错误"};
+  $("hLevel").textContent = word[h.level]; $("hLevel").style.color = `var(--${h.level === "error" ? "err" : h.level})`;
+  $("checks").innerHTML = h.checks.map((c) =>
+    `<li><span class="dot ${c.level}"></span><span><b>${esc(c.name)}</b> <span class="muted">${esc(c.detail)}</span></span></li>`).join("");
+
+  drawChart(s.ledger, s.kill_drawdown);
+  drawPositions(s.positions);
+  $("ordNote").textContent = s.orders.file || "";
+  $("orders").innerHTML = table(s.orders, ["symbol", "side", "target_weight", "delta_weight", "qty", "status", "avg_price", "error"]);
+  $("recNote").textContent = s.reconcile.file || (live ? "" : "（只有实盘有）");
+  $("reconcile").innerHTML = table(s.reconcile, ["symbol", "target_qty", "actual_qty", "gap_usdt", "ok"]);
+  $("alerts").textContent = s.alerts.length ? s.alerts.slice().reverse().join("\n") : "没有告警";
+  $("log").textContent = s.log.slice().reverse().join("\n");
+  $("keys").textContent = s.keys_loaded ? "实盘密钥：已加载" : "实盘密钥：未加载（用 deploy/nn_ew/console.sh 启动会读 ~/.nn_ew_env）";
+  $("keys").style.color = s.keys_loaded ? "var(--ok)" : "var(--warn)";
+  if (live && st.capital && !$("capital").value) $("capital").value = st.capital;
+
+  $("jobs").innerHTML = s.jobs.map((j) => `<tr><td>${bj(j.started_at)}</td><td>${esc(j.label)}</td>
+    <td class="st-${j.state}">${{running: "运行中", done: "完成", failed: "失败（" + j.returncode + "）"}[j.state]}</td>
+    <td><button data-job="${esc(j.id)}" style="padding:1px 8px">看输出</button></td></tr>`).join("");
+  document.querySelectorAll("[data-job]").forEach((b) => b.onclick = () => { CUR_JOB = b.dataset.job; pollJob(); });
+}
+
+function table(t, prefer) {
+  if (!t.rows || !t.rows.length) return '<p class="muted">没有记录</p>';
+  const cols = prefer.filter((c) => t.columns.includes(c));
+  const use = cols.length ? cols : t.columns.slice(0, 8);
+  const fmt = (v) => typeof v === "number" ? (Math.abs(v) < 10 ? v.toFixed(4) : v.toFixed(2)) : esc(v ?? "");
+  return `<table><thead><tr>${use.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    t.rows.map((r) => `<tr>${use.map((c) => `<td>${fmt(r[c])}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+
+function drawPositions(pos) {
+  $("posNote").textContent = pos.length ? "左空右多" : "";
+  if (!pos.length) { $("positions").innerHTML = '<p class="muted">空仓</p>'; return; }
+  const mx = Math.max(...pos.map((p) => Math.abs(p.weight)), 1e-9);
+  const sorted = pos.slice().sort((a, b) => b.weight - a.weight);
+  $("positions").innerHTML = sorted.map((p) => {
+    const w = Math.abs(p.weight) / mx * 50, left = p.weight >= 0 ? 50 : 50 - w;
+    return `<div class="posrow"><span>${esc(p.symbol.replace(/USDT$/, ""))}</span>
+      <span class="posbar"><i style="left:${left}%;width:${w}%;background:var(--${p.weight >= 0 ? "long" : "short"})"></i></span>
+      <span class="num">${(p.weight * 100).toFixed(2)}%</span></div>`;
+  }).join("");
+}
+
+function drawChart(rows, kill) {
+  const svg = $("chart"), W = 800, H = 300, top = 10, mid = 190, bot = 290, L = 46, R = 8;
+  if (!rows || rows.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle">还没有足够的记录（上线后每次决策记一个点）</text>`;
+    $("chartNote").textContent = ""; return;
+  }
+  const t = rows.map((r) => new Date(String(r.t).replace(" ", "T") + "Z").getTime());
+  const eq = rows.map((r) => r.equity);
+  let pk = -Infinity; const dd = eq.map((e) => (pk = Math.max(pk, e), e / pk - 1));
+  const t0 = t[0], t1 = t[t.length - 1] || t0 + 1;
+  const x = (v) => L + (v - t0) / Math.max(1, t1 - t0) * (W - L - R);
+  const lo = Math.min(...eq), hi = Math.max(...eq), pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.01 || 0.01;
+  const y = (v) => top + (hi + pad - v) / (hi - lo + 2 * pad) * (mid - top - 10);
+  const ddMin = Math.min(-kill * 1.1, ...dd);
+  const yd = (v) => mid + 10 + (v / ddMin) * (bot - mid - 10);
+  const line = eq.map((v, i) => `${i ? "L" : "M"}${x(t[i]).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  const area = `M${x(t0)},${yd(0)}` + dd.map((v, i) => `L${x(t[i]).toFixed(1)},${yd(v).toFixed(1)}`).join("") + `L${x(t1)},${yd(0)}Z`;
+  const live = SNAP && SNAP.state.mode === "live";
+  const f = (v) => live ? v.toFixed(0) : v.toFixed(3);
+  svg.innerHTML = `
+    <line x1="${L}" x2="${W - R}" y1="${y(hi)}" y2="${y(hi)}" stroke="var(--line)"/>
+    <line x1="${L}" x2="${W - R}" y1="${y(lo)}" y2="${y(lo)}" stroke="var(--line)"/>
+    <text x="${L - 6}" y="${y(hi) + 4}" text-anchor="end">${f(hi)}</text>
+    <text x="${L - 6}" y="${y(lo) + 4}" text-anchor="end">${f(lo)}</text>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <line x1="${L}" x2="${W - R}" y1="${yd(0)}" y2="${yd(0)}" stroke="var(--line)"/>
+    <path d="${area}" fill="var(--err)" fill-opacity=".35" stroke="none"/>
+    <line x1="${L}" x2="${W - R}" y1="${yd(-kill)}" y2="${yd(-kill)}" stroke="var(--err)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+    <text x="${L - 6}" y="${yd(-kill) + 4}" text-anchor="end">-${(kill * 100).toFixed(0)}%</text>
+    <text x="${L - 6}" y="${yd(0) + 4}" text-anchor="end">0%</text>
+    <text x="${L}" y="${H - 1}">${bj(rows[0].t).slice(0, 10)}</text>
+    <text x="${W - R}" y="${H - 1}" text-anchor="end">${bj(rows[rows.length - 1].t).slice(0, 10)}</text>`;
+  $("chartNote").textContent = `${rows.length} 个点，虚线 = 熔断线`;
+}
+
+async function refresh() {
+  try { render(await api("/api/snapshot")); }
+  catch (e) { $("refreshed").textContent = "刷新失败：" + e.message; }
+}
+
+function params() {
+  return {preset: $("preset").value, reset_paper: $("resetPaper").checked,
+          capital: $("capital").value, testnet: $("testnet").checked};
+}
+
+async function act(action, extra = {}) {
+  try {
+    const job = await api("/api/action", {method: "POST", body: JSON.stringify({action, params: {...params(), ...extra}})});
+    CUR_JOB = job.id; $("jobOut").textContent = "已启动：" + job.label + " …"; pollJob(); refresh();
+  } catch (e) { alert("没有执行：" + e.message); }
+}
+
+async function pollJob() {
+  if (!CUR_JOB) return;
+  try {
+    const j = await api("/api/job?id=" + encodeURIComponent(CUR_JOB));
+    $("jobOut").textContent = j.output.join("\n") || "（还没有输出）";
+    $("jobOut").className = j.state === "failed" ? "" : "";
+    const box = $("jobOut").parentElement; box.scrollTop = box.scrollHeight;
+    if (j.state === "running") setTimeout(pollJob, 2000); else refresh();
+  } catch (e) { $("jobOut").textContent = e.message; }
+}
+
+document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => {
+  const msg = b.dataset.confirm;
+  if (msg && !confirm(msg)) return;
+  act(b.dataset.act);
+});
+
+$("btnLive").onclick = () => {
+  const p = params();
+  if (!(+p.capital > 0)) { alert("先填本策略资金（USDT）"); return; }
+  $("dlgText").textContent = `${p.testnet ? "测试网" : "真实账户"}，本策略资金 ${p.capital} USDT，权重 ${p.preset === "ew" ? "纯等权" : "TFT 2 倍"}。` +
+    "确认已经在测试网和演练里看过订单，账户里本策略币池空仓，API 没有提现权限并绑了 IP 白名单。";
+  $("dlgWord").textContent = CONFIRM; $("dlgInput").value = "";
+  $("dlgLive").showModal();
+};
+$("dlgCancel").onclick = () => $("dlgLive").close();
+$("dlgGo").onclick = () => {
+  const typed = $("dlgInput").value.trim();
+  if (typed !== CONFIRM) { alert(`要输入 ${CONFIRM}`); return; }
+  $("dlgLive").close();
+  act("live_on", {confirm: typed});
+};
+$("btnRefresh").onclick = refresh;
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>
