@@ -328,6 +328,105 @@ class MissingCoinData(Base):
         self.assertEqual((ok, freeze), (True, []))
 
 
+class ClientHardening(unittest.TestCase):
+    """工程质量复查补的：非 JSON 回包、同一毫秒超过一页的流水、跨运行的 clientOrderId"""
+
+    def test_non_json_200_is_retried_like_a_network_error(self):
+        ex = FakeExchange()
+        real = ex.request
+        bad = {"n": 1}
+
+        class Html(FakeResp):
+            def json(self):
+                raise ValueError("not json")
+
+        def request(method, url, **kw):
+            if url.endswith("/fapi/v2/account") and bad["n"]:
+                bad["n"] -= 1
+                return Html("<html>gateway</html>")
+            return real(method, url, **kw)
+        ex.request = request
+        self.assertEqual(client(ex).equity(), 10000.0)
+
+    def test_income_page_full_of_one_millisecond_terminates(self):
+        ex = FakeExchange()
+        ex.incomes = [{"symbol": "R1USDT", "incomeType": "COMMISSION", "income": "-0.01", "asset": "USDT",
+                       "time": 1000, "tranId": k} for k in range(1000)]
+        ex.incomes.append({"symbol": "R1USDT", "incomeType": "COMMISSION", "income": "-0.01", "asset": "USDT",
+                           "time": 2000, "tranId": 5000})
+        rows = client(ex).income(0, 10 ** 6)                              # 以前在这里死循环
+        self.assertEqual(len(rows), 1001)
+
+    def test_client_order_ids_differ_between_runs_and_fit_binance_limit(self):
+        with mock.patch("time.time", return_value=1_761_350_400.123):
+            a = client(FakeExchange())
+        with mock.patch("time.time", return_value=1_761_354_000.456):
+            b = client(FakeExchange())
+        ca, cb = a._cid("2026102504_kill_12", 2), b._cid("2026102504_kill_12", 2)
+        self.assertNotEqual(ca, cb)
+        self.assertLessEqual(len(ca), 36)
+        self.assertRegex(ca, r"^[.A-Z:/a-z0-9_-]{1,36}$")
+        with self.assertRaises(ValueError):
+            a._cid("x" * 40, 0)
+
+    def test_rerun_with_same_tag_does_not_pick_up_old_order(self):
+        ex = FakeExchange()
+        client(ex).send({"symbol": "R1USDT", "side": "BUY", "quantity": 1.0, "price": PX}, "2026102504_0")
+        ex.fail_next_post = 1                                             # 第二次运行：接单后回包丢了
+        with mock.patch("time.time", return_value=time_after()):
+            res = client(ex).send({"symbol": "R1USDT", "side": "BUY", "quantity": 2.0, "price": PX}, "2026102504_0")
+        self.assertAlmostEqual(res["executed_qty"], 2.0)                  # 查到的是这次的单，不是上次的 1.0
+        self.assertAlmostEqual(ex.pos["R1USDT"], 3.0)
+
+
+def time_after():
+    import time
+    return time.time() + 3600
+
+
+class DryRunNeverTouchesState(Base):
+    def test_run_dry_run_while_online_does_not_record_unsent_orders(self):
+        ex = FakeExchange()
+        now, t = self.now()
+        L.cmd_on(self.args("on", "--mode", "live", "--capital", "1000", "--confirm", L.CONFIRM_WORD, "--no-run"),
+                 self.paths, account=L.BinanceAccount({}, client=client(ex)))
+        before = L.load_state(self.paths)
+        r = L.cmd_run(self.args("run", "--dry-run"), self.paths, now=now, market=self.m,
+                      account=L.BinanceAccount({}, client=client(ex)), scorer=self.scorer)
+        self.assertTrue((r["orders"]["status"] == "DRY_RUN").any())
+        self.assertFalse([1 for m, p, _ in ex.calls if p == "/fapi/v1/order"])
+        self.assertEqual(L.load_state(self.paths), before)               # 状态没动：今天的真决策照常执行
+        self.assertTrue((self.paths.root / "dry_run" / "orders").exists())
+        r = L.cmd_run(self.args("run"), self.paths, now=now, market=self.m,
+                      account=L.BinanceAccount({}, client=client(ex)), scorer=self.scorer)
+        self.assertEqual(r["status"], "ok")
+        self.assertTrue(any(ex.pos.values()))
+
+    def test_off_dry_run_does_not_flatten(self):
+        ex = FakeExchange()
+        _, acct, now, t = self.live_on(ex)
+        pos0 = dict(ex.pos)
+        st0 = L.load_state(self.paths)
+        r = L.cmd_off(self.args("off", "--dry-run"), self.paths, market=self.m,
+                      account=L.BinanceAccount({}, client=client(ex)))
+        self.assertEqual(ex.pos, pos0)                                    # 一个仓位都没平
+        self.assertTrue((r["orders"]["status"] == "DRY_RUN").all())
+        self.assertEqual(L.load_state(self.paths), st0)
+        self.assertEqual(L.load_state(self.paths)["status"], "on")
+
+    def test_resume_after_off_keep_requires_same_capital(self):
+        ex = FakeExchange()
+        _, acct, now, t = self.live_on(ex, capital=1000.0)
+        L.cmd_off(self.args("off", "--keep"), self.paths)
+        on = lambda cap: L.cmd_on(self.args("on", "--mode", "live", "--capital", str(cap), "--confirm",
+                                            L.CONFIRM_WORD, "--no-run"),
+                                  self.paths, account=L.BinanceAccount({}, client=client(ex)))
+        with self.assertRaises(SystemExit):                               # 调小资金会让权益跳水、立刻熔断
+            on(500)
+        self.assertEqual(L.load_state(self.paths)["status"], "off")
+        self.assertEqual(on(1000)["status"], "on")
+
+
 class RefitDayUsesPreviousModels(Base):
     def test_previous_models_then_train(self):
         calls = {}
