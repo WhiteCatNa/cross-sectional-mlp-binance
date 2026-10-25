@@ -129,7 +129,7 @@ def alert(msg: str, paths: Paths) -> None:
     if sys.platform == "darwin" and not os.environ.get("NN_EW_NO_NOTIFY"):
         try:
             import subprocess
-            text = msg.replace('"', "'")[:200]
+            text = msg.replace("\\", "/").replace('"', "'")[:200]     # 反斜杠和双引号会截断 AppleScript 字符串
             subprocess.run(["osascript", "-e", f'display notification "{text}" with title "nn_ew 实盘告警"'],
                            timeout=10, capture_output=True)
         except Exception:
@@ -701,6 +701,12 @@ def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -
             alert(f"已经 {(now - expected).total_seconds() / 3600:.0f} 小时没能决策（个别币数据缺失），请检查数据更新", paths)
         return {"status": "incomplete_data"}
     sc = scorer or model_scorer(paths, a.workers)
+    if state.get("mode") == "live" and getattr(a, 'dry_run', False):
+        # 演练只算订单：状态拷一份、记录写到 dry_run/ 下，不能把没下的单记成已成交（否则今天的真决策会被跳过）
+        log("实盘演练（--dry-run）：只读账户、算订单，不下单，也不改状态", paths)
+        st = json.loads(json.dumps(state))
+        acct.state, acct.dry_run = st, True
+        return decide(st, m, Paths(paths.root / "dry_run"), a.workers, now, acct, scorer=sc, freeze=freeze)
     res = decide(state, m, paths, a.workers, now, acct, scorer=sc, freeze=freeze)
     pending = getattr(sc, "pending_refit", None)
     if pending is not None:                                    # 重训当天：先用上一期模型决策，下完单再训练新模型
@@ -711,7 +717,7 @@ def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -
     return res
 
 
-def setup_live(state, acct, a, paths: Paths) -> None:
+def setup_live(state, acct, a, paths: Paths, prev_capital=None) -> None:
     """实盘上线前：本策略币池里必须是空仓（否则这些仓位的盈亏会混进策略权益）；
     之前 off --keep 留下的本策略仓位可以接着管，权益记账也接着算。新上线时权益 = capital，income 流水从现在起算"""
     from download import SYMBOLS
@@ -726,6 +732,10 @@ def setup_live(state, acct, a, paths: Paths) -> None:
         else:
             raise SystemExit(msg)
     if resume:
+        if prev_capital is not None and float(prev_capital) != float(a.capital):
+            # 接着记账时权益 = capital + 累计盈亏，换 capital 会让权益跳变（调小会立刻触发熔断清仓）
+            raise SystemExit(f"接着管理 off --keep 留下的仓位时 --capital 必须和上次一样（上次 {prev_capital:g}）；"
+                             f"要换资金，先 off（平仓）再用新的 --capital 上线")
         log(f"接着管理 off --keep 留下的 {len(held)} 个仓位，权益记账接着算", paths)
         return
     state.update(equity=float(a.capital), peak_equity=float(a.capital), live_pnl=0.0,
@@ -750,6 +760,7 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
     elif state["status"] == "killed":
         raise SystemExit("熔断中：先 python nn_ew_live.py reset-kill-switch")
     else:
+        prev_capital = state.get("capital") if state.get("mode") == "live" else None
         if a.mode != state.get("mode") or a.reset_paper:
             state.update(positions={}, prev_target={}, equity=1.0, peak_equity=1.0, pending_cost=0.0,
                          equity_pre_cost=None, last_decision_time=None, last_decision_bar_time=None)
@@ -759,7 +770,7 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
         state["peak_equity"] = state.get("equity")             # 上线时峰值从当前权益起算
         if a.mode == "live":
             acct = kw.get('account') or make_account(state, a.dry_run)
-            setup_live(state, acct, a, paths)
+            setup_live(state, acct, a, paths, prev_capital)
             kw['account'] = acct
         if a.mode == "live" and a.dry_run:
             log("实盘演练（--dry-run）：只读账户、算订单，不下单，也不改状态", paths)
@@ -783,6 +794,17 @@ def cmd_off(a, paths: Paths, market=None, account=None) -> dict:
     if state["status"] == "off":
         log("已经是下线状态", paths)
         return {"status": "off"}
+    if getattr(a, 'dry_run', False):                           # 演练下线：只看会下哪些平仓单，不下单、不改状态
+        if state.get("mode") != "live" or a.keep:
+            log("--dry-run 下线演练只对实盘平仓有意义，什么都没做", paths)
+            return {"status": state["status"]}
+        refresh_data(a.skip_update)
+        m = market or build_market(Path(a.data_dir), allow_gaps=True)
+        st = json.loads(json.dumps(state))
+        acct = account or make_account(st, dry_run=True)
+        acct.dry_run = True
+        log("实盘下线演练（--dry-run）：只算平仓单，不下单，也不改状态", paths)
+        return decide(st, m, Paths(paths.root / "dry_run"), a.workers, account=acct, flatten=True, reason="off")
     res = {"status": "off"}
     has_pos = any(abs(v) > 1e-10 for v in (state.get("positions") or {}).values()) or state.get("mode") == "live"
     if not a.keep and has_pos:

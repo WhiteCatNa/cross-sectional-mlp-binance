@@ -10,7 +10,7 @@ BINANCE_FAPI_BASE 可改接口地址；--testnet 用 TESTNET_BASE（币安合约
 
 下单方式：限价 IOC（立即成交，剩余撤销），价格 = 对手价 ± 滑点上限，所以单笔成交价最差不超过 max_slip；
 没成交完的部分按最新对手价再挂，最多 max_rounds 轮，剩下的记为未成交，由调用方对账、告警。
-每笔单的 clientOrderId 固定（前缀 + 决策时点 + 序号 + 轮次），网络超时后先按这个 id 查单，查不到才重发，不会重复下单。
+每笔单的 clientOrderId 固定（前缀 + 本次运行编号 + 决策时点 + 序号 + 轮次），网络超时后先按这个 id 查单，查不到才重发，不会重复下单。
 
 这里不做任何策略判断：给它"每个币的目标名义价值"，它算出与当前持仓的差额、按交易所精度取整后下单。
 """
@@ -43,6 +43,16 @@ def _dec(x) -> Decimal:
     return Decimal(str(x))
 
 
+def _base36(n: int) -> str:
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    out = ""
+    while True:
+        n, r = divmod(n, 36)
+        out = digits[r] + out
+        if n == 0:
+            return out
+
+
 class BinanceFutures:
     def __init__(self, key: Optional[str] = None, secret: Optional[str] = None, base: Optional[str] = None,
                  testnet: bool = False, session=None, recv_window: int = 5000, sleep: Callable = time.sleep,
@@ -61,6 +71,9 @@ class BinanceFutures:
         self.retries = retries
         self._filters = None
         self._offset_ms = None
+        # 每个客户端实例一个短编号，放进 clientOrderId：同一决策点重跑（上次中途退出）时不会和旧单同名，
+        # 超时后按 id 查单不会查到上一次运行的单
+        self.run_id = _base36(int(time.time() * 1000) % 36 ** 5).rjust(5, "0")
 
     def __repr__(self):                                         # 不把密钥打进日志
         return f"BinanceFutures(base={self.base!r})"
@@ -93,7 +106,10 @@ class BinanceFutures:
             except Exception:
                 code, msg = None, r.text[:200]
             raise BinanceError(f"{method} {path} 失败：HTTP {r.status_code} {code} {msg}", code=code, http=r.status_code)
-        return r.json()
+        try:
+            return r.json()
+        except ValueError:                                      # 200 但不是 JSON（网关 / CDN 页面）：当网络错误，下单时会先查单
+            raise BinanceError(f"{method} {path} 返回的不是 JSON", http=None) from None
 
     def _request(self, method: str, path: str, params: Optional[dict] = None, signed: bool = False,
                  retry: bool = True):
@@ -168,16 +184,19 @@ class BinanceFutures:
             while lo <= end_ms:
                 page = self._request("GET", "/fapi/v1/income", {"incomeType": typ, "startTime": lo, "endTime": end_ms,
                                                                  "limit": 1000}, signed=True)
+                new = 0
                 for x in page:
                     key = (typ, str(x.get("tranId")), str(x.get("tradeId", "")), x.get("symbol"))
                     if key in seen:
                         continue
                     seen.add(key)
+                    new += 1
                     out.append({"symbol": x.get("symbol", ""), "type": typ, "income": float(x["income"]),
                                 "asset": x.get("asset", "USDT"), "time": int(x["time"]), "id": "|".join(key)})
                 if len(page) < 1000:
                     break
-                lo = max(int(x["time"]) for x in page)          # 同一毫秒的记录靠 seen 去重
+                nxt = max(int(x["time"]) for x in page)         # 同一毫秒的记录靠 seen 去重
+                lo = nxt if new else nxt + 1                    # 整页都见过（同一毫秒超过 1000 条）时往后挪，不死循环
         return sorted(out, key=lambda r: r["time"])
 
     # ------------------------------------------------------------ 下单
@@ -265,6 +284,12 @@ class BinanceFutures:
                 if found is not None:
                     return found
 
+    def _cid(self, tag: str, rnd: int) -> str:
+        cid = f"{ORDER_PREFIX}{self.run_id}_{tag}_r{rnd}"
+        if len(cid) > 36:                                       # 币安上限 36 个字符；截断会让不同的单同名
+            raise ValueError(f"clientOrderId 太长：{cid}")
+        return cid
+
     def send(self, order: dict, tag: str, max_slip: float = MAX_SLIP, max_rounds: int = MAX_ROUNDS) -> dict:
         """执行一条计划订单：限价 IOC，价格 = 对手价 ± max_slip；没成交完的再挂，最多 max_rounds 轮。
         返回 {'status': FILLED / PARTIAL / UNFILLED, 'executed_qty', 'avg_price', 'order_ids', 'rounds'}"""
@@ -285,7 +310,7 @@ class BinanceFutures:
             params = {"symbol": sym, "side": side, "type": "LIMIT", "timeInForce": "IOC",
                       "quantity": self._fmt(qty, f["step"]),
                       "price": self._fmt(self._limit_price(sym, side, ref, max_slip, order.get("price")), f["tick"]),
-                      "newClientOrderId": f"{ORDER_PREFIX}{tag}_r{rnd}"[:36], "newOrderRespType": "RESULT"}
+                      "newClientOrderId": self._cid(tag, rnd), "newOrderRespType": "RESULT"}
             if order.get("reduce_only"):
                 params["reduceOnly"] = "true"
             res = self._post_once(params)
