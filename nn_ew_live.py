@@ -955,7 +955,14 @@ def main(argv=None):
                 print("上一次运行还没结束，这次跳过")
                 return {"status": "busy"}
             raise SystemExit("另一个 nn_ew_live 进程正在运行（可能在训练模型），等它结束再试")
-        return fn(a, paths)
+        try:
+            return fn(a, paths)
+        except (SystemExit, Exception) as e:
+            # on / run 在线时被拦下（例如数据缺口没补）不能只打一行字就退出：后台跑时没人看得到
+            msg = e.code if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+            if a.cmd in ("on", "run") and isinstance(msg, str) and msg and load_state(paths)["status"] == "on":
+                alert(f"{a.cmd} 没能完成：{msg.splitlines()[0]}", paths)
+            raise
 
 
 if __name__ == "__main__":
