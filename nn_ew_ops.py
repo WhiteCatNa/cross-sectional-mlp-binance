@@ -154,7 +154,12 @@ def health(paths, data_dir: Path, now=None, platform_checks: bool = True) -> dic
     expected = expected_decision_time(now)
     last = _ts(state.get("last_decision_time"))
     if status == "on":
-        if last is None:
+        started = _ts(state.get("started_at"))
+        hours = (now - started).total_seconds() / 3600 if started is not None else 0.0
+        if last is None and (hours > 12 and not lock_busy(paths)):
+            checks.append(_check("决策进度", "error", f"上线 {hours:.0f} 小时了还没做过一次决策，也没有进程在训练："
+                                                   f"看 alerts.log / nn_ew_live.log 里的报错（常见是数据缺口没补）"))
+        elif last is None:
             checks.append(_check("决策进度", "warn", "上线后还没有完成过决策（第一次要先训练模型，可能要几个小时）"))
         elif last >= expected:
             checks.append(_check("决策进度", "ok", f"最近决策 {last:%Y-%m-%d %H:%M} UTC，已是最新"))

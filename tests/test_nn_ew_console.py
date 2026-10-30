@@ -79,6 +79,20 @@ class Health(unittest.TestCase):
         self.assertEqual(c["行情数据"]["level"], "error")
         self.assertEqual(h["level"], "error")
 
+    def test_online_but_never_decided_for_long_is_error(self):
+        self.state(status="on", started_at="2026-10-24T00:00:00+00:00")
+        self.assertEqual(by_name(O.health(self.paths, self.data, NOW, platform_checks=False))["决策进度"]["level"],
+                         "error")
+        self.state(status="on", started_at="2026-10-25T07:00:00+00:00")
+        self.assertEqual(by_name(O.health(self.paths, self.data, NOW, platform_checks=False))["决策进度"]["level"],
+                         "warn")
+
+    def test_blocked_run_raises_alert(self):
+        self.state(status="on", started_at="2026-10-25T07:00:00+00:00")
+        with self.assertRaises((SystemExit, ValueError)), contextlib.redirect_stdout(io.StringIO()):
+            L.main(["run", "--skip-update", "--out", str(self.paths.root), "--data-dir", str(self.dir / "nope")])
+        self.assertTrue((self.paths.root / "alerts.log").exists())
+
     def test_slightly_late_is_warning(self):
         self.state(status="on", last_decision_time="2026-10-24 00:00:00")
         c = by_name(O.health(self.paths, self.data, NOW, platform_checks=False))
