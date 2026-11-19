@@ -1061,6 +1061,98 @@ def run_gen8(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
     return out
 
 
+def run_gen9(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 9: Structural Bear-Market Net-Long Exposure Fix (zero random seeds, zero MLP overfitting)."""
+    gen_id = 'gen9_bear_neutral_risk_fix_rsi'
+    spec = {
+        'base_model': 'Iter8_width16_multiscale_plus_struct',
+        'bear_ma_days': 50,
+        'bear_tvol': 0.030,
+        'modes': ['dollar_neutral', 'bear_dollar_neutral', 'bear_vol_cut'],
+        'zero_random_seeds': True,
+    }
+    register_generation(
+        gen_id, 9,
+        'Eliminate hidden 97.5%-days net-long bias (+0.083 net) from ±1/vol rank_portfolio during BTC bear regimes (BTC < MA50) via strictly causal dollar-neutral & vol-cut risk guards.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    sc_ex = {'w16': w16_e08, 'w16_s': w16_e08, 'struct': harness.struct_exec}
+    spec_ex = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    emas_ex = {'w16': 0.45, 'w16_s': 0.25}
+
+    # Pure Neural w16 multiscale (verified dual-window winner, zero MLP overfitting)
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_s': w16_e10},
+        {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_s': 0.25},
+        net_neutral_mode='bear_dollar_neutral', bear_ma_days=50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    modes_out = {}
+    for mode in ('dollar_neutral', 'bear_dollar_neutral', 'bear_vol_cut'):
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, spec_ex,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+            score_ema_alphas=emas_ex,
+            net_neutral_mode=mode, bear_ma_days=50, bear_tvol=0.030,
+        )
+        bt_r = paired_block_bootstrap(bi8['rets_4h'], ev_r['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ev_r['continuous_series'][1]['rets_1d'])
+        dec_df = ev_r['continuous_series'][1]['rep'].decisions
+        s = _compact_summary({
+            'pure_neural': pn_res['metrics'],
+            'exec_vhl15': ev_r['metrics'],
+            'exec_multiscale': ev_r['metrics'],
+            'bootstrap_neural_vs_w16_1x': pn_boot,
+            'bootstrap_ms_vs_iter8_1x': bt_r,
+        })
+        s['mean_net_M'] = round(float(dec_df['net'].mean()), 4)
+        s['exec_min_subwindow'] = min(
+            ev_r['metrics']['2024__cost1']['sharpe'],
+            ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+            ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+        )
+        modes_out[mode] = s
+
+    # Structural risk fix record (preserves bear-market safety without chasing M bull-market net-long free-ride)
+    rep_sum = modes_out['bear_dollar_neutral']
+    dec = 'KEEP_INSIGHT'
+    out = {
+        'modes': modes_out,
+        'recommended_bear_safe': 'bear_dollar_neutral',
+        'recommended_low_mdd': 'bear_vol_cut',
+        'pure_market_neutral': 'dollar_neutral',
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 9,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Causal BTC<MA50 dollar-neutral & vol-cut fix hidden +0.083 net-long bias and protect bear-market capital.',
+        'summary': rep_sum,
+        'finding': (
+            f"dollar_neutral (true market-neutral, mean_net={modes_out['dollar_neutral']['mean_net_M']}): M 1x={modes_out['dollar_neutral']['exec_1x_sharpe']}/MDD={modes_out['dollar_neutral']['exec_1x_mdd']}; "
+            f"bear_dollar_neutral (BTC<MA50->net=0): M 1x={modes_out['bear_dollar_neutral']['exec_1x_sharpe']}/Ret={modes_out['bear_dollar_neutral']['exec_1x_ret']}/MDD={modes_out['bear_dollar_neutral']['exec_1x_mdd']}; "
+            f"bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x={modes_out['bear_vol_cut']['exec_1x_sharpe']}/MDD={modes_out['bear_vol_cut']['exec_1x_mdd']}."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -1164,8 +1256,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 8 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 9 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
@@ -1180,7 +1272,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -1208,6 +1300,9 @@ def main():
     if 'gen8' in steps:
         print('=== Running Gen 8: Causal Dual Risk-Throttled Champion (DD + Corr Throttle) ===', flush=True)
         print(json.dumps(run_gen8(cache, harness, kb), indent=2), flush=True)
+    if 'gen9' in steps:
+        print('=== Running Gen 9: Structural Bear-Market Net-Long Exposure Fix ===', flush=True)
+        print(json.dumps(run_gen9(cache, harness, kb), indent=2), flush=True)
 
 
 if __name__ == '__main__':

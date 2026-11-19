@@ -1,0 +1,18 @@
+{
+  "gen_id": "gen9_bear_neutral_risk_fix_rsi",
+  "gen_num": 9,
+  "hypothesis": "Eliminate hidden 97.5%-days net-long bias (+0.083 net) from ±1/vol rank_portfolio during BTC bear regimes (BTC < MA50) via strictly causal dollar-neutral & vol-cut risk guards.",
+  "spec": {
+    "base_model": "Iter8_width16_multiscale_plus_struct",
+    "bear_ma_days": 50,
+    "bear_tvol": 0.03,
+    "modes": [
+      "dollar_neutral",
+      "bear_dollar_neutral",
+      "bear_vol_cut"
+    ],
+    "zero_random_seeds": true
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

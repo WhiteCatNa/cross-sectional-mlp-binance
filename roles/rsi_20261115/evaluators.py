@@ -169,12 +169,18 @@ def replay_with_risk_controls(
     smooth=0.3, band=0.005, score_ema_alphas=None,
     dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
+    net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
 ):
-    """Canonical next-open replay augmented with strictly causal drawdown & correlation vol throttles.
+    """Canonical next-open replay augmented with strictly causal risk controls.
 
-    Only ever scales target_vol DOWN inside (0, 0.05], strictly preserving C0 caps and exact ledger identity.
+    Supports:
+      - ``dd_trigger`` / ``corr_trigger``: strictly causal target_vol throttles inside (0, 0.05]
+      - ``net_neutral_mode``:
+          * ``'dollar_neutral'``: enforce sum(w) == 0 on every rebalance (eliminates hidden ±1/vol net-long bias)
+          * ``'bear_dollar_neutral'``: enforce sum(w) == 0 causally whenever BTCUSDT close < MA(bear_ma_days)
+          * ``'bear_vol_cut'``: in BTC bear regime enforce sum(w) == 0 AND cap target_vol to bear_tvol (<= 0.05)
     """
-    if dd_trigger is None and corr_trigger is None:
+    if dd_trigger is None and corr_trigger is None and net_neutral_mode is None:
         return ie.replay(
             market, data, scores, spec, start, end, cost_multiplier=cost_multiplier,
             initial_capital=initial_capital, cov_halflife=cov_halflife, cov_shrink=cov_shrink,
@@ -183,6 +189,8 @@ def replay_with_risk_controls(
         )
     index = market.index
     symbols = list(market.symbols)
+    btc_idx = symbols.index('BTCUSDT') if 'BTCUSDT' in symbols else None
+    close_full = np.asarray(market.close, dtype=float)
     if score_ema_alphas:
         scores = dict(scores)
         for k, alpha in score_ema_alphas.items():
@@ -231,8 +239,31 @@ def replay_with_risk_controls(
                 dd_cur = float(bt.capital) / eq_peak - 1.0
                 if dd_cur < float(dd_trigger):
                     tvol = min(tvol, float(np.clip(0.05 + float(dd_slope) * (dd_cur - float(dd_trigger)), float(dd_tvol_min), 0.05)))
+
+            btc_bear = False
+            if net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut') and btc_idx is not None:
+                # Strictly causal BTC trend check using closes strictly <= j (prior bar close before execution open)
+                btc_hist = close_full[max(0, j - int(bear_ma_days) * 6):j + 1:6, btc_idx]
+                btc_hist = btc_hist[np.isfinite(btc_hist)]
+                btc_bear = (len(btc_hist) >= 10) and (float(btc_hist[-1]) < float(np.mean(btc_hist)))
+            if net_neutral_mode == 'bear_vol_cut' and btc_bear:
+                tvol = min(tvol, float(bear_tvol))
+
             current = np.array([bt.units.get(s, 0.0) * op[s] / bt.capital for s in symbols])
             target = ie.target_weights(j, c, scores, spec, len(symbols), target_vol=tvol)
+            if len(c['idx']) >= 2 and (
+                net_neutral_mode == 'dollar_neutral'
+                or (net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut') and btc_bear)
+            ):
+                ix = c['idx']
+                w_sub = target[ix].copy()
+                pos, neg = w_sub > 0, w_sub < 0
+                if pos.any() and neg.any():
+                    ps, ns = float(w_sub[pos].sum()), float(-w_sub[neg].sum())
+                    avg = 0.5 * (ps + ns)
+                    w_sub[pos] *= avg / ps
+                    w_sub[neg] *= avg / ns
+                    target[ix] = ie.scale(w_sub, c['cov'], tvol, max_gross=3.0)
             w = ie.decide(target, previous, current, c, smooth=smooth, band=band)
             actual = ie.batch_rebalance(bt, symbols, w, op, ts)
             previous = actual.copy()
@@ -268,7 +299,8 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                              band=0.005, smooth=0.3, score_ema_alphas=None,
                              require_e_parity: bool = True,
                              dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
-                             corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12) -> dict:
+                             corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
+                             net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030) -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost with strict C0 audit & continuous return vectors."""
     summary = {}
     cont_series = {}
@@ -290,6 +322,9 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                 corr_trigger=corr_trigger,
                 corr_tvol_min=corr_tvol_min,
                 corr_slope=corr_slope,
+                net_neutral_mode=net_neutral_mode,
+                bear_ma_days=bear_ma_days,
+                bear_tvol=bear_tvol,
             )
             saved = saved_decisions.get((label, cost)) if require_e_parity else None
             aud = audit_replay(rep, cost, symbols, canon_mod, start, saved_decisions=saved)
