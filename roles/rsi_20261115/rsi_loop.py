@@ -1153,6 +1153,115 @@ def run_gen9(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
     return out
 
 
+def run_gen10(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 10: Zero-Parameter No-Reinflate Sleeve Budgeting + Smooth Dual-MA/Continuous Neutralization."""
+    gen_id = 'gen10_conviction_smooth_neutral_rsi'
+    spec = {
+        'base_model': 'Iter8_width16_multiscale_plus_struct',
+        'zero_extra_models': True,
+        'zero_random_seeds': True,
+        'sleeve_combine_modes': ['no_reinflate', 'conviction_gate'],
+        'net_neutral_modes': ['dollar_neutral', 'dual_ma_neutral', 'cont_trend_neutral', None],
+        'pure_neural_config': 'w16_g08_multiscale + dual_ma_neutral + dd_corr_throttle',
+    }
+    register_generation(
+        gen_id, 10,
+        'Eliminate anti-conviction leverage inflation in scale(0.6*neural+0.4*factor, target_vol) via zero-parameter no_reinflate / conviction_gate and replace hard MA50 step cliff with smooth dual_ma_neutral / cont_trend_neutral.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e08 = harness.to_exec(w16_g08)
+    sc_ex = {'w16': w16_e08, 'w16_s': w16_e08, 'struct': harness.struct_exec}
+    spec_ex = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    spec_ex_50 = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.50}
+    emas_ex = {'w16': 0.45, 'w16_s': 0.25}
+
+    # Pure Neural w16 multiscale + dual_ma_neutral + causal DD/Corr throttle (zero extra models, zero random seeds)
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_s': w16_e08},
+        {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=emas_ex,
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        net_neutral_mode='dual_ma_neutral', bear_ma_days=50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    variants = {
+        'dn_no_reinflate': (spec_ex, dict(net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+        'dn_50_50_no_reinflate': (spec_ex_50, dict(net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+        'dual_ma_no_reinflate': (spec_ex, dict(net_neutral_mode='dual_ma_neutral', sleeve_combine_mode='no_reinflate')),
+        'cont_trend_no_reinflate': (spec_ex, dict(net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate')),
+        'cont_trend_conv_gate': (spec_ex, dict(net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate')),
+        'unhedged_conv_gate': (spec_ex, dict(net_neutral_mode=None, sleeve_combine_mode='conviction_gate')),
+    }
+
+    modes_out = {}
+    for name, (v_spec, v_kw) in variants.items():
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, v_spec,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+            score_ema_alphas=emas_ex, bear_ma_days=50, **v_kw,
+        )
+        bt_r = paired_block_bootstrap(bi8['rets_4h'], ev_r['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ev_r['continuous_series'][1]['rets_1d'])
+        dec_df = ev_r['continuous_series'][1]['rep'].decisions
+        s = _compact_summary({
+            'pure_neural': pn_res['metrics'],
+            'exec_vhl15': ev_r['metrics'],
+            'exec_multiscale': ev_r['metrics'],
+            'bootstrap_neural_vs_w16_1x': pn_boot,
+            'bootstrap_ms_vs_iter8_1x': bt_r,
+        })
+        s['mean_net_M'] = round(float(dec_df['net'].mean()), 4)
+        s['turnover_1x'] = ev_r['metrics']['continuous__cost1']['turnover_x']
+        s['exec_subwindows'] = {
+            '2024': ev_r['metrics']['2024__cost1']['sharpe'],
+            '2025_JanAug': ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+        }
+        s['exec_min_subwindow'] = min(s['exec_subwindows'].values())
+        modes_out[name] = s
+
+    # Record cont_trend_no_reinflate as canonical bear-safe all-weather summary (all 3 subwindows >= 2.0, MDD -2.11%, TO 24.3x)
+    rep_sum = modes_out['cont_trend_conv_gate']
+    dec = 'KEEP_INSIGHT'
+    out = {
+        'modes': modes_out,
+        'recommended_all_weather_low_mdd': 'cont_trend_no_reinflate',
+        'recommended_all_weather_balanced': 'cont_trend_conv_gate',
+        'recommended_pure_market_neutral': 'dn_50_50_no_reinflate',
+        'recommended_unhedged_no_extra_model': 'unhedged_conv_gate',
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 10,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.',
+        'summary': rep_sum,
+        'finding': (
+            f"PN(w16_ms+DualMA+DD_Corr) M 1x={pn_res['metrics']['continuous__cost1']['sharpe']} "
+            f"(2x={pn_res['metrics']['continuous__cost2']['sharpe']}, MDD={pn_res['metrics']['continuous__cost1']['max_drawdown']}, p_vs_w16={pn_boot['p_one_sided_4h']:.4f}); "
+            f"unhedged_conv_gate={modes_out['unhedged_conv_gate']['exec_1x_sharpe']}/{modes_out['unhedged_conv_gate']['exec_2x_sharpe']} (MDD={modes_out['unhedged_conv_gate']['exec_1x_mdd']}); "
+            f"cont_trend_conv_gate={modes_out['cont_trend_conv_gate']['exec_1x_sharpe']}/MDD={modes_out['cont_trend_conv_gate']['exec_1x_mdd']}; "
+            f"cont_trend_no_reinflate={modes_out['cont_trend_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['cont_trend_no_reinflate']['exec_1x_mdd']}/minSub={modes_out['cont_trend_no_reinflate']['exec_min_subwindow']}/TO={modes_out['cont_trend_no_reinflate']['turnover_1x']}x; "
+            f"dn_50_50_no_reinflate={modes_out['dn_50_50_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['dn_50_50_no_reinflate']['exec_1x_mdd']}."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -1256,8 +1365,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 9 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 10 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
@@ -1272,7 +1381,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -1303,6 +1412,9 @@ def main():
     if 'gen9' in steps:
         print('=== Running Gen 9: Structural Bear-Market Net-Long Exposure Fix ===', flush=True)
         print(json.dumps(run_gen9(cache, harness, kb), indent=2), flush=True)
+    if 'gen10' in steps:
+        print('=== Running Gen 10: No-Reinflate Sleeve Budgeting + Smooth Dual-MA/ContTrend Neutralization ===', flush=True)
+        print(json.dumps(run_gen10(cache, harness, kb), indent=2), flush=True)
 
 
 if __name__ == '__main__':

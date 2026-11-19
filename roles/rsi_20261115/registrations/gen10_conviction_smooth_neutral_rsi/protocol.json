@@ -1,0 +1,23 @@
+{
+  "gen_id": "gen10_conviction_smooth_neutral_rsi",
+  "gen_num": 10,
+  "hypothesis": "Eliminate anti-conviction leverage inflation in scale(0.6*neural+0.4*factor, target_vol) via zero-parameter no_reinflate / conviction_gate and replace hard MA50 step cliff with smooth dual_ma_neutral / cont_trend_neutral.",
+  "spec": {
+    "base_model": "Iter8_width16_multiscale_plus_struct",
+    "zero_extra_models": true,
+    "zero_random_seeds": true,
+    "sleeve_combine_modes": [
+      "no_reinflate",
+      "conviction_gate"
+    ],
+    "net_neutral_modes": [
+      "dollar_neutral",
+      "dual_ma_neutral",
+      "cont_trend_neutral",
+      null
+    ],
+    "pure_neural_config": "w16_g08_multiscale + dual_ma_neutral + dd_corr_throttle"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

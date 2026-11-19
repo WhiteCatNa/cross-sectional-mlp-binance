@@ -170,6 +170,7 @@ def replay_with_risk_controls(
     dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
     net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
+    sleeve_combine_mode: str = 'canonical',
 ):
     """Canonical next-open replay augmented with strictly causal risk controls.
 
@@ -179,8 +180,20 @@ def replay_with_risk_controls(
           * ``'dollar_neutral'``: enforce sum(w) == 0 on every rebalance (eliminates hidden ±1/vol net-long bias)
           * ``'bear_dollar_neutral'``: enforce sum(w) == 0 causally whenever BTCUSDT close < MA(bear_ma_days)
           * ``'bear_vol_cut'``: in BTC bear regime enforce sum(w) == 0 AND cap target_vol to bear_tvol (<= 0.05)
+          * ``'dual_ma_neutral'``: smooth partial neutralization alpha = 0.5*(BTC<MA20) + 0.5*(BTC<MA50)
+          * ``'cont_trend_neutral'``: continuous z-score ramp on BTC/MA(bear_ma_days) (zero step cliff)
+      - ``sleeve_combine_mode``:
+          * ``'canonical'``: standard ie.target_weights (rescales combined portfolio to target_vol)
+          * ``'no_reinflate'``: direct vol-budgeted sum nf*scale(n,tvol)+(1-nf)*scale(f,tvol) capped <= tvol
+            (zero extra parameters; eliminates anti-conviction leverage amplification when sleeves conflict)
+          * ``'conviction_gate'``: damp target_vol by clip(1 + 0.5*min(rho_nf, 0), 0.5, 1.0) on sleeve conflict
     """
-    if dd_trigger is None and corr_trigger is None and net_neutral_mode is None:
+    if (
+        dd_trigger is None
+        and corr_trigger is None
+        and net_neutral_mode is None
+        and sleeve_combine_mode == 'canonical'
+    ):
         return ie.replay(
             market, data, scores, spec, start, end, cost_multiplier=cost_multiplier,
             initial_capital=initial_capital, cov_halflife=cov_halflife, cov_shrink=cov_shrink,
@@ -240,30 +253,86 @@ def replay_with_risk_controls(
                 if dd_cur < float(dd_trigger):
                     tvol = min(tvol, float(np.clip(0.05 + float(dd_slope) * (dd_cur - float(dd_trigger)), float(dd_tvol_min), 0.05)))
 
-            btc_bear = False
-            if net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut') and btc_idx is not None:
-                # Strictly causal BTC trend check using closes strictly <= j (prior bar close before execution open)
+            # Strictly causal neutralization strength alpha_neut in [0, 1] using closes strictly <= j
+            alpha_neut = 0.0
+            if net_neutral_mode == 'dollar_neutral':
+                alpha_neut = 1.0
+            elif net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut', 'dual_ma_neutral', 'cont_trend_neutral') and btc_idx is not None:
                 btc_hist = close_full[max(0, j - int(bear_ma_days) * 6):j + 1:6, btc_idx]
                 btc_hist = btc_hist[np.isfinite(btc_hist)]
-                btc_bear = (len(btc_hist) >= 10) and (float(btc_hist[-1]) < float(np.mean(btc_hist)))
-            if net_neutral_mode == 'bear_vol_cut' and btc_bear:
-                tvol = min(tvol, float(bear_tvol))
+                if net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut'):
+                    btc_bear = (len(btc_hist) >= 10) and (float(btc_hist[-1]) < float(np.mean(btc_hist)))
+                    alpha_neut = 1.0 if btc_bear else 0.0
+                    if net_neutral_mode == 'bear_vol_cut' and btc_bear:
+                        tvol = min(tvol, float(bear_tvol))
+                elif net_neutral_mode == 'dual_ma_neutral':
+                    btc_20 = close_full[max(0, j - 20 * 6):j + 1:6, btc_idx]
+                    btc_20 = btc_20[np.isfinite(btc_20)]
+                    b20 = 1.0 if (len(btc_20) >= 10 and float(btc_20[-1]) < float(np.mean(btc_20))) else 0.0
+                    b50 = 1.0 if (len(btc_hist) >= 10 and float(btc_hist[-1]) < float(np.mean(btc_hist))) else 0.0
+                    alpha_neut = 0.5 * b20 + 0.5 * b50
+                elif net_neutral_mode == 'cont_trend_neutral':
+                    if len(btc_hist) >= 20:
+                        rets = np.diff(np.log(btc_hist))
+                        z = (float(btc_hist[-1]) / float(np.mean(btc_hist)) - 1.0) / max(float(np.std(rets)) * np.sqrt(10.0), 1e-4)
+                        alpha_neut = float(np.clip((0.5 - z) / 1.5, 0.0, 1.0))
 
             current = np.array([bt.units.get(s, 0.0) * op[s] / bt.capital for s in symbols])
-            target = ie.target_weights(j, c, scores, spec, len(symbols), target_vol=tvol)
-            if len(c['idx']) >= 2 and (
-                net_neutral_mode == 'dollar_neutral'
-                or (net_neutral_mode in ('bear_dollar_neutral', 'bear_vol_cut') and btc_bear)
-            ):
+            eff_tvol = tvol
+            if sleeve_combine_mode == 'canonical':
+                target = ie.target_weights(j, c, scores, spec, len(symbols), target_vol=tvol)
+            else:
+                target = np.zeros(len(symbols))
+                ix = c['idx']
+                if len(ix) >= 2:
+                    cov = c['cov']
+                    weights = spec['neural_weights']
+                    neural = np.zeros(len(ix))
+                    for nm, wt in weights.items():
+                        neural += float(wt) * ie.scale(ie.rank_portfolio(scores[nm][j], c), cov, 0.1)
+                    if weights:
+                        neural = ie.scale(neural / sum(weights.values()), cov, 0.1)
+                    factor = np.zeros(len(ix))
+                    if spec['factor_key'] is not None:
+                        factor = ie.scale(ie.rank_portfolio(scores[spec['factor_key']][j], c), cov, 0.1)
+                    frac = float(spec['neural_fraction'])
+                    has_both = bool(weights) and (spec['factor_key'] is not None) and (0.0 < frac < 1.0)
+                    if not has_both:
+                        w_sub = ie.scale(frac * neural + (1.0 - frac) * factor, cov, tvol, max_gross=3.0)
+                    elif sleeve_combine_mode == 'no_reinflate':
+                        w_sub = (
+                            frac * ie.scale(neural, cov, tvol, max_gross=3.0)
+                            + (1.0 - frac) * ie.scale(factor, cov, tvol, max_gross=3.0)
+                        )
+                        v_nat = float(np.sqrt(max(float(w_sub @ cov @ w_sub), 1e-12)))
+                        eff_tvol = min(v_nat, tvol)
+                        if v_nat > tvol:
+                            w_sub = w_sub * (tvol / v_nat)
+                        g_nat = float(np.abs(w_sub).sum())
+                        if g_nat > 3.0:
+                            w_sub = w_sub * (3.0 / g_nat)
+                    elif sleeve_combine_mode == 'conviction_gate':
+                        denom = float(np.sqrt(max(float((neural @ cov @ neural) * (factor @ cov @ factor)), 1e-12)))
+                        rho_nf = float((neural @ cov @ factor) / denom)
+                        damp = float(np.clip(1.0 + 0.5 * min(rho_nf, 0.0), 0.5, 1.0))
+                        eff_tvol = tvol * damp
+                        w_sub = ie.scale(frac * neural + (1.0 - frac) * factor, cov, eff_tvol, max_gross=3.0)
+                    else:
+                        raise ValueError(f'Unknown sleeve_combine_mode: {sleeve_combine_mode}')
+                    target[ix] = w_sub
+
+            if len(c['idx']) >= 2 and alpha_neut > 0.0:
                 ix = c['idx']
                 w_sub = target[ix].copy()
                 pos, neg = w_sub > 0, w_sub < 0
                 if pos.any() and neg.any():
                     ps, ns = float(w_sub[pos].sum()), float(-w_sub[neg].sum())
+                    w_dn = w_sub.copy()
                     avg = 0.5 * (ps + ns)
-                    w_sub[pos] *= avg / ps
-                    w_sub[neg] *= avg / ns
-                    target[ix] = ie.scale(w_sub, c['cov'], tvol, max_gross=3.0)
+                    w_dn[pos] *= avg / ps
+                    w_dn[neg] *= avg / ns
+                    w_mix = (1.0 - alpha_neut) * w_sub + alpha_neut * w_dn
+                    target[ix] = ie.scale(w_mix, c['cov'], eff_tvol, max_gross=3.0)
             w = ie.decide(target, previous, current, c, smooth=smooth, band=band)
             actual = ie.batch_rebalance(bt, symbols, w, op, ts)
             previous = actual.copy()
@@ -300,7 +369,8 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                              require_e_parity: bool = True,
                              dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
                              corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
-                             net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030) -> dict:
+                             net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
+                             sleeve_combine_mode: str = 'canonical') -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost with strict C0 audit & continuous return vectors."""
     summary = {}
     cont_series = {}
@@ -325,6 +395,7 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                 net_neutral_mode=net_neutral_mode,
                 bear_ma_days=bear_ma_days,
                 bear_tvol=bear_tvol,
+                sleeve_combine_mode=sleeve_combine_mode,
             )
             saved = saved_decisions.get((label, cost)) if require_e_parity else None
             aud = audit_replay(rep, cost, symbols, canon_mod, start, saved_decisions=saved)
