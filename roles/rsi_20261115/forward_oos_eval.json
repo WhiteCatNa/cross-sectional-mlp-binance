@@ -1,0 +1,192 @@
+{
+  "window": [
+    "forward_oos",
+    "2026-09-01",
+    "2026-11-14"
+  ],
+  "zero_tuning_enforced": true,
+  "results": {
+    "baseline_w16_neural": {
+      "cost1": {
+        "sharpe": -2.6963,
+        "total_return": -0.0259,
+        "max_drawdown": -0.036,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.8786,
+        "total_return": -0.0277,
+        "max_drawdown": -0.0372,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "baseline_iter7_vhl15": {
+      "cost1": {
+        "sharpe": -2.0527,
+        "total_return": -0.0227,
+        "max_drawdown": -0.033,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.3224,
+        "total_return": -0.0257,
+        "max_drawdown": -0.0349,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "baseline_iter8_multiscale": {
+      "cost1": {
+        "sharpe": -1.9728,
+        "total_return": -0.0221,
+        "max_drawdown": -0.0309,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.2332,
+        "total_return": -0.0249,
+        "max_drawdown": -0.0331,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen4_smooth_itrans_neural": {
+      "cost1": {
+        "sharpe": -3.2156,
+        "total_return": -0.0243,
+        "max_drawdown": -0.0274,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -3.425,
+        "total_return": -0.0259,
+        "max_drawdown": -0.0283,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen4_smooth_itrans_iter8": {
+      "cost1": {
+        "sharpe": -3.2591,
+        "total_return": -0.0342,
+        "max_drawdown": -0.0369,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -3.5361,
+        "total_return": -0.037,
+        "max_drawdown": -0.0389,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen4_w16_smooth_neural": {
+      "cost1": {
+        "sharpe": -2.6635,
+        "total_return": -0.0203,
+        "max_drawdown": -0.0262,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.8652,
+        "total_return": -0.0218,
+        "max_drawdown": -0.0272,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen4_w16_smooth_iter8": {
+      "cost1": {
+        "sharpe": -2.8114,
+        "total_return": -0.028,
+        "max_drawdown": -0.0308,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -3.0934,
+        "total_return": -0.0307,
+        "max_drawdown": -0.0327,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_neural": {
+      "cost1": {
+        "sharpe": -3.104,
+        "total_return": -0.0276,
+        "max_drawdown": -0.0324,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -3.3128,
+        "total_return": -0.0294,
+        "max_drawdown": -0.0336,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_iter7": {
+      "cost1": {
+        "sharpe": -2.3974,
+        "total_return": -0.0259,
+        "max_drawdown": -0.0335,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.6735,
+        "total_return": -0.0288,
+        "max_drawdown": -0.0356,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_iter8": {
+      "cost1": {
+        "sharpe": -2.3308,
+        "total_return": -0.0253,
+        "max_drawdown": -0.0344,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.5939,
+        "total_return": -0.0282,
+        "max_drawdown": -0.0367,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_resid_neural": {
+      "cost1": {
+        "sharpe": -4.0511,
+        "total_return": -0.0397,
+        "max_drawdown": -0.0426,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -4.3437,
+        "total_return": -0.0425,
+        "max_drawdown": -0.0444,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_resid_iter7": {
+      "cost1": {
+        "sharpe": -2.4372,
+        "total_return": -0.0227,
+        "max_drawdown": -0.0275,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -2.8027,
+        "total_return": -0.0261,
+        "max_drawdown": -0.0298,
+        "max_ex_ante_vol": 0.05
+      }
+    },
+    "gen5_meta_resid_iter8": {
+      "cost1": {
+        "sharpe": -2.6678,
+        "total_return": -0.0253,
+        "max_drawdown": -0.0284,
+        "max_ex_ante_vol": 0.05
+      },
+      "cost2": {
+        "sharpe": -3.0026,
+        "total_return": -0.0284,
+        "max_drawdown": -0.0305,
+        "max_ex_ante_vol": 0.05
+      }
+    }
+  }
+}

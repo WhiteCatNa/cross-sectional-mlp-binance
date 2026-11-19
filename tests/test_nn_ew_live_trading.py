@@ -205,8 +205,10 @@ class StrategyEquityKillSwitch(Base):
         held = [s for s, q in ex.pos.items() if q]
         ex.upnl = {held[0]: -30.0}
         ex.eq = 50000.0                                                   # 充值不影响
-        r = L.cmd_run(self.args("run"), self.paths, now=now + pd.Timedelta(hours=1),
-                      account=L.BinanceAccount({}, client=client(ex)))
+        # Fake income happens after setup; advance the query clock explicitly.
+        with mock.patch.object(BinanceFutures, "_now_ms", return_value=ts + 1):
+            r = L.cmd_run(self.args("run"), self.paths, now=now + pd.Timedelta(hours=1),
+                          account=L.BinanceAccount({}, client=client(ex)))
         self.assertEqual(r["status"], "killed")                          # 盘中熔断，不等第二天
         st = L.load_state(self.paths)
         self.assertEqual(st["status"], "killed")
@@ -222,9 +224,10 @@ class StrategyEquityKillSwitch(Base):
         ex.incomes.append({"symbol": "R1USDT", "incomeType": "COMMISSION", "income": "-0.5", "asset": "USDT",
                            "time": ts, "tranId": 9})
         ex.eq = 20000.0
-        for k in range(3):                                                # 每小时查一次，流水只记一次
-            L.cmd_run(self.args("run"), self.paths, now=now + pd.Timedelta(hours=1 + k),
-                      account=L.BinanceAccount({}, client=client(ex)))
+        with mock.patch.object(BinanceFutures, "_now_ms", return_value=ts + 1):
+            for k in range(3):                                            # 每小时查一次，流水只记一次
+                L.cmd_run(self.args("run"), self.paths, now=now + pd.Timedelta(hours=1 + k),
+                          account=L.BinanceAccount({}, client=client(ex)))
         st = L.load_state(self.paths)
         self.assertAlmostEqual(st["live_pnl"], -0.5)
         self.assertAlmostEqual(st["equity"], 999.5)

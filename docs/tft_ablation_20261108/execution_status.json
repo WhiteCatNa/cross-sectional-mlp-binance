@@ -1,0 +1,94 @@
+{
+  "stage": "complete",
+  "protocol": "docs/tft_ablation_20261108/protocol.json",
+  "formal_output": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_02",
+  "formal_process_id": 14312,
+  "train_log": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_01_train.log",
+  "smoke_complete": {
+    "evaluation_artifacts_sha256": "cf8b6daaad3a0bc998da8d18219a03d470388adafd17519b731c852fc227b53d",
+    "jobs": 3,
+    "manifest_identity": "b9dda19285ed8d57c26ff1766051ada8f2efe85f0738eb87729ee93b62400918",
+    "mode": "smoke",
+    "replays": 6
+  },
+  "smoke_independent_acceptance": "roles/tft_ablation_20261108/validation/smoke_acceptance.json",
+  "focused_joint_tests": {
+    "passed": 63,
+    "failed": 0
+  },
+  "formal_training_jobs_expected": 54,
+  "formal_replays_expected": 18,
+  "formal_performance_reviewed": true,
+  "updated_utc": "2026-11-10T06:46:04.197470+00:00",
+  "prior_cpu_output": "local_runs/tft_ablation_20261108_01",
+  "prior_cpu_jobs_completed": 3,
+  "prior_cpu_evaluation_run": false,
+  "reason": "uniform MPS training speedup, CPU canonical predictions; no hyperparameter change",
+  "formal_train_log": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_02_resume_20261110_01.log",
+  "training_device": "mps",
+  "prediction_device": "cpu",
+  "latest_device_record_focused_tests": {
+    "passed": 23,
+    "failed": 0
+  },
+  "completed_training_jobs": 54,
+  "sleep_prevention": "process-scoped caffeinate exited with completed training",
+  "jobs_by_arm": {
+    "tft_rank_cost": 18,
+    "tft_rank_cost_state": 18,
+    "tft_original": 18
+  },
+  "jobs_by_refit": {
+    "2026-07-01": 9,
+    "2024-07-01": 9,
+    "2025-07-01": 9,
+    "2025-01-01": 9,
+    "2026-01-01": 9,
+    "2024-01-01": 9
+  },
+  "training_complete": true,
+  "training_process_absent": true,
+  "formal_comparison_complete": true,
+  "user_requested_preview_created": true,
+  "partial_preview_window": [
+    "2024-01-01",
+    "2024-07-01"
+  ],
+  "partial_preview_replays": 6,
+  "partial_preview_reviewed": true,
+  "automatic_resume": false,
+  "resumed_by_user_on": "2026-11-10",
+  "completed_jobs_verified_at_resume": 35,
+  "remaining_jobs_at_resume": 19,
+  "interim_previews_reviewed": [
+    "2024-01 to 2024-06 (three models)",
+    "2025-01 original TFT",
+    "2025-01 original and rank-cost",
+    "2025-01 three models",
+    "2025 full calendar year (three models), requested before completion"
+  ],
+  "full_matrix_performance_reviewed": true,
+  "parameters_unchanged_after_previews": true,
+  "january_three_model_preview": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_02/preview_2025Jan_three_models_20261109_01/comparison_curves.png",
+  "resume_focused_tests_20261110": {
+    "passed": 67,
+    "failed": 0,
+    "files": [
+      "tests/test_tft_ablation_data.py",
+      "tests/test_tft_ablation_models.py",
+      "tests/test_tft_ablation_runner.py",
+      "tests/test_tft_ablation_validation.py",
+      "tests/test_tft_ablation_report.py",
+      "tests/test_institutional_execution.py"
+    ]
+  },
+  "calendar_2025_preview": "local_runs/tft_ablation_20261108_02/preview_2025_full_20261110_01",
+  "formal_evaluation_log": "local_runs/tft_ablation_20261108_02_evaluate_20261110_01.log",
+  "completed_formal_replays": 18,
+  "review_roles_notified_on": "2026-11-10",
+  "continuous_supplement_complete": true,
+  "continuous_supplement_replays": 12,
+  "independent_validation": "passed",
+  "risk_report": "passed",
+  "final_acceptance": "docs/tft_ablation_20261108/acceptance.json"
+}

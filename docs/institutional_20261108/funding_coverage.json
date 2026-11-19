@@ -1,0 +1,88 @@
+{
+  "scope": "lookback and evaluation funding grid 2023-10-01 to 2026-08-31 20:00 UTC",
+  "method": "universe.align_funding distinguishes observed zero-settlement intervals from missing data; interval limit8h per existing source",
+  "rows": [
+    {
+      "symbol": "BTCUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "ETHUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "BNBUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "SOLUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "XRPUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "DOGEUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "ADAUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "AVAXUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "LINKUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "DOTUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "LTCUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "BCHUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "TRXUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "ETCUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "XLMUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    },
+    {
+      "symbol": "ATOMUSDT",
+      "missing_buckets": 0,
+      "first_missing": []
+    }
+  ],
+  "all_finite": true,
+  "limitation": "Does not prove source CSV contains every real exchange settlement or provide historical mark prices."
+}

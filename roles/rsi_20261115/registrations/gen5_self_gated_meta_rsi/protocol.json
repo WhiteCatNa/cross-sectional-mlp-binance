@@ -1,0 +1,29 @@
+{
+  "gen_id": "gen5_self_gated_meta_rsi",
+  "gen_num": 5,
+  "hypothesis": "Fix Gen 3 dilution & negative-IC residual drag via w16 anchor_floor=0.40 hybrid meta-weighting + causal IC self-gated residual correction.",
+  "spec": {
+    "models": [
+      "w16",
+      "smooth_itrans",
+      "itrans"
+    ],
+    "eval_mode": "hybrid",
+    "top_k": 3,
+    "anchor_name": "w16",
+    "anchor_floor": 0.4,
+    "halflife": 45.0,
+    "temperature": 6.0,
+    "prior_mix": 0.05,
+    "min_settled": 90,
+    "resid_self_gate": true,
+    "resid_ic_threshold": 0.005,
+    "resid_ic_scale": 0.025,
+    "resid_halflife": 90.0,
+    "resid_alpha": 200.0,
+    "resid_eta": 0.3,
+    "resid_min_settled": 120
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

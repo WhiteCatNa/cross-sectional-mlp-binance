@@ -1,0 +1,16 @@
+{
+  "gen_id": "gen0_diagnose",
+  "gen_num": 0,
+  "hypothesis": "Ingest causal baselines and isolate ctx24 gamma=1.0 vs 0.8.",
+  "spec": {
+    "baselines": [
+      "width16",
+      "iter7_vhl15",
+      "iter8_multiscale",
+      "ctx24_causal_g08",
+      "ctx24_causal_g10"
+    ]
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

@@ -1,0 +1,80 @@
+{
+  "modes": {
+    "dollar_neutral": {
+      "neural_1x_sharpe": 1.8489,
+      "neural_1x_ret": 0.2632,
+      "neural_1x_mdd": -0.0338,
+      "neural_2x_sharpe": 1.7425,
+      "neural_1x_subwindows": {
+        "2024": 1.4955,
+        "2025_JanAug": 2.7763,
+        "2025Sep_2026Aug": 1.465
+      },
+      "exec_vhl15_1x_sharpe": 1.848,
+      "exec_vhl15_2x_sharpe": 1.6762,
+      "exec_vhl15_min_sub": 1.5595,
+      "exec_1x_sharpe": 1.848,
+      "exec_1x_ret": 0.2432,
+      "exec_1x_mdd": -0.0277,
+      "exec_2x_sharpe": 1.6762,
+      "exec_ms_2025Sep_2026Aug": 1.99,
+      "bootstrap_p_vs_w16": 0.2195,
+      "delta_sharpe_vs_w16": 0.1824,
+      "bootstrap_p_vs_iter8": 0.9855,
+      "mean_net_M": 0.0187,
+      "exec_min_subwindow": 1.5595
+    },
+    "bear_dollar_neutral": {
+      "neural_1x_sharpe": 1.8489,
+      "neural_1x_ret": 0.2632,
+      "neural_1x_mdd": -0.0338,
+      "neural_2x_sharpe": 1.7425,
+      "neural_1x_subwindows": {
+        "2024": 1.4955,
+        "2025_JanAug": 2.7763,
+        "2025Sep_2026Aug": 1.465
+      },
+      "exec_vhl15_1x_sharpe": 2.3916,
+      "exec_vhl15_2x_sharpe": 2.2042,
+      "exec_vhl15_min_sub": 2.1608,
+      "exec_1x_sharpe": 2.3916,
+      "exec_1x_ret": 0.3816,
+      "exec_1x_mdd": -0.0273,
+      "exec_2x_sharpe": 2.2042,
+      "exec_ms_2025Sep_2026Aug": 2.1608,
+      "bootstrap_p_vs_w16": 0.2195,
+      "delta_sharpe_vs_w16": 0.1824,
+      "bootstrap_p_vs_iter8": 0.814,
+      "mean_net_M": 0.0576,
+      "exec_min_subwindow": 2.1608
+    },
+    "bear_vol_cut": {
+      "neural_1x_sharpe": 1.8489,
+      "neural_1x_ret": 0.2632,
+      "neural_1x_mdd": -0.0338,
+      "neural_2x_sharpe": 1.7425,
+      "neural_1x_subwindows": {
+        "2024": 1.4955,
+        "2025_JanAug": 2.7763,
+        "2025Sep_2026Aug": 1.465
+      },
+      "exec_vhl15_1x_sharpe": 2.3063,
+      "exec_vhl15_2x_sharpe": 2.1298,
+      "exec_vhl15_min_sub": 1.8983,
+      "exec_1x_sharpe": 2.3063,
+      "exec_1x_ret": 0.3345,
+      "exec_1x_mdd": -0.0237,
+      "exec_2x_sharpe": 2.1298,
+      "exec_ms_2025Sep_2026Aug": 1.8983,
+      "bootstrap_p_vs_w16": 0.2195,
+      "delta_sharpe_vs_w16": 0.1824,
+      "bootstrap_p_vs_iter8": 0.8715,
+      "mean_net_M": 0.0544,
+      "exec_min_subwindow": 1.8983
+    }
+  },
+  "recommended_bear_safe": "bear_dollar_neutral",
+  "recommended_low_mdd": "bear_vol_cut",
+  "pure_market_neutral": "dollar_neutral",
+  "decision": "KEEP_INSIGHT"
+}

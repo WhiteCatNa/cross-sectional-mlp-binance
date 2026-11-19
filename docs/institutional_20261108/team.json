@@ -1,0 +1,56 @@
+[
+  {
+    "role": "research",
+    "title": "研究负责人｜统一实验与预设审查",
+    "threadId": "01a1b78d-e57d-7122-ab4d-1891e65d7561",
+    "hostId": "local",
+    "objective": "在本轮结果前审查预设、边界和固定实验矩阵，登记技术验收条件。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/research/"
+  },
+  {
+    "role": "data",
+    "title": "数据工程师｜预测缓存与数据审计",
+    "threadId": "01a1b78d-eb85-7803-a1a1-1da0608ff01b",
+    "hostId": "local",
+    "objective": "核对十份预测缓存的哈希、时点、拼接、币种覆盖与种子聚合证据，避免填充或伪造。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/data/"
+  },
+  {
+    "role": "signals",
+    "title": "量化研究员｜固定因子与组合构造",
+    "threadId": "01a1b78d-f0db-7530-b02c-242a750b4636",
+    "hostId": "local",
+    "objective": "构造固定低资金费和资金费/动量因子以及十一组风险归一化组合，不按后段收益选参。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/signals/"
+  },
+  {
+    "role": "execution",
+    "title": "回测工程师｜统一风险与延迟成交",
+    "threadId": "01a1b78d-f692-79c2-b590-8c0a5e0e7ee6",
+    "hostId": "local",
+    "objective": "统一共同币池、风险、下一开盘成交、费用和资金费，完整保存三窗口两档成本共六十六组。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/execution/"
+  },
+  {
+    "role": "risk",
+    "title": "风险分析师｜净绩效与增量归因",
+    "threadId": "01a1b78e-0a22-7230-ba75-72a98cff6e56",
+    "hostId": "local",
+    "objective": "完整报告净绩效、费用、资金费、换手、敞口和因子增量，核对账本并保留差结果。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/risk/"
+  },
+  {
+    "role": "validation",
+    "title": "独立验证员｜防泄漏与复现检查",
+    "threadId": "01a1b78e-17b1-7703-9c25-fd71e50b48a2",
+    "hostId": "local",
+    "objective": "独立审计全部结果的时点、币池、账务和风险，预选一组冻结输入重跑并说明验证范围。",
+    "phase": "completed_for_institutional_20261108_01",
+    "artifact_directory": "roles/institutional_20261108/validation/"
+  }
+]
