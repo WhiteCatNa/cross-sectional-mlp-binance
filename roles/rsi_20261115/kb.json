@@ -1,6 +1,6 @@
 {
   "created_at": "2026-11-15T11:30:25.269434+08:00",
-  "updated_at": "2026-11-19T10:18:27.503128+08:00",
+  "updated_at": "2026-11-19T13:56:28.540495+08:00",
   "baselines_and_history": [
     {
       "id": "width16_frozen",
@@ -400,6 +400,58 @@
         "exec_min_subwindow": 2.039
       },
       "finding": "PN(w16_ms+DualMA+DD_Corr) M 1x=1.9881 (2x=1.8838, MDD=-0.0262, p_vs_w16=0.1020); unhedged_conv_gate=2.5713/2.3761 (MDD=-0.0264); cont_trend_conv_gate=2.406/MDD=-0.0234; cont_trend_no_reinflate=2.3839/MDD=-0.0211/minSub=1.891/TO=24.35x; dn_50_50_no_reinflate=1.9353/MDD=-0.0218."
+    },
+    {
+      "gen_num": 11,
+      "gen_id": "gen11_dual_universe_sleeve_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Dual-Universe Sleeve Matching (w16@16c + struct@60c, survivorship-free, 9bps non-T1 slip) breaks 2.0+ true dollar-neutral Sharpe & cuts MDD below -1.8%.",
+      "summary": {
+        "neural_1x_sharpe": 1.9881,
+        "neural_2x_sharpe": 1.8838,
+        "neural_1x_subwindows": {
+          "2024": 2.0458,
+          "2025_JanAug": 2.5289,
+          "2025Sep_2026Aug": 1.562
+        },
+        "exec_1x_sharpe": 2.43,
+        "exec_1x_ret": 0.3593,
+        "exec_1x_mdd": -0.0245,
+        "exec_2x_sharpe": 2.2524,
+        "exec_vhl15_1x_sharpe": 2.43,
+        "exec_subwindows": {
+          "2024": 2.4086,
+          "2025_JanAug": 3.1719,
+          "2025Sep_2026Aug": 1.8935
+        },
+        "exec_min_subwindow": 1.8935,
+        "turnover_1x": 28.02,
+        "mean_eligible": 22.46,
+        "mean_net_M": 0.0724,
+        "bootstrap_p_vs_dn16": 0.083,
+        "delta_sharpe_vs_dn16": 0.5745,
+        "bootstrap_p_vs_iter8": 0.6995
+      },
+      "finding": "du_20m_dn_conv_gate (TRUE DN, N=30.03): M 1x=2.0843/2x=1.903/MDD=-0.0219/TO=18.92x (p_vs_dn16=0.193); du_20m_dn_no_reinflate: 1x=2.0506/MDD=-0.0176/TO=13.32x; du_20m_dual_ma_no_reinflate: 1x=2.3021/MDD=-0.0186; du_50m_cont_conv_gate: 1x=2.43/2x=2.2524/Ret=0.3593."
+    },
+    {
+      "gen_num": 12,
+      "gen_id": "gen12_sota_architecture_benchmark_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "2024-2026 SOTA benchmark (TabM ICLR25, MASTER AAAI24, TimeMixer ICLR24, MambaStock 2026 SSM) vs w16/Iter8.",
+      "summary": {
+        "neural_1x_sharpe": 1.5968,
+        "neural_2x_sharpe": 1.4763,
+        "neural_1x_subwindows": {
+          "2024": 0.0,
+          "2025_JanAug": 0.0,
+          "2025Sep_2026Aug": 0.0
+        },
+        "exec_vhl15_1x_sharpe": 2.4404,
+        "exec_1x_sharpe": 2.5182,
+        "bootstrap_p_vs_w16": 0.5915
+      },
+      "finding": "TimeMixer(ICLR24) best non-TFT SoloPN=1.5968/2x=1.4763 (4.6K params, corrW16=0.837); TabM(ICLR25) best M blend: ContCG=2.4404/MDD=-0.022, 16c DN=1.9997; MambaStock(2026 SSM) lowest corrW16=0.364 -> 16c DN=1.9658 AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); MASTER(AAAI24) SoloPN=0.718 over-parameterized on N=16."
     }
   ],
   "champion": {

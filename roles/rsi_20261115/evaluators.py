@@ -576,3 +576,260 @@ def one_shot_forward_eval(configs: dict[str, dict], forward_timestamps: pd.Datet
     out = {'window': FORWARD_WINDOW, 'zero_tuning_enforced': True, 'results': results}
     atomic_json_write(RSI_DIR / 'forward_oos_eval.json', out)
     return out
+
+
+def replay_dual_universe(
+    market_broad, data_broad, w16_t1_scores: np.ndarray, struct_broad_scores: np.ndarray,
+    tier1_symbols: list[str], start: str, end: str, *,
+    cost_multiplier: int = 1, initial_capital: float = 10000.0,
+    min_dqv: float = 20e6, neural_fraction: float = 0.60,
+    cov_halflife: int = 25, cov_shrink: float = 0.25,
+    smooth: float = 0.3, band: float = 0.007,
+    net_neutral_mode: str | None = 'dollar_neutral', bear_ma_days: int = 50,
+    sleeve_combine_mode: str = 'conviction_gate',
+    non_tier1_slippage: float = 0.0009,
+    broad_struct_weight: float = 1.0,
+) -> ie.ReplayResult:
+    """Survivorship-free Dual-Universe Sleeve Matching replay (Gen 11).
+
+    Matches each sleeve to its economically native universe:
+      - Neural sleeve (``w16`` multiscale 2:1 EMA 0.45/0.25) trades strictly on the 16 Tier-1 majors
+        (avoiding mid-cap short-squeeze blowups).
+      - Factor sleeve (``structured_carry_momentum``) trades across all causally eligible liquid perps
+        in the 60-coin pool (``min_dqv``), unlocking Grinold cross-sectional breadth while charging
+        conservative tiered slippage (5 bps Tier-1, ``non_tier1_slippage`` on non-Tier-1 mid-caps)
+        and liquidating delisted coins immediately at last valid price (zero survivorship bias).
+    """
+    index = market_broad.index
+    syms = list(market_broad.symbols)
+    n_syms = len(syms)
+    tier1_set = set(tier1_symbols)
+    is_tier1 = np.array([s in tier1_set for s in syms], dtype=bool)
+    btc_idx = syms.index('BTCUSDT') if 'BTCUSDT' in syms else None
+    close_full = np.asarray(market_broad.close, dtype=float)
+
+    w16_masked = np.where(is_tier1[None, :], np.asarray(w16_t1_scores, dtype=float), np.nan)
+    sc_w16_f = ie.causal_score_ema(w16_masked, alpha=0.45, index=index, start=start)
+    sc_w16_s = ie.causal_score_ema(w16_masked, alpha=0.25, index=index, start=start)
+
+    a, b = index.searchsorted(pd.Timestamp(start)), index.searchsorted(pd.Timestamp(end))
+    subindex = index[a:b]
+    opens = np.column_stack([data_broad[s]['open'].reindex(subindex).to_numpy(float) for s in syms])
+    closes = np.column_stack([data_broad[s]['close'].reindex(subindex).to_numpy(float) for s in syms])
+    boundary, inside = ie.Backtester._funding_arrays(data_broad, syms, subindex)
+
+    bt = ie.Backtester(
+        initial_capital=initial_capital,
+        trading_fee=0.0004 * cost_multiplier,
+        slippage=0.0005 * cost_multiplier,
+    )
+    extra_slip = np.array(
+        [max(0.0, (0.0005 if s in tier1_set else float(non_tier1_slippage)) - 0.0005) * cost_multiplier for s in syms],
+        dtype=float,
+    )
+    last_px = np.full(n_syms, np.nan)
+    previous = None
+    decisions = []
+
+    def _rank_sub(score_row, mask_sub, cov_full, ix_full, vol_full, frac=0.20):
+        sub_local = np.flatnonzero(mask_sub[ix_full] & np.isfinite(score_row[ix_full]))
+        w_full_sub = np.zeros(len(ix_full))
+        n_loc = len(sub_local)
+        k_loc = max(1, int(round(frac * n_loc)))
+        if n_loc >= 2 * k_loc:
+            order = np.argsort(score_row[ix_full[sub_local]], kind='stable')
+            w_loc = np.zeros(n_loc)
+            w_loc[order[:k_loc]] = -1.0
+            w_loc[order[-k_loc:]] = 1.0
+            w_loc /= vol_full[sub_local]
+            w_full_sub[sub_local] = w_loc
+        return ie.scale(w_full_sub, cov_full, 0.1)
+
+    for p, ts in enumerate(subindex):
+        i = a + p
+        op_arr = opens[p].copy()
+        cl_arr = closes[p].copy()
+        for k in range(n_syms):
+            if np.isfinite(op_arr[k]) and op_arr[k] > 0:
+                last_px[k] = op_arr[k]
+            elif bt.units.get(syms[k], 0.0) != 0.0 and np.isfinite(last_px[k]):
+                bt.execute_trade(syms[k], 0.0, float(last_px[k]), ts, reason='delist_liq')
+                op_arr[k] = last_px[k]
+            elif np.isfinite(last_px[k]):
+                op_arr[k] = last_px[k]
+            else:
+                op_arr[k] = 1.0
+            if np.isfinite(cl_arr[k]) and cl_arr[k] > 0:
+                last_px[k] = cl_arr[k]
+            else:
+                cl_arr[k] = op_arr[k]
+
+        op = dict(zip(syms, op_arr))
+        cl = dict(zip(syms, cl_arr))
+        bt.mark_to_market(op)
+        bt._settle_funding(ts, syms, boundary[p], op)
+        if bt.capital <= 0:
+            bt._liquidate(ts, op)
+            bt._record(ts)
+            break
+        j = i - 1
+        if index[j].hour == 0 and index[j] >= pd.Timestamp(start):
+            c = ie.context(
+                market_broad, {'s60': struct_broad_scores}, j,
+                min_dqv=min_dqv, cov_halflife=cov_halflife, cov_shrink=cov_shrink, vol_halflife=None,
+            )
+            valid_open = np.isfinite(opens[p]) & (opens[p] > 0)
+            if not valid_open[c['idx']].all():
+                c['E'] = c['E'] & valid_open
+                km = valid_open[c['idx']]
+                c['idx'] = c['idx'][km]
+                c['cov'] = c['cov'][np.ix_(km, km)]
+                c['vol30'] = c['vol30'][km]
+
+            tvol = 0.05
+            alpha_neut = 0.0
+            if net_neutral_mode == 'dollar_neutral':
+                alpha_neut = 1.0
+            elif net_neutral_mode in ('dual_ma_neutral', 'cont_trend_neutral') and btc_idx is not None:
+                btc_50 = close_full[max(0, j - int(bear_ma_days) * 6):j + 1:6, btc_idx]
+                btc_50 = btc_50[np.isfinite(btc_50)]
+                if net_neutral_mode == 'dual_ma_neutral':
+                    btc_20 = close_full[max(0, j - 20 * 6):j + 1:6, btc_idx]
+                    btc_20 = btc_20[np.isfinite(btc_20)]
+                    b20 = 1.0 if (len(btc_20) >= 10 and float(btc_20[-1]) < float(np.mean(btc_20))) else 0.0
+                    b50 = 1.0 if (len(btc_50) >= 10 and float(btc_50[-1]) < float(np.mean(btc_50))) else 0.0
+                    alpha_neut = 0.5 * b20 + 0.5 * b50
+                elif len(btc_50) >= 20:
+                    rets = np.diff(np.log(btc_50))
+                    z = (float(btc_50[-1]) / float(np.mean(btc_50)) - 1.0) / max(float(np.std(rets)) * np.sqrt(10.0), 1e-4)
+                    alpha_neut = float(np.clip((0.5 - z) / 1.5, 0.0, 1.0))
+
+            current = np.array([bt.units.get(s, 0.0) * op[s] / bt.capital for s in syms])
+            target = np.zeros(n_syms)
+            ix = c['idx']
+            eff_tvol = tvol
+            if len(ix) >= 2:
+                cov = c['cov']
+                vol = c['vol30']
+                nf_w = _rank_sub(sc_w16_f[j], is_tier1, cov, ix, vol)
+                ns_w = _rank_sub(sc_w16_s[j], is_tier1, cov, ix, vol)
+                slv_neural = ie.scale((2.0 * nf_w + 1.0 * ns_w) / 3.0, cov, 0.1)
+                if broad_struct_weight > 0.0:
+                    slv_fac = _rank_sub(struct_broad_scores[j], np.ones(n_syms, dtype=bool), cov, ix, vol)
+                else:
+                    slv_fac = np.zeros(len(ix))
+                nf = float(neural_fraction)
+                has_both = (broad_struct_weight > 0.0) and (0.0 < nf < 1.0)
+                if not has_both or sleeve_combine_mode == 'canonical':
+                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, tvol, max_gross=3.0)
+                elif sleeve_combine_mode == 'no_reinflate':
+                    w_sub = (
+                        nf * ie.scale(slv_neural, cov, tvol, max_gross=3.0)
+                        + (1.0 - nf) * ie.scale(slv_fac, cov, tvol, max_gross=3.0)
+                    )
+                    v_nat = float(np.sqrt(max(float(w_sub @ cov @ w_sub), 1e-12)))
+                    eff_tvol = min(v_nat, tvol)
+                    if v_nat > tvol:
+                        w_sub = w_sub * (tvol / v_nat)
+                elif sleeve_combine_mode == 'conviction_gate':
+                    denom = float(np.sqrt(max(float((slv_neural @ cov @ slv_neural) * (slv_fac @ cov @ slv_fac)), 1e-12)))
+                    rho_nf = float((slv_neural @ cov @ slv_fac) / denom)
+                    eff_tvol = tvol * float(np.clip(1.0 + 0.5 * min(rho_nf, 0.0), 0.5, 1.0))
+                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, eff_tvol, max_gross=3.0)
+                else:
+                    raise ValueError(f'Unknown sleeve_combine_mode: {sleeve_combine_mode}')
+
+                if alpha_neut > 0.0:
+                    pos, neg = w_sub > 0, w_sub < 0
+                    if pos.any() and neg.any():
+                        w_dn = w_sub.copy()
+                        ps, nsv = float(w_dn[pos].sum()), float(-w_dn[neg].sum())
+                        avg = 0.5 * (ps + nsv)
+                        w_dn[pos] *= avg / ps
+                        w_dn[neg] *= avg / nsv
+                        w_sub = ie.scale((1.0 - alpha_neut) * w_sub + alpha_neut * w_dn, cov, eff_tvol, max_gross=3.0)
+                target[ix] = w_sub
+
+            w = ie.decide(target, previous, current, c, smooth=smooth, band=band)
+            n_tr_before = len(bt.trades)
+            actual = ie.batch_rebalance(bt, syms, w, op, ts)
+            for tr in bt.trades[n_tr_before:]:
+                ex_c = tr['value'] * extra_slip[syms.index(tr['symbol'])]
+                if ex_c > 0.0:
+                    bt.capital -= ex_c
+                    bt.trading_cost += ex_c
+            previous = actual.copy()
+            row = {
+                'signal_time': index[j], 'execution_time': ts, 'eligible_count': int(len(ix)),
+                'gross': float(np.abs(actual).sum()), 'net': float(actual.sum()),
+                'ex_ante_vol': float(np.sqrt(max(actual[ix] @ c['cov'] @ actual[ix], 0.0))) if len(ix) else 0.0,
+            }
+            row.update({f'w_{s}': actual[k] for k, s in enumerate(syms)})
+            row.update({f'E_{s}': bool(c['E'][k]) for k, s in enumerate(syms)})
+            decisions.append(row)
+        bt._settle_funding(ts, syms, inside[p], op)
+        bt.mark_to_market(cl)
+        if bt.capital <= 0:
+            bt._liquidate(ts + pd.Timedelta(hours=4), cl)
+        elif p == len(subindex) - 1:
+            for s, units in list(bt.units.items()):
+                if units:
+                    bt.execute_trade(s, 0.0, cl[s], ts + pd.Timedelta(hours=4), reason='fold_end')
+        bt._record(ts + pd.Timedelta(hours=4))
+        if bt.bankrupt_at is not None:
+            break
+    eq = pd.Series([v for _, v in bt.equity_curve], index=pd.DatetimeIndex([t for t, _ in bt.equity_curve]), name='equity')
+    if not np.isclose(bt.capital, initial_capital + bt.price_pnl + bt.funding_pnl - bt.trading_cost, atol=1e-6, rtol=1e-9):
+        raise AssertionError('Dual-universe ledger cash identity failed')
+    result = ie.BacktestResult(eq, pd.DataFrame(bt.positions_history), bt.trades, bt.calculate_metrics(eq), bt.bankrupt_at, pd.DataFrame(bt.funding_history))
+    return ie.ReplayResult(result, pd.DataFrame(decisions))
+
+
+def evaluate_dual_universe_on_m(
+    market_broad, data_broad, w16_t1_scores: np.ndarray, struct_broad_scores: np.ndarray,
+    tier1_symbols: list[str], canon_mod, *,
+    min_dqv: float = 20e6, neural_fraction: float = 0.60,
+    net_neutral_mode: str | None = 'dollar_neutral',
+    sleeve_combine_mode: str = 'conviction_gate',
+    non_tier1_slippage: float = 0.0009,
+) -> dict:
+    """Run all 4 canonical M windows x {1x, 2x} cost on Dual-Universe replay with strict C0 cap audit."""
+    summary = {}
+    cont_series = {}
+    syms = list(market_broad.symbols)
+    for label, start, end in WINDOWS_M:
+        for cost in COST_MULTIPLIERS:
+            rep = replay_dual_universe(
+                market_broad, data_broad, w16_t1_scores, struct_broad_scores,
+                tier1_symbols, start, end,
+                cost_multiplier=cost, min_dqv=min_dqv, neural_fraction=neural_fraction,
+                net_neutral_mode=net_neutral_mode, sleeve_combine_mode=sleeve_combine_mode,
+                non_tier1_slippage=non_tier1_slippage,
+            )
+            dec = rep.decisions
+            w_mat = dec[[f'w_{s}' for s in syms]].to_numpy(dtype=float)
+            max_gross = float(np.abs(w_mat).sum(axis=1).max())
+            max_net = float(np.abs(w_mat.sum(axis=1)).max())
+            max_coin = float(np.abs(w_mat).max())
+            max_vol = float(dec['ex_ante_vol'].max())
+            if max_gross > 3.0 + 1e-9 or max_net > 0.5 + 1e-9 or max_coin > 0.2 + 1e-9 or max_vol > 0.05 + 1e-9:
+                raise ValueError(f'C0 cap violated in dual-universe replay: {max_gross}, {max_net}, {max_coin}, {max_vol}')
+            if not ((dec['execution_time'] - dec['signal_time']) == pd.Timedelta(hours=4)).all():
+                raise ValueError('Execution delay != 4h')
+            cs, _ = canon_mod.equity_stats(rep.result.equity_curve, start, 10000.0)
+            turnover = float(sum(t['value'] for t in rep.result.trades) / 10000.0)
+            summary[f'{label}__cost{cost}'] = {
+                'sharpe': round(float(cs['sharpe_ratio']), 4),
+                'total_return': round(float(cs['total_return']), 4),
+                'annual_return': round(float(cs['annual_return']), 4),
+                'max_drawdown': round(float(cs['max_drawdown']), 4),
+                'turnover_x': round(turnover, 2),
+                'mean_eligible': round(float(dec['eligible_count'].mean()), 2),
+                'mean_gross': round(float(np.abs(w_mat).sum(axis=1).mean()), 4),
+                'mean_net': round(float(w_mat.sum(axis=1).mean()), 4),
+                'max_ex_ante_vol': round(max_vol, 6),
+            }
+            if label == 'continuous':
+                r4, r1 = extract_daily_and_4h_returns(rep, start, canon_mod)
+                cont_series[cost] = {'rets_4h': r4, 'rets_1d': r1, 'rep': rep}
+    return {'metrics': summary, 'continuous_series': cont_series}

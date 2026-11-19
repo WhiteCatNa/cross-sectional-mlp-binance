@@ -7,6 +7,7 @@ runs/gen1_mlp/
 runs/gen2_itrans/
 runs/gen4_smooth_itrans/
 runs/gen7_smooth_mlp/
+runs/gen12_*/
 *.npy
 *.npz
 *.pt

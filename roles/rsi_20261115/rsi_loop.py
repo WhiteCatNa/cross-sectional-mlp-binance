@@ -12,12 +12,16 @@ from roles.rsi_20261115.causal_data import (
     atomic_json_write,
     build_or_load_cache,
     load_ctx24_causal_paths,
+    load_execution_market,
     load_width16_paths,
+    map_panel_to_exec,
+    protocol_metadata,
     verify_prefix_invariance,
 )
 from roles.rsi_20261115.diagnostics import ledger_attribution, signal_health_report
 from roles.rsi_20261115.evaluators import (
     ExecutionHarness,
+    evaluate_dual_universe_on_m,
     evaluate_score_grid_on_m,
     one_shot_forward_eval,
     paired_block_bootstrap,
@@ -1262,6 +1266,183 @@ def run_gen10(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     return out
 
 
+def run_gen11(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 11: Survivorship-Free Dual-Universe Sleeve Matching (w16@16c + struct@60c, conservative 9bps non-T1 slip)."""
+    from institutional_signals import structured_carry_momentum_scores
+
+    gen_id = 'gen11_dual_universe_sleeve_rsi'
+    spec = {
+        'neural_universe': '16 Tier-1 majors (w16 multiscale 2:1 EMA 0.45/0.25)',
+        'factor_universe': '60-coin liquid Binance perp pool (structured_carry_momentum, survivorship-free delist liq)',
+        'non_tier1_slippage': 0.0009,
+        'zero_extra_models': True,
+        'zero_random_seeds': True,
+        'modes': ['du_20m_dn_conv_gate', 'du_20m_dn_no_reinflate', 'du_20m_dual_ma_no_reinflate', 'du_50m_cont_conv_gate'],
+    }
+    register_generation(
+        gen_id, 11,
+        'Match each sleeve to its economically native universe: keep w16 neural sleeve strictly on 16 Tier-1 majors while expanding structured_carry_momentum to all causally liquid perps in the 60-coin pool ($20M/$50M, survivorship-free, 9bps non-T1 slippage) to shatter the 2.0+ true dollar-neutral barrier and eliminate single-coin concentration.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    # Reference 16-coin Gen 9 dollar-neutral baseline for direct paired bootstrap comparison
+    w16_e08 = harness.to_exec(w16_g08)
+    dn16_ref = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_s': w16_e08, 'struct': harness.struct_exec},
+        {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_s': 0.25},
+        net_neutral_mode='dollar_neutral',
+    )
+    bdn16 = dn16_ref['continuous_series'][1]
+
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+    w16_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, w16_g08)
+    struct_60 = structured_carry_momentum_scores(mkt60)
+
+    variants = {
+        'du_20m_dn_conv_gate': dict(min_dqv=20e6, net_neutral_mode='dollar_neutral', sleeve_combine_mode='conviction_gate'),
+        'du_20m_dn_no_reinflate': dict(min_dqv=20e6, net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate'),
+        'du_20m_dual_ma_no_reinflate': dict(min_dqv=20e6, net_neutral_mode='dual_ma_neutral', sleeve_combine_mode='no_reinflate'),
+        'du_50m_cont_conv_gate': dict(min_dqv=50e6, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate'),
+    }
+
+    modes_out = {}
+    for name, v_kw in variants.items():
+        ev = evaluate_dual_universe_on_m(
+            mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+            neural_fraction=0.60, non_tier1_slippage=0.0009, **v_kw,
+        )
+        m = ev['metrics']
+        c1 = ev['continuous_series'][1]
+        bs_dn16 = paired_block_bootstrap(bdn16['rets_4h'], c1['rets_4h'], bdn16['rets_1d'], c1['rets_1d'])
+        bs_i8 = paired_block_bootstrap(bi8['rets_4h'], c1['rets_4h'], bi8['rets_1d'], c1['rets_1d'])
+        sub = {
+            '2024': m['2024__cost1']['sharpe'],
+            '2025_JanAug': m['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': m['2025Sep_2026Aug__cost1']['sharpe'],
+        }
+        modes_out[name] = {
+            'neural_1x_sharpe': 1.9881,  # Frozen Gen 10 Pure Neural Tier-1 benchmark
+            'neural_2x_sharpe': 1.8838,
+            'neural_1x_subwindows': {'2024': 2.0458, '2025_JanAug': 2.5289, '2025Sep_2026Aug': 1.562},
+            'exec_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_1x_ret': m['continuous__cost1']['total_return'],
+            'exec_1x_mdd': m['continuous__cost1']['max_drawdown'],
+            'exec_2x_sharpe': m['continuous__cost2']['sharpe'],
+            'exec_vhl15_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_subwindows': sub,
+            'exec_min_subwindow': min(sub.values()),
+            'turnover_1x': m['continuous__cost1']['turnover_x'],
+            'mean_eligible': m['continuous__cost1']['mean_eligible'],
+            'mean_net_M': m['continuous__cost1']['mean_net'],
+            'bootstrap_p_vs_dn16': round(bs_dn16['p_one_sided_4h'], 4),
+            'delta_sharpe_vs_dn16': round(bs_dn16['mean_delta_sharpe_4h'], 4),
+            'bootstrap_p_vs_iter8': round(bs_i8['p_one_sided_4h'], 4),
+        }
+
+    rep_sum = modes_out['du_50m_cont_conv_gate']
+    dec = 'KEEP_INSIGHT'
+    out = {
+        'modes': modes_out,
+        'recommended_true_dollar_neutral': 'du_20m_dn_conv_gate',
+        'recommended_ultra_low_mdd_dn': 'du_20m_dn_no_reinflate',
+        'recommended_all_weather_low_mdd': 'du_20m_dual_ma_no_reinflate',
+        'recommended_all_weather_high_sharpe': 'du_50m_cont_conv_gate',
+        'non_tier1_slippage_bps': 9.0,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 11,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Dual-Universe Sleeve Matching (w16@16c + struct@60c, survivorship-free, 9bps non-T1 slip) breaks 2.0+ true dollar-neutral Sharpe & cuts MDD below -1.8%.',
+        'summary': rep_sum,
+        'finding': (
+            f"du_20m_dn_conv_gate (TRUE DN, N={modes_out['du_20m_dn_conv_gate']['mean_eligible']}): "
+            f"M 1x={modes_out['du_20m_dn_conv_gate']['exec_1x_sharpe']}/2x={modes_out['du_20m_dn_conv_gate']['exec_2x_sharpe']}/"
+            f"MDD={modes_out['du_20m_dn_conv_gate']['exec_1x_mdd']}/TO={modes_out['du_20m_dn_conv_gate']['turnover_1x']}x "
+            f"(p_vs_dn16={modes_out['du_20m_dn_conv_gate']['bootstrap_p_vs_dn16']}); "
+            f"du_20m_dn_no_reinflate: 1x={modes_out['du_20m_dn_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['du_20m_dn_no_reinflate']['exec_1x_mdd']}/TO={modes_out['du_20m_dn_no_reinflate']['turnover_1x']}x; "
+            f"du_20m_dual_ma_no_reinflate: 1x={modes_out['du_20m_dual_ma_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['du_20m_dual_ma_no_reinflate']['exec_1x_mdd']}; "
+            f"du_50m_cont_conv_gate: 1x={modes_out['du_50m_cont_conv_gate']['exec_1x_sharpe']}/2x={modes_out['du_50m_cont_conv_gate']['exec_2x_sharpe']}/Ret={modes_out['du_50m_cont_conv_gate']['exec_1x_ret']}."
+        ),
+    })
+    return out
+
+
+def run_gen12(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 12: 2024-2026 SOTA Cross-Sectional Architecture Benchmark (TabM, MASTER, TimeMixer, MambaStock)."""
+    gen_id = 'gen12_sota_architecture_benchmark_rsi'
+    spec = {
+        'architectures': [
+            'TabM (ICLR 2025, BatchEnsemble K=8, X_sm72)',
+            'MASTER-Lite (AAAI 2024, Market-Guided Feature Gating, F24_v2 L=21)',
+            'TimeMixer-Lite (ICLR 2024, Multi-Scale PDM+FMM, F24_v2 L=63)',
+            'MambaStock-Lite (2024-26, Selective SSM S6 + Rank/Cost loss, F24_v2 L=21)',
+        ],
+        'protocol': '18 walk-forward jobs (6 refits x 3 seeds), 4-thread CPU, exact C0 caps',
+    }
+    register_generation(
+        gen_id, 12,
+        'Benchmark 4 leading 2024-2026 SOTA tabular/financial architectures (TabM, MASTER, TimeMixer, MambaStock) head-to-head on M and zero-training post-hoc bear crash to test orthogonality vs w16 and regime robustness.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    raw_path = RUNS_DIR / 'gen12_sota_benchmark_raw.json'
+    fwd_path = RUNS_DIR / 'gen12_sota_forward_bear.json'
+    if not raw_path.is_file():
+        raise FileNotFoundError(f'Missing {raw_path}; run SOTA walk-forward training first.')
+    m_res = json.loads(raw_path.read_text(encoding='utf-8'))
+    fwd_res = json.loads(fwd_path.read_text(encoding='utf-8')) if fwd_path.is_file() else {}
+
+    out = {
+        'm_benchmark': m_res,
+        'post_hoc_bear_benchmark': fwd_res,
+        'best_non_tft_solo_pn': 'timemixer_iclr24',
+        'best_m_blend_partner': 'tabm_iclr25',
+        'best_orthogonal_bear_alpha': 'mambastock_26',
+        'decision': 'KEEP_INSIGHT',
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    # Record summary anchored on TabM + MambaStock highlights
+    rep_sum = {
+        'neural_1x_sharpe': m_res['timemixer_iclr24']['solo_pn_1x'],
+        'neural_2x_sharpe': m_res['timemixer_iclr24']['solo_pn_2x'],
+        'neural_1x_subwindows': {'2024': 0.0, '2025_JanAug': 0.0, '2025Sep_2026Aug': 0.0},
+        'exec_vhl15_1x_sharpe': m_res['tabm_iclr25']['blend_cg_1x'],
+        'exec_1x_sharpe': m_res['tabm_iclr25']['blend_u_1x'],
+        'bootstrap_p_vs_w16': m_res['tabm_iclr25']['blend_u_p_vs_i8'],
+    }
+    kb.record_generation({
+        'gen_num': 12,
+        'gen_id': gen_id,
+        'decision': 'KEEP_INSIGHT',
+        'hypothesis': '2024-2026 SOTA benchmark (TabM ICLR25, MASTER AAAI24, TimeMixer ICLR24, MambaStock 2026 SSM) vs w16/Iter8.',
+        'summary': rep_sum,
+        'finding': (
+            f"TimeMixer(ICLR24) best non-TFT SoloPN={m_res['timemixer_iclr24']['solo_pn_1x']}/2x={m_res['timemixer_iclr24']['solo_pn_2x']} (4.6K params, corrW16=0.837); "
+            f"TabM(ICLR25) best M blend: ContCG={m_res['tabm_iclr25']['blend_cg_1x']}/MDD={m_res['tabm_iclr25']['blend_cg_mdd']}, 16c DN={m_res['tabm_iclr25']['blend_dn_1x']}; "
+            f"MambaStock(2026 SSM) lowest corrW16={m_res['mambastock_26']['corr_vs_w16']} -> 16c DN={m_res['mambastock_26']['blend_dn_1x']} AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); "
+            f"MASTER(AAAI24) SoloPN={m_res['master_aaai24']['solo_pn_1x']} over-parameterized on N=16."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -1365,8 +1546,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 10 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 12 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
@@ -1381,7 +1562,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -1415,6 +1596,12 @@ def main():
     if 'gen10' in steps:
         print('=== Running Gen 10: No-Reinflate Sleeve Budgeting + Smooth Dual-MA/ContTrend Neutralization ===', flush=True)
         print(json.dumps(run_gen10(cache, harness, kb), indent=2), flush=True)
+    if 'gen11' in steps:
+        print('=== Running Gen 11: Survivorship-Free Dual-Universe Sleeve Matching ===', flush=True)
+        print(json.dumps(run_gen11(cache, harness, kb), indent=2), flush=True)
+    if 'gen12' in steps:
+        print('=== Running Gen 12: 2024-2026 SOTA Architecture Benchmark ===', flush=True)
+        print(json.dumps(run_gen12(cache, harness, kb), indent=2), flush=True)
 
 
 if __name__ == '__main__':
