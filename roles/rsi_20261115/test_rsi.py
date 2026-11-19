@@ -173,3 +173,29 @@ def test_causal_ewma_3d_prefix_invariance():
     e1 = causal_ewma_3d(arr, 3.0)
     e2 = causal_ewma_3d(pert, 3.0)
     np.testing.assert_allclose(e1[:cut + 1], e2[:cut + 1], rtol=0, atol=1e-7)
+
+
+def test_net_neutral_risk_controls_strictly_causal_and_neutral():
+    from roles.rsi_20261115.evaluators import ExecutionHarness, audit_replay, replay_with_risk_controls
+    cache = build_or_load_cache(forward=False)
+    h = ExecutionHarness(cache)
+    w16_10 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g10.npy', allow_pickle=False)
+    w16_ex = h.to_exec(w16_10)
+    spec = {'neural_weights': {'w16': 1.0}, 'factor_key': None, 'neural_fraction': 1.0}
+    rep_dn = replay_with_risk_controls(
+        h.exec_market, h.exec_data, {'w16': w16_ex}, spec, '2024-01-01', '2024-04-01',
+        cost_multiplier=1, cov_halflife=25, cov_shrink=0.25, band=0.005,
+        net_neutral_mode='dollar_neutral',
+    )
+    aud = audit_replay(rep_dn, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
+    assert aud['max_ex_ante_vol'] <= 0.05 + 1e-9
+    # True dollar neutrality cuts mean absolute net exposure drastically below baseline's ~+0.08
+    assert abs(float(rep_dn.decisions['net'].mean())) < 0.02
+
+    rep_bear = replay_with_risk_controls(
+        h.exec_market, h.exec_data, {'w16': w16_ex}, spec, '2024-01-01', '2024-04-01',
+        cost_multiplier=1, cov_halflife=25, cov_shrink=0.25, band=0.005,
+        net_neutral_mode='bear_vol_cut', bear_ma_days=50, bear_tvol=0.030,
+    )
+    aud_b = audit_replay(rep_bear, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
+    assert aud_b['max_ex_ante_vol'] <= 0.05 + 1e-9

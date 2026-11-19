@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-19T09:03:47.179172+08:00
+- **Updated**: 2026-11-19T09:51:51.305146+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -22,6 +22,7 @@
 | 6 | `gen6_port_space_exec_rsi` | **PROMOTE_CHAMPION** | 1.8175 | 1.7116 | 1.6783 / 2.586 / 1.2515 | 2.6571 / 2.6571 | 0.1835 |
 | 7 | `gen7_smooth_mlp_port_rsi` | **KEEP_INSIGHT** | 1.7409 | 1.6437 | 1.588 / 2.6382 / 1.3246 | 2.4873 / 2.4873 | 0.3665 |
 | 8 | `gen8_risk_throttled_port_rsi` | **KEEP_INSIGHT** | 1.8217 | 1.6992 | 1.7073 / 2.586 / 1.2196 | 2.6571 / 2.6571 | 0.1795 |
+| 9 | `gen9_bear_neutral_risk_fix_rsi` | **KEEP_INSIGHT** | 1.8489 | 1.7425 | 1.4955 / 2.7763 / 1.465 | 2.3916 / 2.3916 | 0.2195 |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -58,3 +59,7 @@
 ### Gen 8: `gen8_risk_throttled_port_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: Causal DD_Throttle & CorrThrottle cut drawdown while preserving/improving 1x & 2x Sharpe.
 - **Finding / Attribution**: Base=gen6_w16_mlp, best=dd_plus_corr: PureNeural+DD 1x=1.8217 (MDD=-0.0403); dd_only 1x=2.6602/2x=2.494/MDD=-0.0258; corr_only 1x=2.6522/2x=2.482/MDD=-0.0249; dd+corr 1x=2.6571/2x=2.4752/MDD=-0.0245.
+
+### Gen 9: `gen9_bear_neutral_risk_fix_rsi` (KEEP_INSIGHT)
+- **Hypothesis**: Causal BTC<MA50 dollar-neutral & vol-cut fix hidden +0.083 net-long bias and protect bear-market capital.
+- **Finding / Attribution**: dollar_neutral (true market-neutral, mean_net=0.0187): M 1x=1.848/MDD=-0.0277; bear_dollar_neutral (BTC<MA50->net=0): M 1x=2.3916/Ret=0.3816/MDD=-0.0273; bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x=2.3063/MDD=-0.0237.
