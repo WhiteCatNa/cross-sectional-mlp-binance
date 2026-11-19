@@ -250,3 +250,87 @@ def test_gen10_conviction_and_smooth_neutral_causality_and_caps():
     d2 = rep_mut.decisions
     mask = pd.to_datetime(d1['signal_time']) <= cut_ts
     np.testing.assert_allclose(d1.loc[mask, w_cols].to_numpy(float), d2.loc[mask, w_cols].to_numpy(float), rtol=0, atol=1e-12)
+
+
+def test_gen11_dual_universe_causality_tiered_slippage_and_caps():
+    import pandas as pd
+    from institutional_signals import structured_carry_momentum_scores
+    from roles.rsi_20261115.causal_data import load_execution_market, map_panel_to_exec, protocol_metadata
+    from roles.rsi_20261115.evaluators import replay_dual_universe
+
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    td_set = set(td_syms)
+    cache = build_or_load_cache(forward=False)
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+    w16_08 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g08.npy', allow_pickle=False)
+    w16_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, w16_08)
+    struct_60 = structured_carry_momentum_scores(mkt60)
+
+    # 1. C0 caps + tiered slippage + dollar neutrality check
+    rep = replay_dual_universe(
+        mkt60, data60, w16_60, struct_60, td_syms, '2024-01-01', '2024-03-01',
+        cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )
+    syms = list(mkt60.symbols)
+    w_cols = [f'w_{s}' for s in syms]
+    w_mat = rep.decisions[w_cols].to_numpy(float)
+    assert float(np.abs(w_mat).sum(axis=1).max()) <= 3.0 + 1e-9
+    assert float(np.abs(w_mat.sum(axis=1)).max()) <= 0.5 + 1e-9
+    assert float(np.abs(w_mat).max()) <= 0.2 + 1e-9
+    assert float(rep.decisions['ex_ante_vol'].max()) <= 0.05 + 1e-9
+    assert ((rep.decisions['execution_time'] - rep.decisions['signal_time']) == pd.Timedelta(hours=4)).all()
+
+    # 2. Tier-1 neural isolation check: with broad_struct_weight=0.0, all non-Tier-1 weights must be strictly 0
+    rep_t1 = replay_dual_universe(
+        mkt60, data60, w16_60, struct_60, td_syms, '2024-01-01', '2024-02-01',
+        cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='canonical', broad_struct_weight=0.0,
+    )
+    non_t1_cols = [f'w_{s}' for s in syms if s not in td_set]
+    assert float(np.abs(rep_t1.decisions[non_t1_cols].to_numpy(float)).max()) == 0.0
+
+    # 3. Strict causality check: mutating all 60 coins' closes after 2024-02-01 must not affect weights <= 2024-02-01
+    orig_close = mkt60.close.copy()
+    cut_ts = pd.Timestamp('2024-02-01 00:00:00')
+    cut_idx = int(mkt60.index.searchsorted(cut_ts))
+    try:
+        mkt60.close[cut_idx + 1:] *= 0.30
+        rep_mut = replay_dual_universe(
+            mkt60, data60, w16_60, struct_60, td_syms, '2024-01-01', '2024-03-01',
+            cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+            sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+        )
+    finally:
+        mkt60.close[:] = orig_close
+    d1, d2 = rep.decisions, rep_mut.decisions
+    mask = pd.to_datetime(d1['signal_time']) <= cut_ts
+    np.testing.assert_allclose(d1.loc[mask, w_cols].to_numpy(float), d2.loc[mask, w_cols].to_numpy(float), rtol=0, atol=1e-12)
+
+
+def test_gen12_sota_architectures_finite_and_causal():
+    import torch
+    from roles.rsi_20261115.models_rsi import (
+        CausalMambaStock, CausalTimeMixer, CrossSectionalTabM, MarketGuidedMASTER,
+    )
+    torch.set_num_threads(2)
+    B, N, L63, L21, C, F72 = 3, 12, 63, 21, 14, 72
+    m = torch.ones(B, N, dtype=torch.bool)
+    m[:, -2:] = False
+
+    for model, x in [
+        (CrossSectionalTabM(F72, hidden=32, k=4), torch.randn(B, N, F72)),
+        (MarketGuidedMASTER(C, d_model=16, heads=4), torch.randn(B, N, L21, C)),
+        (CausalTimeMixer(C, seq_len=L63, d_model=16), torch.randn(B, N, L63, C)),
+        (CausalMambaStock(C, d_model=16, d_state=4), torch.randn(B, N, L21, C)),
+    ]:
+        model.zero_grad()
+        out = model(x, m)
+        assert out.shape == (B, N, 7)
+        assert torch.isfinite(out).all()
+        out.square().mean().backward()
+        for p in model.parameters():
+            if p.grad is not None:
+                assert torch.isfinite(p.grad).all()

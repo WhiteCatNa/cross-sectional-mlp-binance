@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-19T10:57:04.420448+08:00",
+  "gen_id": "gen11_dual_universe_sleeve_rsi",
+  "protocol_sha256": "45dd5ce60470b6a0a4c44fd86f2342b3f19d3d4627f0dad827feb8241bd49c6a",
+  "code_sha256": {
+    "__init__.py": "040009c16af40587370f5d4a2c2c741d5129c84252f146c56f0c389c3ef81d4a",
+    "causal_data.py": "0057e1608ef40f8a54a5ea921db8b27eea29b97cead910cf630e1cedcff38971",
+    "diagnostics.py": "a07727eeab0c97f56a3ad7db47c5d1180a75f6be1484c3369ee7df395e3dbc70",
+    "knowledge_base.py": "63b01dc57a182ec18b62ccb6ed859a422d057fcddd034628a99c33773b841c4c",
+    "registry.py": "c62b03acc0c41c10dec78318f030735eb2e0a0bf7096b6632bf113c8bd3aab33",
+    "evaluators.py": "54bd0e6813eef252e847245313f41690f230a39c1e774b54e2d5d8002d14197c",
+    "models_rsi.py": "21f66e55a933ae3881b8a053f535f3e1f9b064344b4f29a5810f4f19f96e87c0",
+    "rsi_loop.py": "cfb8ac2be0a66863726636a69bba4410fc9f50724709ab10546406d8b6c73045",
+    "test_rsi.py": "5679870023169173e0d3baa91d924128c6d81c4e675c841e8d076dfd72c66bb2"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749"
+}

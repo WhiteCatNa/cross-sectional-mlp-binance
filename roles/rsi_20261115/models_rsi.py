@@ -256,6 +256,257 @@ class CausalCrossTFT(nn.Module):
         return out.reshape(b, n, -1)
 
 
+# ---------------------------------------------------------------- SOTA 2024-2026 Architectures (Gen 12 Benchmark)
+class _BatchEnsembleLinear(nn.Module):
+    """Parameter-efficient BatchEnsemble linear layer (Gorishniy et al., TabM, ICLR 2025)."""
+
+    def __init__(self, d_in: int, d_out: int, k: int = 8):
+        super().__init__()
+        self.k = k
+        self.weight = nn.Parameter(torch.empty(d_out, d_in))
+        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+        self.r = nn.Parameter(torch.ones(k, d_in) + 0.1 * torch.randn(k, d_in))
+        self.s = nn.Parameter(torch.ones(k, d_out) + 0.1 * torch.randn(k, d_out))
+        self.bias = nn.Parameter(torch.zeros(k, d_out))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, K, d_in]
+        h = x * self.r[None, None, :, :]
+        y = F_.linear(h, self.weight)
+        return y * self.s[None, None, :, :] + self.bias[None, None, :, :]
+
+
+class CrossSectionalTabM(nn.Module):
+    """TabM (ICLR 2025): Parameter-Efficient Multi-Head BatchEnsemble Tabular MLP.
+
+    Runs K=8 parallel rank-1 adapted sub-models inside one shared MLP backbone and averages
+    their predictions to slash seed variance & overfitting on low-SNR financial cross-sections.
+    """
+
+    def __init__(self, n_features: int, hidden: int = 48, k: int = 8, dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.k = k
+        self.in_norm = nn.LayerNorm(n_features)
+        self.fc1 = _BatchEnsembleLinear(n_features, hidden, k=k)
+        self.n1 = nn.LayerNorm(hidden)
+        self.fc2 = _BatchEnsembleLinear(hidden, hidden, k=k)
+        self.n2 = nn.LayerNorm(hidden)
+        self.drop = nn.Dropout(dropout)
+        self.head = _BatchEnsembleLinear(hidden, horizon, k=k)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, F], mask: [B, N]
+        x0 = self.in_norm(x).unsqueeze(2).expand(-1, -1, self.k, -1)  # [B, N, K, F]
+        h = self.drop(F_.gelu(self.n1(self.fc1(x0))))
+        h = h + self.drop(F_.gelu(self.n2(self.fc2(h))))
+        preds_k = self.head(h)  # [B, N, K, H]
+        return preds_k.mean(dim=2)
+
+
+class MarketGuidedMASTER(nn.Module):
+    """MASTER-Lite (Li et al., AAAI 2024): Market-Guided Stock Transformer.
+
+    1) Strictly causal Market-Guided Feature Gating: global cross-sectional mean & dispersion
+       vector m_t dynamically rescales input channels via temperature softmax gate g(m_t).
+    2) Intra-Asset Causal Temporal Attention Pooling over recent lookback steps.
+    3) Inter-Asset Cross-Sectional Multi-Head Attention capturing momentary cross-coin lead-lag.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, heads: int = 4, dropout: float = 0.25,
+                 gate_temp: float = 2.0, horizon: int = HORIZON):
+        super().__init__()
+        self.n_channels = n_channels
+        self.gate_temp = float(gate_temp)
+        self.mkt_gate = nn.Sequential(
+            nn.Linear(2 * n_channels, n_channels),
+            nn.GELU(),
+            nn.Linear(n_channels, n_channels),
+        )
+        self.in_proj = nn.Sequential(
+            nn.LayerNorm(n_channels),
+            nn.Linear(n_channels, d_model),
+            nn.GELU(),
+        )
+        # Intra-asset causal temporal attention (last step queries past window)
+        self.t_norm = nn.LayerNorm(d_model)
+        self.t_q = nn.Linear(d_model, d_model)
+        self.t_kv = nn.Linear(d_model, 2 * d_model)
+        self.t_proj = nn.Linear(d_model, d_model)
+        self.t_drop = nn.Dropout(dropout)
+        # Inter-asset cross-sectional attention
+        self.inter_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.out_norm = nn.LayerNorm(d_model)
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        x_last = x[:, :, -1, :]
+        mf = mask.float().unsqueeze(-1)  # [B, N, 1]
+        denom = mf.sum(dim=1, keepdim=True).clamp(min=1.0)
+        mu = (x_last * mf).sum(dim=1, keepdim=True) / denom
+        var = (((x_last - mu) ** 2) * mf).sum(dim=1, keepdim=True) / denom
+        sd = torch.sqrt(var.clamp(min=1e-8))
+        m_vec = torch.cat([mu.squeeze(1), sd.squeeze(1)], dim=-1)  # [B, 2C]
+        # MASTER Market-Guided Feature Gate: sum(g) == C, mean(g) == 1.0
+        g = c * torch.softmax(self.mkt_gate(m_vec) / self.gate_temp, dim=-1)  # [B, C]
+        xg = x * g[:, None, None, :]
+
+        # Intra-asset temporal encoding
+        h_seq = self.in_proj(xg)  # [B, N, L, D]
+        h_n = self.t_norm(h_seq)
+        q = self.t_q(h_n[:, :, -1:, :])  # [B, N, 1, D]
+        kv = self.t_kv(h_n).chunk(2, dim=-1)
+        k_t, v_t = kv[0], kv[1]
+        logits = (q @ k_t.transpose(-1, -2)) / math.sqrt(h_seq.shape[-1])  # [B, N, 1, L]
+        w_t = self.t_drop(torch.softmax(logits, dim=-1))
+        h_intra = h_seq[:, :, -1, :] + self.t_drop(self.t_proj((w_t @ v_t).squeeze(2)))  # [B, N, D]
+
+        # Inter-asset cross-sectional attention
+        h_inter = self.inter_attn(h_intra, mask)
+        return self.head(self.out_norm(h_inter))
+
+
+class CausalTimeMixer(nn.Module):
+    """TimeMixer-Lite (Wang et al., ICLR 2024): Past-Decomposable Multi-Scale Mixing (PDM + FMM).
+
+    Pure O(L) MLP/Linear multi-scale trend/seasonal decomposition across 3 causal temporal scales
+    (fine 21d, medium 21d/3=7, coarse 63d/9=7) with bottom-up seasonal & top-down trend mixing.
+    """
+
+    def __init__(self, n_channels: int, seq_len: int = 63, d_model: int = 32, dropout: float = 0.25,
+                 horizon: int = HORIZON):
+        super().__init__()
+        self.seq_len = seq_len
+        self.n_channels = n_channels
+        # Scale lengths: s0 (last 21d), s1 (63d pooled by 3 -> 21), s2 (63d pooled by 9 -> 7)
+        self.l0 = min(21, seq_len)
+        self.l1 = max(1, seq_len // 3)
+        self.l2 = max(1, seq_len // 9)
+        self.in_norm = nn.LayerNorm(n_channels)
+        # Channel projections per scale
+        self.proj0 = nn.Linear(n_channels, d_model)
+        self.proj1 = nn.Linear(n_channels, d_model)
+        self.proj2 = nn.Linear(n_channels, d_model)
+        # Bottom-up seasonal mixing (s0->s1, s1->s2) & Top-down trend mixing (s2->s1, s1->s0)
+        self.s0_to_s1 = nn.Linear(self.l0, self.l1)
+        self.s1_to_s2 = nn.Linear(self.l1, self.l2)
+        self.t2_to_t1 = nn.Linear(self.l2, self.l1)
+        self.t1_to_t0 = nn.Linear(self.l1, self.l0)
+        # Future-Multipredictor-Mixing (FMM) heads per scale
+        self.fmm0 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.fmm1 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.fmm2 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.tpool0 = nn.Linear(self.l0, 1)
+        self.tpool1 = nn.Linear(self.l1, 1)
+        self.tpool2 = nn.Linear(self.l2, 1)
+
+    @staticmethod
+    def _causal_decomp(z: torch.Tensor, k: int = 5) -> tuple[torch.Tensor, torch.Tensor]:
+        # z: [BN, D, L] -> strictly left-padded causal moving average (zero future leakage!)
+        if z.shape[-1] < 2:
+            return z, torch.zeros_like(z)
+        k_eff = min(k, z.shape[-1])
+        z_pad = F_.pad(z, (k_eff - 1, 0), mode='replicate')
+        trend = F_.avg_pool1d(z_pad, kernel_size=k_eff, stride=1)
+        return trend, z - trend
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C]
+        b, n, seq_l, c = x.shape
+        xn = self.in_norm(x).reshape(b * n, seq_l, c)
+        # Build 3 causal scales aligned at the right end (most recent bar)
+        x0 = xn[:, -self.l0:, :]  # [BN, L0, C]
+        x_t = xn.transpose(1, 2)  # [BN, C, L]
+        x1 = F_.avg_pool1d(x_t[:, :, -self.l1 * 3:], kernel_size=3, stride=3).transpose(1, 2)
+        x2 = F_.avg_pool1d(x_t[:, :, -self.l2 * 9:], kernel_size=9, stride=9).transpose(1, 2)
+
+        h0 = self.proj0(x0).transpose(1, 2)  # [BN, D, L0]
+        h1 = self.proj1(x1).transpose(1, 2)  # [BN, D, L1]
+        h2 = self.proj2(x2).transpose(1, 2)  # [BN, D, L2]
+
+        t0, s0 = self._causal_decomp(h0, k=5)
+        t1, s1 = self._causal_decomp(h1, k=5)
+        t2, s2 = self._causal_decomp(h2, k=3)
+
+        # Bottom-up seasonal mixing
+        s1_m = s1 + F_.gelu(self.s0_to_s1(s0))
+        s2_m = s2 + F_.gelu(self.s1_to_s2(s1_m))
+        # Top-down trend mixing
+        t1_m = t1 + F_.gelu(self.t2_to_t1(t2))
+        t0_m = t0 + F_.gelu(self.t1_to_t0(t1_m))
+
+        y0 = self.fmm0(self.tpool0(t0_m + s0).squeeze(-1))
+        y1 = self.fmm1(self.tpool1(t1_m + s1_m).squeeze(-1))
+        y2 = self.fmm2(self.tpool2(t2 + s2_m).squeeze(-1))
+        return ((y0 + y1 + y2) / 3.0).reshape(b, n, -1)
+
+
+class CausalMambaStock(nn.Module):
+    """MambaStock / StockMamba-Lite (2024-2026 SOTA): Selective State-Space Model (S6) for Crypto Ranking.
+
+    Pure-PyTorch strictly causal input-dependent selective SSM scan:
+      Delta_t = softplus(W_dt u_t),  A = -exp(A_log)
+      h_t = exp(Delta_t * A) * h_{t-1} + Delta_t * B_t * u_t
+      y_t = sum_s(C_t * h_t) + D * u_t
+    Combined with depthwise causal Conv1d (k=4) and SiLU gating branch.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, d_state: int = 8, dropout: float = 0.25,
+                 horizon: int = HORIZON):
+        super().__init__()
+        self.d_model = d_model
+        self.d_state = d_state
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.in_proj = nn.Linear(n_channels, 2 * d_model)  # (u, z) gated branches
+        self.conv1d = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model)
+        self.dt_proj = nn.Linear(d_model, d_model)
+        self.B_proj = nn.Linear(d_model, d_state)
+        self.C_proj = nn.Linear(d_model, d_state)
+        # HiPPO-inspired log-spaced decay rates
+        a_init = torch.log(torch.arange(1, d_state + 1, dtype=torch.float32)).unsqueeze(0).expand(d_model, -1).clone()
+        self.A_log = nn.Parameter(a_init)
+        self.D_skip = nn.Parameter(torch.ones(d_model))
+        self.out_proj = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(d_model, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C]
+        b, n, seq_l, c = x.shape
+        bn = b * n
+        xn = self.in_norm(x).reshape(bn, seq_l, c)
+        uz = self.in_proj(xn)
+        u, z = uz.chunk(2, dim=-1)  # [BN, L, D]
+        # Strictly causal left-padded Conv1d
+        u_c = self.conv1d(F_.pad(u.transpose(1, 2), (3, 0))).transpose(1, 2)
+        u_c = F_.silu(u_c)
+
+        dt = F_.softplus(self.dt_proj(u_c)).clamp(min=1e-4, max=2.0)  # [BN, L, D]
+        B_t = self.B_proj(u_c)  # [BN, L, S]
+        C_t = self.C_proj(u_c)  # [BN, L, S]
+        A = -torch.exp(self.A_log).clamp(max=20.0)  # [D, S]
+
+        # Exact vectorized parallel S6 scan (mathematically identical to sequential recurrence, ~10x faster on CPU):
+        # h_{L-1} = sum_{t=0}^{L-1} exp(sum_{s=t+1}^{L-1} dt_s * A) * (dt_t * u_t * B_t)
+        log_a = dt.unsqueeze(-1) * A[None, None, :, :]  # [BN, L, D, S] <= 0
+        # Suffix cumulative sum strictly after t: suffix[t] = sum_{s=t+1}^{L-1} log_a[s]
+        rev_cs = torch.cumsum(torch.flip(log_a, dims=[1]), dim=1)
+        suffix_incl = torch.flip(rev_cs, dims=[1])
+        suffix_excl = suffix_incl - log_a  # [BN, L, D, S], strictly <= 0
+        decay_to_end = torch.exp(suffix_excl.clamp(min=-30.0))
+        inp = (dt * u_c).unsqueeze(-1) * B_t.unsqueeze(2)  # [BN, L, D, S]
+        h = (decay_to_end * inp).sum(dim=1)  # [BN, D, S]
+        # Read out final causal hidden state gated by SiLU(z_last)
+        y_last = (h * C_t[:, -1, :].unsqueeze(1)).sum(dim=-1) + self.D_skip * u_c[:, -1, :]
+        y_gated = y_last * F_.silu(z[:, -1, :])
+        out = self.out_proj(y_gated)
+        return self.head(out).reshape(b, n, -1)
+
+
 # ---------------------------------------------------------------- Shared Chronological Grid Trainer
 def _prepare_grid_block(raw_grid_x: np.ndarray | None, seq_source_f: np.ndarray | None, seq_len: int,
                         mask: np.ndarray, yz: np.ndarray, targets: np.ndarray, context: int | None,

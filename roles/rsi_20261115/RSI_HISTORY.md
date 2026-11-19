@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-19T10:18:27.503128+08:00
+- **Updated**: 2026-11-19T13:56:28.540495+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -24,6 +24,8 @@
 | 8 | `gen8_risk_throttled_port_rsi` | **KEEP_INSIGHT** | 1.8217 | 1.6992 | 1.7073 / 2.586 / 1.2196 | 2.6571 / 2.6571 | 0.1795 |
 | 9 | `gen9_bear_neutral_risk_fix_rsi` | **KEEP_INSIGHT** | 1.8489 | 1.7425 | 1.4955 / 2.7763 / 1.465 | 2.3916 / 2.3916 | 0.2195 |
 | 10 | `gen10_conviction_smooth_neutral_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.406 / 2.406 | 0.102 |
+| 11 | `gen11_dual_universe_sleeve_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.43 / 2.43 | n/a |
+| 12 | `gen12_sota_architecture_benchmark_rsi` | **KEEP_INSIGHT** | 1.5968 | 1.4763 | 0.0 / 0.0 / 0.0 | 2.4404 / 2.5182 | 0.5915 |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -68,3 +70,11 @@
 ### Gen 10: `gen10_conviction_smooth_neutral_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.
 - **Finding / Attribution**: PN(w16_ms+DualMA+DD_Corr) M 1x=1.9881 (2x=1.8838, MDD=-0.0262, p_vs_w16=0.1020); unhedged_conv_gate=2.5713/2.3761 (MDD=-0.0264); cont_trend_conv_gate=2.406/MDD=-0.0234; cont_trend_no_reinflate=2.3839/MDD=-0.0211/minSub=1.891/TO=24.35x; dn_50_50_no_reinflate=1.9353/MDD=-0.0218.
+
+### Gen 11: `gen11_dual_universe_sleeve_rsi` (KEEP_INSIGHT)
+- **Hypothesis**: Dual-Universe Sleeve Matching (w16@16c + struct@60c, survivorship-free, 9bps non-T1 slip) breaks 2.0+ true dollar-neutral Sharpe & cuts MDD below -1.8%.
+- **Finding / Attribution**: du_20m_dn_conv_gate (TRUE DN, N=30.03): M 1x=2.0843/2x=1.903/MDD=-0.0219/TO=18.92x (p_vs_dn16=0.193); du_20m_dn_no_reinflate: 1x=2.0506/MDD=-0.0176/TO=13.32x; du_20m_dual_ma_no_reinflate: 1x=2.3021/MDD=-0.0186; du_50m_cont_conv_gate: 1x=2.43/2x=2.2524/Ret=0.3593.
+
+### Gen 12: `gen12_sota_architecture_benchmark_rsi` (KEEP_INSIGHT)
+- **Hypothesis**: 2024-2026 SOTA benchmark (TabM ICLR25, MASTER AAAI24, TimeMixer ICLR24, MambaStock 2026 SSM) vs w16/Iter8.
+- **Finding / Attribution**: TimeMixer(ICLR24) best non-TFT SoloPN=1.5968/2x=1.4763 (4.6K params, corrW16=0.837); TabM(ICLR25) best M blend: ContCG=2.4404/MDD=-0.022, 16c DN=1.9997; MambaStock(2026 SSM) lowest corrW16=0.364 -> 16c DN=1.9658 AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); MASTER(AAAI24) SoloPN=0.718 over-parameterized on N=16.
