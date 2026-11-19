@@ -146,18 +146,29 @@ def raw_features(m, t_all: np.ndarray) -> Dict[str, pd.DataFrame]:
 
 def xs_rank(raw: np.ndarray, mask: np.ndarray) -> np.ndarray:
     """[B, N, F] -> 每个时点在 mask 内的币上按特征排名映射到 [-1, 1]（平均秩处理并列）；缺失、不可交易、样本不足 2 个时为 0"""
-    out = np.zeros_like(raw)
-    for b in range(raw.shape[0]):
-        cols = np.flatnonzero(mask[b])
-        if len(cols) < 2:
-            continue
-        x = pd.DataFrame(raw[b, cols])
-        n = x.notna().sum().values
-        r = x.rank(axis=0).values
-        with np.errstate(invalid='ignore', divide='ignore'):
-            z = 2 * (r - 1) / (n - 1) - 1
-        out[b, cols] = np.where(np.isfinite(z), z, 0.0)
-    return out
+    B, N, F = raw.shape
+    if N < 2 or B == 0:
+        return np.zeros_like(raw, dtype=float)
+    row_ok = mask.sum(axis=1) >= 2
+    valid = mask[:, :, None] & ~np.isnan(raw) & row_ok[:, None, None]
+    n = valid.sum(axis=1)
+    w2 = np.where(valid, raw, np.nan).transpose(0, 2, 1).reshape(B * F, N)
+    n2 = n.reshape(B * F)
+    order = np.argsort(w2, axis=1, kind='quicksort')
+    s = np.take_along_axis(w2, order, axis=1)
+    idx = np.arange(N)[None, :]
+    neq = (s[:, 1:] != s[:, :-1]) | np.isnan(s[:, 1:])
+    pad = np.ones((B * F, 1), dtype=bool)
+    first = np.maximum.accumulate(np.where(np.concatenate([pad, neq], axis=1), idx, 0), axis=1)
+    last = np.minimum.accumulate(np.where(np.concatenate([neq, pad], axis=1), idx, N - 1)[:, ::-1], axis=1)[:, ::-1]
+    r_sorted = 1.0 + 0.5 * (first + last)
+    r = np.empty_like(r_sorted)
+    np.put_along_axis(r, order, r_sorted, axis=1)
+    with np.errstate(invalid='ignore', divide='ignore'):
+        z = 2.0 * (r - 1.0) / (n2[:, None] - 1.0) - 1.0
+    v2 = valid.transpose(0, 2, 1).reshape(B * F, N)
+    z = np.where(v2 & (n2[:, None] >= 2) & np.isfinite(z), z, 0.0)
+    return z.reshape(B, F, N).transpose(0, 2, 1)
 
 
 def forward_returns(m, bars: np.ndarray, h_days: int):

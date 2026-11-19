@@ -1,0 +1,21 @@
+{
+  "gen_id": "gen6_causal_cross_tft_rsi",
+  "gen_num": 6,
+  "hypothesis": "Combine TFT low-turnover temporal encoding with zero-init residual CrossCoinAttnBlock on F24_v2 to improve 2024 & 2025S-26A alpha while preserving low MDD.",
+  "spec": {
+    "model": "CausalCrossTFT",
+    "feature_key": "F24_v2",
+    "seq_len": 63,
+    "d_model": 16,
+    "d_var": 8,
+    "heads": 4,
+    "dropout": 0.25,
+    "weight_decay": 0.002,
+    "rank_weight": 0.25,
+    "cost_weight": 150.0,
+    "exec_loss_weight": 0.35,
+    "early_stop": "loss"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

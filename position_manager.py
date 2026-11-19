@@ -87,6 +87,8 @@ def allocate_portfolio(
     price_data: Dict[str, pd.Series] = None,
     top_n_long: int = None,
     top_n_short: int = None,
+    current_positions: Dict[str, float] = None,
+    retain_rank: int = None,
 ) -> Dict[str, float]:
     """组合仓位分配：横截面标准化 -> 多头前 N / 空头后 N -> 动态仓位 -> 总仓位归一化"""
     if top_n_long is None:
@@ -99,6 +101,18 @@ def allocate_portfolio(
 
     long_symbols = [s for s, sig in ranked[:top_n_long] if sig > 0]
     short_symbols = [s for s, sig in ranked[::-1][:top_n_short] if sig < 0 and s not in long_symbols]
+
+    if retain_rank is not None:
+        if retain_rank < max(top_n_long, top_n_short):
+            raise ValueError('retain_rank must cover the entry ranks')
+        held = current_positions or {}
+        def buffered(order, entries, count, direction):
+            retained = [s for s, sig in order[:retain_rank]
+                        if held.get(s, 0) * direction > 0 and sig * direction > 0]
+            # Retain up to the original number of positions; fill vacancies only.
+            return (retained + [s for s in entries if s not in retained])[:count]
+        long_symbols = buffered(ranked, long_symbols, top_n_long, 1)
+        short_symbols = buffered(ranked[::-1], short_symbols, top_n_short, -1)
 
     positions: Dict[str, float] = {}
     for symbol in long_symbols + short_symbols:

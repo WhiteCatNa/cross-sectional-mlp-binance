@@ -1,0 +1,22 @@
+{
+  "gen_id": "gen4_smooth_itrans_rsi",
+  "gen_num": 4,
+  "hypothesis": "Eliminate 1.5x excess turnover of Gen 2 iTransformer via causal EWMA temporal pooling and L2 score-turnover smoothing while preserving 2024 & 2025S-26A alpha.",
+  "spec": {
+    "model": "CausalSmoothITransformer",
+    "feature_key": "F24_v2",
+    "seq_len": 63,
+    "d_model": 32,
+    "heads": 4,
+    "layers": 2,
+    "dropout": 0.3,
+    "weight_decay": 0.003,
+    "rank_weight": 0.3,
+    "cost_weight": 250.0,
+    "smooth_weight": 10.0,
+    "exec_loss_weight": 0.4,
+    "early_stop": "loss"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

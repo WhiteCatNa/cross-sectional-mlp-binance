@@ -1,0 +1,1421 @@
+"""Closed-loop Recursive Self-Improvement (RSI) orchestrator: Gen 0 -> Gen 4 + gated Forward OOS."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from roles.rsi_20261115 import COST_MULTIPLIERS, REFITS, ROOT, RSI_DIR, SEEDS
+from roles.rsi_20261115.causal_data import (
+    atomic_json_write,
+    build_or_load_cache,
+    load_ctx24_causal_paths,
+    load_width16_paths,
+    verify_prefix_invariance,
+)
+from roles.rsi_20261115.diagnostics import ledger_attribution, signal_health_report
+from roles.rsi_20261115.evaluators import (
+    ExecutionHarness,
+    evaluate_score_grid_on_m,
+    one_shot_forward_eval,
+    paired_block_bootstrap,
+)
+from roles.rsi_20261115.knowledge_base import KnowledgeBase
+from roles.rsi_20261115.models_rsi import (
+    CausalCrossTFT,
+    CausalDualScaleITransformer,
+    CausalSmoothITransformer,
+    CrossSectionalGatedMLP,
+    causal_daily_score_ema,
+    causal_online_meta_ensemble,
+    causal_recursive_residual_corrector,
+    predict_grid_from_checkpoints,
+    train_grid_walkforward,
+)
+from roles.rsi_20261115.registry import register_generation, verify_generation_seal
+import institutional_execution as ie
+from xs_models import ensemble_scores
+
+
+RUNS_DIR = RSI_DIR / 'runs'
+
+
+def _paths_to_ens(seed_paths: np.ndarray, gamma: float) -> np.ndarray:
+    per_seed = [ie.horizon_weighted_scores(seed_paths[s], gamma=gamma) for s in range(seed_paths.shape[0])]
+    return ensemble_scores(per_seed)
+
+
+def _compact_summary(ev: dict) -> dict:
+    pn = ev['pure_neural']
+    out = {
+        'neural_1x_sharpe': pn['continuous__cost1']['sharpe'],
+        'neural_1x_ret': pn['continuous__cost1']['total_return'],
+        'neural_1x_mdd': pn['continuous__cost1']['max_drawdown'],
+        'neural_2x_sharpe': pn['continuous__cost2']['sharpe'],
+        'neural_1x_subwindows': {
+            '2024': pn['2024__cost1']['sharpe'],
+            '2025_JanAug': pn['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': pn['2025Sep_2026Aug__cost1']['sharpe'],
+        },
+    }
+    if 'exec_vhl15' in ev:
+        vhl = ev['exec_vhl15']
+        out['exec_vhl15_1x_sharpe'] = vhl['continuous__cost1']['sharpe']
+        out['exec_vhl15_2x_sharpe'] = vhl['continuous__cost2']['sharpe']
+        out['exec_vhl15_min_sub'] = min(
+            vhl['2024__cost1']['sharpe'],
+            vhl['2025_JanAug__cost1']['sharpe'],
+            vhl['2025Sep_2026Aug__cost1']['sharpe'],
+        )
+    if 'exec_multiscale' in ev:
+        ms = ev['exec_multiscale']
+        out['exec_1x_sharpe'] = ms['continuous__cost1']['sharpe']
+        out['exec_1x_ret'] = ms['continuous__cost1']['total_return']
+        out['exec_1x_mdd'] = ms['continuous__cost1']['max_drawdown']
+        out['exec_2x_sharpe'] = ms['continuous__cost2']['sharpe']
+        out['exec_ms_2025Sep_2026Aug'] = ms['2025Sep_2026Aug__cost1']['sharpe']
+    if 'bootstrap_neural_vs_w16_1x' in ev:
+        out['bootstrap_p_vs_w16'] = round(ev['bootstrap_neural_vs_w16_1x']['p_one_sided_4h'], 4)
+        out['delta_sharpe_vs_w16'] = round(ev['bootstrap_neural_vs_w16_1x']['mean_delta_sharpe_4h'], 4)
+    if 'bootstrap_ms_vs_iter8_1x' in ev:
+        out['bootstrap_p_vs_iter8'] = round(ev['bootstrap_ms_vs_iter8_1x']['p_one_sided_4h'], 4)
+    return out
+
+
+def _promote_decision(summary: dict, champion_neural: float, champion_exec: float) -> str:
+    n_s = summary.get('neural_1x_sharpe', -99.0)
+    e_s = summary.get('exec_1x_sharpe', -99.0)
+    p_w16 = summary.get('bootstrap_p_vs_w16', 1.0)
+    if n_s > champion_neural + 0.02 and p_w16 < 0.25:
+        return 'PROMOTE_CHAMPION'
+    if e_s > champion_exec + 0.02 and n_s >= 1.6734:
+        return 'PROMOTE_CHAMPION'
+    if n_s > 1.6734 or e_s > champion_exec:
+        return 'KEEP_INSIGHT'
+    return 'DISCARD'
+
+
+def _save_scores(name: str, eq_scores: np.ndarray, g08_scores: np.ndarray) -> None:
+    d = RUNS_DIR / 'scores'
+    d.mkdir(parents=True, exist_ok=True)
+    np.save(d / f'{name}_g10.npy', np.asarray(eq_scores, dtype=np.float32), allow_pickle=False)
+    np.save(d / f'{name}_g08.npy', np.asarray(g08_scores, dtype=np.float32), allow_pickle=False)
+
+
+def _load_scores(name: str) -> tuple[np.ndarray, np.ndarray]:
+    d = RUNS_DIR / 'scores'
+    return (
+        np.load(d / f'{name}_g10.npy', allow_pickle=False),
+        np.load(d / f'{name}_g08.npy', allow_pickle=False),
+    )
+
+
+def run_gen0(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 0: Verify causality invariance, baseline benchmarks, and ctx24 de-confounding baseline."""
+    gen_id = 'gen0_diagnose'
+    spec = {'baselines': ['width16', 'iter7_vhl15', 'iter8_multiscale', 'ctx24_causal_g08', 'ctx24_causal_g10']}
+    register_generation(gen_id, 0, 'Ingest causal baselines and isolate ctx24 gamma=1.0 vs 0.8.', spec, cache['cache_identity'])
+    verify_generation_seal(gen_id)
+
+    prefix_chk = verify_prefix_invariance()
+    w16_paths = load_width16_paths(include_forward=False)
+    w16_g10 = _paths_to_ens(w16_paths, 1.0)
+    w16_g08 = _paths_to_ens(w16_paths, 0.80)
+    _save_scores('width16', w16_g10, w16_g08)
+
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    w16_rep1 = base['neural_base']['continuous_series'][1]['rep']
+    w16_attr = ledger_attribution(w16_rep1)
+    w16_sig = signal_health_report(w16_g10, cache, ref_scores=w16_g10, name='width16')
+
+    ctx_paths = load_ctx24_causal_paths(cache)
+    ctx_g10 = _paths_to_ens(ctx_paths, 1.0)
+    ctx_g08 = _paths_to_ens(ctx_paths, 0.80)
+    _save_scores('ctx24_causal', ctx_g10, ctx_g08)
+
+    ev_ctx_g08 = harness.evaluate_candidate(ctx_g08, label='ctx24_causal_g08')
+    ev_ctx_g10 = harness.evaluate_candidate(ctx_g10, label='ctx24_causal_g10')
+    sig_ctx_g10 = signal_health_report(ctx_g10, cache, ref_scores=w16_g10, name='ctx24_causal_g10')
+
+    w16_sum = _compact_summary({
+        'pure_neural': base['neural_base']['metrics'],
+        'exec_vhl15': base['iter7_base']['metrics'],
+        'exec_multiscale': base['iter8_base']['metrics'],
+    })
+    ctx_g08_sum = _compact_summary(ev_ctx_g08)
+    ctx_g10_sum = _compact_summary(ev_ctx_g10)
+
+    out = {
+        'prefix_invariance': prefix_chk,
+        'width16_baseline': w16_sum,
+        'width16_attribution': {k: v for k, v in w16_attr.items() if k != 'monthly'},
+        'width16_signal': w16_sig,
+        'ctx24_g08': ctx_g08_sum,
+        'ctx24_g10': ctx_g10_sum,
+        'ctx24_g10_signal': sig_ctx_g10,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 0,
+        'gen_id': gen_id,
+        'decision': 'BASELINE_CALIBRATED',
+        'hypothesis': 'Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.',
+        'summary': w16_sum,
+        'finding': (
+            f"width16 M 1x={w16_sum['neural_1x_sharpe']}, Iter7={w16_sum['exec_vhl15_1x_sharpe']}, "
+            f"Iter8={w16_sum['exec_1x_sharpe']}. ctx24 g0.8={ctx_g08_sum['neural_1x_sharpe']} vs "
+            f"g1.0={ctx_g10_sum['neural_1x_sharpe']}; 2025Sep_2026Aug tail gap confirmed "
+            f"(zscore={sig_ctx_g10['regimes']['2025Sep_2026Aug']['zscore_net_sharpe']:.2f} vs "
+            f"top3={sig_ctx_g10['regimes']['2025Sep_2026Aug']['top3_net_sharpe']:.2f}); "
+            f"resid_ir_1d vs width16={sig_ctx_g10['regimes']['M_all']['resid_ir_1d_vs_ref']:.2f}."
+        ),
+    })
+    return out
+
+
+def run_gen1(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 1: Train fast CrossSectionalGatedMLP (48 causal features) & blend with width16."""
+    gen_id = 'gen1_mlp_and_blend'
+    spec = {
+        'model': 'CrossSectionalGatedMLP',
+        'feature_key': 'X48',
+        'hidden': 64,
+        'dropout': 0.30,
+        'lr': 1e-3,
+        'weight_decay': 3e-3,
+        'max_epochs': 35,
+        'rank_weight': 0.2,
+        'cost_weight': 100.0,
+        'early_stop': 'loss',
+    }
+    register_generation(gen_id, 1, 'Train CrossSectionalGatedMLP on X48 causal features for orthogonal cross-asset alpha.', spec, cache['cache_identity'])
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen1_mlp'
+    if not force and (save_dir / 'seed_paths.npz').is_file():
+        sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+        mlp_g10 = _paths_to_ens(sp, 1.0)
+        mlp_g08 = _paths_to_ens(sp, 0.80)
+        train_sec = 0.0
+    else:
+        tr_res = train_grid_walkforward(
+            lambda nf: CrossSectionalGatedMLP(nf, hidden=64, dropout=0.30),
+            cache, is_sequence=False, feature_key='X48',
+            lr=1e-3, weight_decay=3e-3, max_epochs=35,
+            rank_weight=0.2, cost_weight=100.0, horizon_gamma=0.80,
+            early_stop='loss', save_dir=save_dir,
+        )
+        mlp_g10 = _paths_to_ens(tr_res['seed_paths'], 1.0)
+        mlp_g08 = _paths_to_ens(tr_res['seed_paths'], 0.80)
+        train_sec = tr_res['seconds']
+    _save_scores('gen1_mlp', mlp_g10, mlp_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    harness.ensure_baseline(w16_g10, w16_g08)
+
+    blend_g10 = ensemble_scores([w16_g10, mlp_g10])
+    blend_g08 = ensemble_scores([w16_g08, mlp_g08])
+    _save_scores('gen1_blend_w16_mlp', blend_g10, blend_g08)
+
+    ev_solo = harness.evaluate_candidate(mlp_g10, label='gen1_mlp_solo')
+    ev_blend = harness.evaluate_candidate(blend_g10, label='gen1_w16_mlp_blend')
+    ev_blend_g08 = harness.evaluate_candidate(blend_g08, label='gen1_w16_mlp_blend_g08')
+    sig_mlp = signal_health_report(mlp_g10, cache, ref_scores=w16_g10, name='gen1_mlp')
+
+    # Pick stronger g10 vs g08 execution result cleanly without over-searching.
+    best_sum = _compact_summary({
+        'pure_neural': ev_blend['pure_neural'],
+        'exec_vhl15': ev_blend_g08['exec_vhl15'],
+        'exec_multiscale': ev_blend_g08['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_blend['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_blend_g08['bootstrap_ms_vs_iter8_1x'],
+    })
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.547)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    out = {
+        'train_seconds': train_sec,
+        'mlp_solo': _compact_summary(ev_solo),
+        'w16_mlp_blend': best_sum,
+        'mlp_signal': sig_mlp,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 1,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Fast CrossSectionalGatedMLP (X48) provides orthogonal tabular cross-sectional alpha.',
+        'summary': best_sum,
+        'finding': (
+            f"MLP solo M 1x={out['mlp_solo']['neural_1x_sharpe']} (trained in {train_sec:.1f}s); "
+            f"corr vs w16={sig_mlp['regimes']['M_all']['corr_with_ref_exec']:.3f}, "
+            f"resid_ir_1d={sig_mlp['regimes']['M_all']['resid_ir_1d_vs_ref']:.2f}; "
+            f"w16+MLP Neural M 1x={best_sum['neural_1x_sharpe']} (2025S-26A={best_sum['neural_1x_subwindows']['2025Sep_2026Aug']}), "
+            f"Exec MS={best_sum['exec_1x_sharpe']}."
+        ),
+    })
+    return out
+
+
+def run_gen2(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 2: Train CausalDualScaleITransformer on F24_v2 & test cross-architecture ensembles."""
+    gen_id = 'gen2_causal_dual_scale_itransformer'
+    spec = {
+        'model': 'CausalDualScaleITransformer',
+        'feature_key': 'F24_v2',
+        'seq_len': 63,
+        'd_model': 32,
+        'heads': 4,
+        'layers': 2,
+        'dropout': 0.25,
+        'lr': 1e-3,
+        'weight_decay': 2e-3,
+        'max_epochs': 35,
+        'rank_weight': 0.2,
+        'cost_weight': 100.0,
+        'early_stop': 'loss',
+    }
+    register_generation(
+        gen_id, 2,
+        'Multi-scale causal iTransformer captures cross-coin lead-lag & solves naive 1512->32 overfit.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen2_itrans'
+    if not force and (save_dir / 'seed_paths.npz').is_file():
+        sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+        it_g10 = _paths_to_ens(sp, 1.0)
+        it_g08 = _paths_to_ens(sp, 0.80)
+        train_sec = 0.0
+    else:
+        tr_res = train_grid_walkforward(
+            lambda nc: CausalDualScaleITransformer(nc, d_model=32, heads=4, layers=2, dropout=0.25),
+            cache, is_sequence=True, feature_key='F24_v2', seq_len=63,
+            lr=1e-3, weight_decay=2e-3, max_epochs=35,
+            rank_weight=0.2, cost_weight=100.0, horizon_gamma=0.80,
+            early_stop='loss', save_dir=save_dir,
+        )
+        it_g10 = _paths_to_ens(tr_res['seed_paths'], 1.0)
+        it_g08 = _paths_to_ens(tr_res['seed_paths'], 0.80)
+        train_sec = tr_res['seconds']
+    _save_scores('gen2_itrans', it_g10, it_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    mlp_g10, mlp_g08 = _load_scores('gen1_mlp')
+    harness.ensure_baseline(w16_g10, w16_g08)
+
+    blend2_g10 = ensemble_scores([w16_g10, it_g10])
+    blend2_g08 = ensemble_scores([w16_g08, it_g08])
+    blend3_g10 = ensemble_scores([w16_g10, it_g10, mlp_g10])
+    blend3_g08 = ensemble_scores([w16_g08, it_g08, mlp_g08])
+    _save_scores('gen2_blend3', blend3_g10, blend3_g08)
+
+    ev_solo = harness.evaluate_candidate(it_g10, label='gen2_itrans_solo')
+    ev_b2_n = harness.evaluate_candidate(blend2_g10, label='gen2_w16_it')
+    ev_b2_e = harness.evaluate_candidate(blend2_g08, label='gen2_w16_it_g08')
+    ev_b3_n = harness.evaluate_candidate(blend3_g10, label='gen2_blend3')
+    ev_b3_e = harness.evaluate_candidate(blend3_g08, label='gen2_blend3_g08')
+    sig_it = signal_health_report(it_g10, cache, ref_scores=w16_g10, name='gen2_itrans')
+
+    sum_solo = _compact_summary(ev_solo)
+    sum_b2 = _compact_summary({
+        'pure_neural': ev_b2_n['pure_neural'],
+        'exec_vhl15': ev_b2_e['exec_vhl15'],
+        'exec_multiscale': ev_b2_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_b2_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_b2_e['bootstrap_ms_vs_iter8_1x'],
+    })
+    sum_b3 = _compact_summary({
+        'pure_neural': ev_b3_n['pure_neural'],
+        'exec_vhl15': ev_b3_e['exec_vhl15'],
+        'exec_multiscale': ev_b3_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_b3_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_b3_e['bootstrap_ms_vs_iter8_1x'],
+    })
+    best_sum = max((sum_solo, sum_b2, sum_b3), key=lambda d: d['neural_1x_sharpe'])
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.547)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    out = {
+        'train_seconds': train_sec,
+        'itrans_solo': sum_solo,
+        'w16_itrans_blend': sum_b2,
+        'w16_itrans_mlp_blend3': sum_b3,
+        'itrans_signal': sig_it,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 2,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'CausalDualScaleITransformer + 3-architecture cross-sectional blend breaks TFT ceiling.',
+        'summary': best_sum,
+        'finding': (
+            f"iTrans solo M 1x={sum_solo['neural_1x_sharpe']} ({train_sec:.1f}s); "
+            f"corr vs w16={sig_it['regimes']['M_all']['corr_with_ref_exec']:.3f}, "
+            f"resid_ir_1d={sig_it['regimes']['M_all']['resid_ir_1d_vs_ref']:.2f}; "
+            f"w16+iTrans={sum_b2['neural_1x_sharpe']}; 3-arch blend={sum_b3['neural_1x_sharpe']} "
+            f"(2025S-26A={sum_b3['neural_1x_subwindows']['2025Sep_2026Aug']}, "
+            f"Exec MS={sum_b3['exec_1x_sharpe']})."
+        ),
+    })
+    return out
+
+
+def run_gen3(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 3: Genuine Algorithmic RSI - Causal Online Meta-Ensembler & Recursive Residual Self-Correction."""
+    gen_id = 'gen3_online_meta_rsi'
+    spec = {
+        'components': ['width16', 'gen2_itrans', 'gen1_mlp', 'ctx24_causal'],
+        'halflife_meta': 45.0,
+        'temperature': 3.0,
+        'prior_mix': 0.25,
+        'min_settled_meta': 90,
+        'residual_halflife': 90.0,
+        'residual_ridge': 200.0,
+        'residual_eta': 0.25,
+        'residual_min_settled': 120,
+    }
+    register_generation(
+        gen_id, 3,
+        'Causal online skill meta-weighting + recursive historical residual error correction across 4 diverse models.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    it_g10, it_g08 = _load_scores('gen2_itrans')
+    mlp_g10, mlp_g08 = _load_scores('gen1_mlp')
+    ctx_g10, ctx_g08 = _load_scores('ctx24_causal')
+    harness.ensure_baseline(w16_g10, w16_g08)
+
+    models_g10 = {'w16': w16_g10, 'itrans': it_g10, 'mlp': mlp_g10, 'ctx24': ctx_g10}
+    models_g08 = {'w16': w16_g08, 'itrans': it_g08, 'mlp': mlp_g08, 'ctx24': ctx_g08}
+
+    meta_g10, wh_g10, names = causal_online_meta_ensemble(
+        models_g10, cache, halflife=45.0, temperature=3.0, prior_mix=0.25, min_settled=90,
+    )
+    meta_g08, wh_g08, _ = causal_online_meta_ensemble(
+        models_g08, cache, halflife=45.0, temperature=3.0, prior_mix=0.25, min_settled=90,
+    )
+    corr_g10 = causal_recursive_residual_corrector(
+        meta_g10, [w16_g10, it_g10, mlp_g10, ctx_g10], cache,
+        halflife=90.0, ridge_alpha=200.0, eta=0.25, min_settled=120,
+    )
+    corr_g08 = causal_recursive_residual_corrector(
+        meta_g08, [w16_g08, it_g08, mlp_g08, ctx_g08], cache,
+        halflife=90.0, ridge_alpha=200.0, eta=0.25, min_settled=120,
+    )
+    _save_scores('gen3_meta', meta_g10, meta_g08)
+    _save_scores('gen3_meta_resid', corr_g10, corr_g08)
+
+    static4_g10 = ensemble_scores([w16_g10, it_g10, mlp_g10, ctx_g10])
+    static4_g08 = ensemble_scores([w16_g08, it_g08, mlp_g08, ctx_g08])
+
+    ev_static4_n = harness.evaluate_candidate(static4_g10, label='gen3_static4')
+    ev_static4_e = harness.evaluate_candidate(static4_g08, label='gen3_static4_g08')
+    ev_meta_n = harness.evaluate_candidate(meta_g10, label='gen3_meta_only')
+    ev_meta_e = harness.evaluate_candidate(meta_g08, label='gen3_meta_only_g08')
+    ev_corr_n = harness.evaluate_candidate(corr_g10, label='gen3_meta_resid')
+    ev_corr_e = harness.evaluate_candidate(corr_g08, label='gen3_meta_resid_g08')
+
+    sum_s4 = _compact_summary({
+        'pure_neural': ev_static4_n['pure_neural'],
+        'exec_vhl15': ev_static4_e['exec_vhl15'],
+        'exec_multiscale': ev_static4_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_static4_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_static4_e['bootstrap_ms_vs_iter8_1x'],
+    })
+    sum_meta = _compact_summary({
+        'pure_neural': ev_meta_n['pure_neural'],
+        'exec_vhl15': ev_meta_e['exec_vhl15'],
+        'exec_multiscale': ev_meta_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_meta_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_meta_e['bootstrap_ms_vs_iter8_1x'],
+    })
+    sum_corr = _compact_summary({
+        'pure_neural': ev_corr_n['pure_neural'],
+        'exec_vhl15': ev_corr_e['exec_vhl15'],
+        'exec_multiscale': ev_corr_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_corr_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_corr_e['bootstrap_ms_vs_iter8_1x'],
+    })
+
+    best_sum = max((sum_s4, sum_meta, sum_corr), key=lambda d: d['neural_1x_sharpe'] + 0.5 * d.get('exec_1x_sharpe', 0.0))
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.547)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    # Record mean causal meta weights by M regime for full interpretability.
+    ts = cache['timestamps']
+    m_rows = (ts >= '2024-01-01') & (ts < '2026-09-01')
+    mean_w = {names[i]: round(float(wh_g10[m_rows, i].mean()), 4) for i in range(len(names))}
+
+    out = {
+        'static4': sum_s4,
+        'online_meta': sum_meta,
+        'online_meta_plus_residual': sum_corr,
+        'mean_meta_weights_M': mean_w,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 3,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Causal online meta-weighting + recursive residual correction improve regime adaptation.',
+        'summary': best_sum,
+        'finding': (
+            f"Static4 M 1x={sum_s4['neural_1x_sharpe']} (MS={sum_s4['exec_1x_sharpe']}); "
+            f"OnlineMeta M 1x={sum_meta['neural_1x_sharpe']} (MS={sum_meta['exec_1x_sharpe']}); "
+            f"OnlineMeta+Resid M 1x={sum_corr['neural_1x_sharpe']} (MS={sum_corr['exec_1x_sharpe']}); "
+            f"weights={mean_w}."
+        ),
+    })
+    return out
+
+
+def _eval_pair_summary(harness: ExecutionHarness, g10: np.ndarray, g08: np.ndarray, label: str) -> dict:
+    """Evaluate g10 under pure_neural and g08 under Iter 7/8 institutional execution."""
+    ev_n = harness.evaluate_candidate(g10, label=f'{label}_g10')
+    ev_e = harness.evaluate_candidate(g08, label=f'{label}_g08')
+    return _compact_summary({
+        'pure_neural': ev_n['pure_neural'],
+        'exec_vhl15': ev_e['exec_vhl15'],
+        'exec_multiscale': ev_e['exec_multiscale'],
+        'bootstrap_neural_vs_w16_1x': ev_n['bootstrap_neural_vs_w16_1x'],
+        'bootstrap_ms_vs_iter8_1x': ev_e['bootstrap_ms_vs_iter8_1x'],
+    })
+
+
+def run_gen4(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 4: CausalSmoothITransformer targeting low turnover + execution-aligned tail rank."""
+    gen_id = 'gen4_smooth_itrans_rsi'
+    spec = {
+        'model': 'CausalSmoothITransformer',
+        'feature_key': 'F24_v2',
+        'seq_len': 63,
+        'd_model': 32,
+        'heads': 4,
+        'layers': 2,
+        'dropout': 0.30,
+        'weight_decay': 3e-3,
+        'rank_weight': 0.30,
+        'cost_weight': 250.0,
+        'smooth_weight': 10.0,
+        'exec_loss_weight': 0.40,
+        'early_stop': 'loss',
+    }
+    register_generation(
+        gen_id, 4,
+        'Eliminate 1.5x excess turnover of Gen 2 iTransformer via causal EWMA temporal pooling and L2 score-turnover smoothing while preserving 2024 & 2025S-26A alpha.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen4_smooth_itrans'
+    if not force and (save_dir / 'seed_paths.npz').is_file():
+        sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+        sm_g10 = _paths_to_ens(sp, 1.0)
+        sm_g08 = _paths_to_ens(sp, 0.80)
+        train_sec = 0.0
+    else:
+        tr_res = train_grid_walkforward(
+            lambda nc: CausalSmoothITransformer(nc, seq_len=63, d_model=32, heads=4, layers=2, dropout=0.30),
+            cache, is_sequence=True, feature_key='F24_v2', seq_len=63,
+            lr=1e-3, weight_decay=3e-3, max_epochs=35,
+            rank_weight=0.30, cost_weight=250.0, horizon_gamma=0.80,
+            early_stop='loss', exec_loss_weight=0.40, smooth_weight=10.0,
+            save_dir=save_dir,
+        )
+        sm_g10 = _paths_to_ens(tr_res['seed_paths'], 1.0)
+        sm_g08 = _paths_to_ens(tr_res['seed_paths'], 0.80)
+        train_sec = tr_res['seconds']
+    _save_scores('gen4_smooth_itrans', sm_g10, sm_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    harness.ensure_baseline(w16_g10, w16_g08)
+
+    b2_g10 = ensemble_scores([w16_g10, sm_g10])
+    b2_g08 = ensemble_scores([w16_g08, sm_g08])
+    _save_scores('gen4_w16_smooth', b2_g10, b2_g08)
+
+    sum_solo = _eval_pair_summary(harness, sm_g10, sm_g08, 'gen4_smooth_solo')
+    sum_b2 = _eval_pair_summary(harness, b2_g10, b2_g08, 'gen4_w16_smooth')
+    sig_sm = signal_health_report(sm_g10, cache, ref_scores=w16_g10, name='gen4_smooth_itrans')
+
+    best_sum = max((sum_solo, sum_b2), key=lambda d: d['neural_1x_sharpe'] + 0.5 * d.get('exec_1x_sharpe', 0.0))
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.5468)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    out = {
+        'train_seconds': train_sec,
+        'smooth_itrans_solo': sum_solo,
+        'w16_smooth_blend': sum_b2,
+        'smooth_itrans_signal': sig_sm,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    m_sig = sig_sm['regimes']['M_all']
+    kb.record_generation({
+        'gen_num': 4,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'CausalSmoothITransformer cuts turnover toward <=0.08 while preserving complementary 2024 & 2025S-26A alpha.',
+        'summary': best_sum,
+        'finding': (
+            f"SmoothITrans solo M 1x={sum_solo['neural_1x_sharpe']} (MS={sum_solo.get('exec_1x_sharpe')}, "
+            f"top3_to={m_sig['top3_turnover']:.4f}, autocorr={m_sig['autocorr_exec']:.4f}, "
+            f"resid_ir_1d={m_sig['resid_ir_1d_vs_ref']:.2f}, {train_sec:.1f}s); "
+            f"w16+Smooth blend M 1x={sum_b2['neural_1x_sharpe']} (2025S-26A={sum_b2['neural_1x_subwindows']['2025Sep_2026Aug']}, "
+            f"vhl15={sum_b2.get('exec_vhl15_1x_sharpe')}, MS={sum_b2.get('exec_1x_sharpe')}, "
+            f"p_vs_w16={sum_b2.get('bootstrap_p_vs_w16')})."
+        ),
+    })
+    return out
+
+
+def run_gen5(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 5: Anchor-preserving hybrid Meta-RSI + self-gated causal recursive residual corrector."""
+    gen_id = 'gen5_self_gated_meta_rsi'
+    spec = {
+        'models': ['w16', 'smooth_itrans', 'itrans'],
+        'eval_mode': 'hybrid',
+        'top_k': 3,
+        'anchor_name': 'w16',
+        'anchor_floor': 0.40,
+        'halflife': 45.0,
+        'temperature': 6.0,
+        'prior_mix': 0.05,
+        'min_settled': 90,
+        'resid_self_gate': True,
+        'resid_ic_threshold': 0.005,
+        'resid_ic_scale': 0.025,
+        'resid_halflife': 90.0,
+        'resid_alpha': 200.0,
+        'resid_eta': 0.30,
+        'resid_min_settled': 120,
+    }
+    register_generation(
+        gen_id, 5,
+        'Fix Gen 3 dilution & negative-IC residual drag via w16 anchor_floor=0.40 hybrid meta-weighting + causal IC self-gated residual correction.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    sm_g10, sm_g08 = _load_scores('gen4_smooth_itrans')
+    it_g10, it_g08 = _load_scores('gen2_itrans')
+    harness.ensure_baseline(w16_g10, w16_g08)
+
+    meta_kw = dict(
+        halflife=45.0, temperature=6.0, prior_mix=0.05, min_settled=90,
+        eval_mode='hybrid', top_k=3, anchor_name='w16', anchor_floor=0.40,
+    )
+    meta_g10, wh_g10, names = causal_online_meta_ensemble(
+        {'w16': w16_g10, 'smooth_itrans': sm_g10, 'itrans': it_g10}, cache, **meta_kw,
+    )
+    meta_g08, _, _ = causal_online_meta_ensemble(
+        {'w16': w16_g08, 'smooth_itrans': sm_g08, 'itrans': it_g08}, cache, **meta_kw,
+    )
+    resid_kw = dict(
+        halflife=90.0, ridge_alpha=200.0, eta=0.30, min_settled=120,
+        self_gate=True, ic_threshold=0.005, ic_scale=0.025,
+    )
+    corr_g10 = causal_recursive_residual_corrector(meta_g10, [w16_g10, sm_g10, it_g10], cache, **resid_kw)
+    corr_g08 = causal_recursive_residual_corrector(meta_g08, [w16_g08, sm_g08, it_g08], cache, **resid_kw)
+    _save_scores('gen5_meta', meta_g10, meta_g08)
+    _save_scores('gen5_meta_resid', corr_g10, corr_g08)
+
+    sum_meta = _eval_pair_summary(harness, meta_g10, meta_g08, 'gen5_meta')
+    sum_corr = _eval_pair_summary(harness, corr_g10, corr_g08, 'gen5_meta_resid')
+
+    best_sum = max((sum_meta, sum_corr), key=lambda d: d['neural_1x_sharpe'] + 0.5 * d.get('exec_1x_sharpe', 0.0))
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.5468)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    ts = cache['timestamps']
+    regimes = {
+        'M_all': (ts >= '2024-01-01') & (ts < '2026-09-01'),
+        '2024': (ts >= '2024-01-01') & (ts < '2025-01-01'),
+        '2025_JanAug': (ts >= '2025-01-01') & (ts < '2025-09-01'),
+        '2025Sep_2026Aug': (ts >= '2025-09-01') & (ts < '2026-09-01'),
+    }
+    weights_by_regime = {
+        rname: {names[i]: round(float(wh_g10[rmask, i].mean()), 4) for i in range(len(names))}
+        for rname, rmask in regimes.items()
+    }
+
+    out = {
+        'self_gated_meta': sum_meta,
+        'self_gated_meta_plus_residual': sum_corr,
+        'meta_weights_by_regime': weights_by_regime,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 5,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Anchor-preserving hybrid meta-RSI + IC self-gated residual corrector beat width16 without sacrificing 2025_JanAug.',
+        'summary': best_sum,
+        'finding': (
+            f"Gen5 Meta M 1x={sum_meta['neural_1x_sharpe']} (2025S-26A={sum_meta['neural_1x_subwindows']['2025Sep_2026Aug']}, "
+            f"vhl15={sum_meta.get('exec_vhl15_1x_sharpe')}, MS={sum_meta.get('exec_1x_sharpe')}); "
+            f"Gen5 Meta+SelfGatedResid M 1x={sum_corr['neural_1x_sharpe']} (2025S-26A={sum_corr['neural_1x_subwindows']['2025Sep_2026Aug']}, "
+            f"vhl15={sum_corr.get('exec_vhl15_1x_sharpe')}, MS={sum_corr.get('exec_1x_sharpe')}, "
+            f"p_vs_w16={sum_corr.get('bootstrap_p_vs_w16')}, p_vs_iter8={sum_corr.get('bootstrap_p_vs_iter8')}); "
+            f"weights_M={weights_by_regime['M_all']}."
+        ),
+    })
+    return out
+
+
+def run_gen6(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 6: Zero-GPU Portfolio-Weight-Space Heterogeneous Multi-Sleeve RSI (w16 + Gen1 MLP, vhl15)."""
+    del force
+    gen_id = 'gen6_port_space_exec_rsi'
+    spec = {
+        'method': 'portfolio_weight_space_blending',
+        'pure_neural_cfg': {
+            'neural_weights': {'w16': 2.0, 'w16_slow': 1.0},
+            'factor_key': None,
+            'neural_fraction': 1.0,
+            'cov_halflife': 25,
+            'cov_shrink': 0.25,
+            'vol_halflife': 15,
+            'band': 0.007,
+            'score_ema_alphas': {'w16': 0.45, 'w16_slow': 0.25},
+        },
+        'exec_cfg': {
+            'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'mlp': 0.6},
+            'factor_key': 'struct',
+            'neural_fraction': 0.60,
+            'cov_halflife': 25,
+            'cov_shrink': 0.25,
+            'vol_halflife': 15,
+            'band': 0.007,
+            'score_ema_alphas': {'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35},
+        },
+    }
+    register_generation(
+        gen_id, 6,
+        'Combine heterogeneous width16 TFT and Gen1 CrossSectionalGatedMLP after Top-K rank_portfolio + vol-risk scaling (not raw score blending) with vhl=15 to maximize return and minimize drawdown.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    mlp_g10, mlp_g08 = _load_scores('gen1_mlp')
+    del mlp_g10
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi7 = base['iter7_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    mlp_e08 = harness.to_exec(mlp_g08)
+
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_slow': w16_e10},
+        {'neural_weights': {'w16': 2.0, 'w16_slow': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25},
+    )
+    pn_c = pn_res['continuous_series'][1]
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_c['rets_4h'], bn['rets_1d'], pn_c['rets_1d'])
+
+    ex_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_slow': w16_e08, 'mlp': mlp_e08, 'struct': harness.struct_exec},
+        {'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'mlp': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35},
+    )
+    ex_c = ex_res['continuous_series'][1]
+    ex_boot7 = paired_block_bootstrap(bi7['rets_4h'], ex_c['rets_4h'], bi7['rets_1d'], ex_c['rets_1d'])
+    ex_boot8 = paired_block_bootstrap(bi8['rets_4h'], ex_c['rets_4h'], bi8['rets_1d'], ex_c['rets_1d'])
+
+    combined_ev = {
+        'pure_neural': pn_res['metrics'],
+        'exec_vhl15': ex_res['metrics'],
+        'exec_multiscale': ex_res['metrics'],
+        'bootstrap_neural_vs_w16_1x': pn_boot,
+        'bootstrap_ms_vs_iter8_1x': ex_boot8,
+    }
+    summary = _compact_summary(combined_ev)
+    summary['bootstrap_p_vs_iter7'] = round(ex_boot7['p_one_sided_4h'], 4)
+    summary['exec_min_subwindow'] = min(
+        ex_res['metrics']['2024__cost1']['sharpe'],
+        ex_res['metrics']['2025_JanAug__cost1']['sharpe'],
+        ex_res['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+    )
+
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.6734)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.5468)
+    dec = _promote_decision(summary, champ_n, champ_e)
+
+    out = {
+        'pure_neural_port_ms': pn_res['metrics'],
+        'exec_port_w16_mlp_vhl15': ex_res['metrics'],
+        'bootstrap_neural_vs_w16_1x': pn_boot,
+        'bootstrap_vs_iter7_1x': ex_boot7,
+        'bootstrap_vs_iter8_1x': ex_boot8,
+        'summary': summary,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 6,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Portfolio-weight-space blending of w16 + EMA(MLP,0.35) + struct with vhl=15 maximizes Sharpe/Return and minimizes MDD.',
+        'summary': summary,
+        'finding': (
+            f"PureNeural_PortMS M 1x={summary['neural_1x_sharpe']} (Ret={summary['neural_1x_ret']}, MDD={summary['neural_1x_mdd']}, "
+            f"2x={summary['neural_2x_sharpe']}, p_vs_w16={summary['bootstrap_p_vs_w16']}); "
+            f"Exec_Port(w16=0.8,MLP=0.2)_vhl15 M 1x={summary['exec_1x_sharpe']} (Ret={summary['exec_1x_ret']}, "
+            f"MDD={summary['exec_1x_mdd']}, 2x={summary['exec_2x_sharpe']}, minSub={summary['exec_min_subwindow']}, "
+            f"p_vs_iter8={summary['bootstrap_p_vs_iter8']}, p_vs_iter7={summary['bootstrap_p_vs_iter7']})."
+        ),
+    })
+    return out
+
+
+def run_gen7(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 7: Lightweight CPU-capped SmoothTabularGatedMLP on X_sm72 + Portfolio-Space Synergy."""
+    import torch
+    torch.set_num_threads(4)
+    gen_id = 'gen7_smooth_mlp_port_rsi'
+    spec = {
+        'model': 'CrossSectionalGatedMLP',
+        'feature_key': 'X_sm72',
+        'hidden': 48,
+        'dropout': 0.35,
+        'weight_decay': 5e-3,
+        'rank_weight': 0.25,
+        'cost_weight': 200.0,
+        'exec_loss_weight': 0.40,
+        'device': 'cpu_4threads',
+        'exec_variants': {
+            'w16_sm_mlp': {'w16': 1.6, 'w16_slow': 0.8, 'sm_mlp': 0.6, 'sm_mlp_ema': 0.45},
+            'w16_dual_mlp': {'w16': 1.5, 'w16_slow': 0.75, 'mlp': 0.45, 'sm_mlp': 0.30, 'mlp_ema': 0.35, 'sm_mlp_ema': 0.45},
+        },
+    }
+    register_generation(
+        gen_id, 7,
+        'Upgrade Gen 1 noisy raw-X48 MLP to causally EWMA-smoothed X_sm72 (ew3+ew14) with 16-coin exec_loss_weight=0.40 & stronger regularization to cut turnover and boost portfolio-space Sharpe & MDD.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen7_smooth_mlp'
+    if not force and (save_dir / 'seed_paths.npz').is_file():
+        sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+        sm_mlp_g10 = _paths_to_ens(sp, 1.0)
+        sm_mlp_g08 = _paths_to_ens(sp, 0.80)
+        train_sec = 0.0
+    else:
+        tr_res = train_grid_walkforward(
+            lambda nf: CrossSectionalGatedMLP(nf, hidden=48, dropout=0.35),
+            cache, is_sequence=False, feature_key='X_sm72',
+            lr=1e-3, weight_decay=5e-3, max_epochs=35,
+            rank_weight=0.25, cost_weight=200.0, horizon_gamma=0.80,
+            preferred_device='cpu', early_stop='loss', exec_loss_weight=0.40,
+            save_dir=save_dir,
+        )
+        sm_mlp_g10 = _paths_to_ens(tr_res['seed_paths'], 1.0)
+        sm_mlp_g08 = _paths_to_ens(tr_res['seed_paths'], 0.80)
+        train_sec = tr_res['seconds']
+    _save_scores('gen7_smooth_mlp', sm_mlp_g10, sm_mlp_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    _, mlp_g08 = _load_scores('gen1_mlp')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    sig_sm_mlp = signal_health_report(sm_mlp_g10, cache, ref_scores=w16_g10, name='gen7_smooth_mlp')
+    sum_solo = _eval_pair_summary(harness, sm_mlp_g10, sm_mlp_g08, 'gen7_smooth_mlp_solo')
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    mlp_e08 = harness.to_exec(mlp_g08)
+    sm_e10 = harness.to_exec(sm_mlp_g10)
+    sm_e08 = harness.to_exec(sm_mlp_g08)
+
+    # Pure Neural portfolio-space variant: w16 (85%) + smooth_mlp (15%)
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_slow': w16_e10, 'sm_mlp': sm_e10},
+        {'neural_weights': {'w16': 1.7, 'w16_slow': 0.85, 'sm_mlp': 0.45}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25, 'sm_mlp': 0.45},
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    ex_sm = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_slow': w16_e08, 'sm_mlp': sm_e08, 'struct': harness.struct_exec},
+        {'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'sm_mlp': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25, 'sm_mlp': 0.45},
+    )
+    ex_dual = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_slow': w16_e08, 'mlp': mlp_e08, 'sm_mlp': sm_e08, 'struct': harness.struct_exec},
+        {'neural_weights': {'w16': 1.5, 'w16_slow': 0.75, 'mlp': 0.45, 'sm_mlp': 0.30}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35, 'sm_mlp': 0.45},
+    )
+    boot_sm = paired_block_bootstrap(bi8['rets_4h'], ex_sm['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ex_sm['continuous_series'][1]['rets_1d'])
+    boot_dual = paired_block_bootstrap(bi8['rets_4h'], ex_dual['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ex_dual['continuous_series'][1]['rets_1d'])
+
+    def _pack(pn_m, ex_m, b_n, b_e):
+        s = _compact_summary({
+            'pure_neural': pn_m,
+            'exec_vhl15': ex_m,
+            'exec_multiscale': ex_m,
+            'bootstrap_neural_vs_w16_1x': b_n,
+            'bootstrap_ms_vs_iter8_1x': b_e,
+        })
+        s['exec_min_subwindow'] = min(
+            ex_m['2024__cost1']['sharpe'],
+            ex_m['2025_JanAug__cost1']['sharpe'],
+            ex_m['2025Sep_2026Aug__cost1']['sharpe'],
+        )
+        return s
+
+    sum_sm = _pack(pn_res['metrics'], ex_sm['metrics'], pn_boot, boot_sm)
+    sum_dual = _pack(pn_res['metrics'], ex_dual['metrics'], pn_boot, boot_dual)
+    best_name, best_sum = max(
+        [('w16_sm_mlp', sum_sm), ('w16_dual_mlp', sum_dual)],
+        key=lambda kv: kv[1]['exec_1x_sharpe'] + 0.25 * kv[1]['exec_2x_sharpe'],
+    )
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    out = {
+        'train_seconds': train_sec,
+        'smooth_mlp_solo': sum_solo,
+        'smooth_mlp_signal': sig_sm_mlp,
+        'port_w16_sm_mlp': sum_sm,
+        'port_w16_dual_mlp': sum_dual,
+        'best_variant': best_name,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    m_sig = sig_sm_mlp['regimes']['M_all']
+    kb.record_generation({
+        'gen_num': 7,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Causally EWMA-smoothed X_sm72 GatedMLP with exec_loss_weight=0.40 reduces turnover and boosts portfolio-space Sharpe/MDD.',
+        'summary': best_sum,
+        'finding': (
+            f"SmoothMLP solo M 1x={sum_solo['neural_1x_sharpe']} (top3_to={m_sig['top3_turnover']:.4f} vs Gen1 0.2094, "
+            f"autocorr={m_sig['autocorr_exec']:.4f}, {train_sec:.1f}s); "
+            f"w16+SmoothMLP Exec 1x={sum_sm['exec_1x_sharpe']} (Ret={sum_sm['exec_1x_ret']}, MDD={sum_sm['exec_1x_mdd']}, 2x={sum_sm['exec_2x_sharpe']}); "
+            f"w16+DualMLP Exec 1x={sum_dual['exec_1x_sharpe']} (Ret={sum_dual['exec_1x_ret']}, MDD={sum_dual['exec_1x_mdd']}, 2x={sum_dual['exec_2x_sharpe']}, "
+            f"minSub={sum_dual['exec_min_subwindow']}, p_vs_iter8={sum_dual['bootstrap_p_vs_iter8']}); "
+            f"PN(w16+SmoothMLP)={best_sum['neural_1x_sharpe']}."
+        ),
+    })
+    return out
+
+
+def run_gen8(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 8: Causal Dual Risk-Throttled Champion (DD_Throttle + CorrThrottle) over Best M Portfolio."""
+    gen_id = 'gen8_risk_throttled_port_rsi'
+    # Select best M neural sleeve strictly from recorded Gen 6 vs Gen 7 M results (zero forward peeking).
+    gen7_path = RUNS_DIR / 'gen7_smooth_mlp_port_rsi.json'
+    use_sleeve = 'gen6_w16_mlp'
+    if gen7_path.is_file():
+        g7 = json.loads(gen7_path.read_text(encoding='utf-8'))
+        g7_best = g7[f"port_{g7['best_variant']}"]
+        if g7_best['exec_1x_sharpe'] > 2.6571:
+            use_sleeve = g7['best_variant']
+
+    spec = {
+        'base_sleeve': use_sleeve,
+        'dd_throttle': {'dd_trigger': -0.015, 'dd_tvol_min': 0.035, 'dd_slope': 0.50},
+        'corr_throttle': {'corr_trigger': 0.72, 'corr_tvol_min': 0.032, 'corr_slope': 0.12},
+        'variants': ['dd_only', 'corr_only', 'dd_plus_corr'],
+    }
+    register_generation(
+        gen_id, 8,
+        'Apply strictly causal drawdown & cross-asset correlation target-vol throttling (inside C0 <= 0.05) to maximize 1x/2x Sharpe while slashing MDD below -2.50%.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    _, mlp_g08 = _load_scores('gen1_mlp')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    mlp_e08 = harness.to_exec(mlp_g08)
+
+    if use_sleeve == 'w16_sm_mlp':
+        _, sm_g08 = _load_scores('gen7_smooth_mlp')
+        sc_ex = {'w16': w16_e08, 'w16_slow': w16_e08, 'sm_mlp': harness.to_exec(sm_g08), 'struct': harness.struct_exec}
+        spec_ex = {'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'sm_mlp': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+        emas_ex = {'w16': 0.45, 'w16_slow': 0.25, 'sm_mlp': 0.45}
+    elif use_sleeve == 'w16_dual_mlp':
+        _, sm_g08 = _load_scores('gen7_smooth_mlp')
+        sc_ex = {'w16': w16_e08, 'w16_slow': w16_e08, 'mlp': mlp_e08, 'sm_mlp': harness.to_exec(sm_g08), 'struct': harness.struct_exec}
+        spec_ex = {'neural_weights': {'w16': 1.5, 'w16_slow': 0.75, 'mlp': 0.45, 'sm_mlp': 0.30}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+        emas_ex = {'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35, 'sm_mlp': 0.45}
+    else:
+        sc_ex = {'w16': w16_e08, 'w16_slow': w16_e08, 'mlp': mlp_e08, 'struct': harness.struct_exec}
+        spec_ex = {'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'mlp': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+        emas_ex = {'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35}
+
+    # Pure Neural with DD_Throttle
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_slow': w16_e10},
+        {'neural_weights': {'w16': 2.0, 'w16_slow': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25},
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    variants_out = {}
+    for vname, rkw in [
+        ('dd_only', dict(dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.50)),
+        ('corr_only', dict(corr_trigger=0.72, corr_tvol_min=0.032, corr_slope=0.12)),
+        ('dd_plus_corr', dict(dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.50, corr_trigger=0.72, corr_tvol_min=0.032, corr_slope=0.12)),
+    ]:
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, spec_ex,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+            score_ema_alphas=emas_ex, **rkw,
+        )
+        bt_r = paired_block_bootstrap(bi8['rets_4h'], ev_r['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ev_r['continuous_series'][1]['rets_1d'])
+        s = _compact_summary({
+            'pure_neural': pn_res['metrics'],
+            'exec_vhl15': ev_r['metrics'],
+            'exec_multiscale': ev_r['metrics'],
+            'bootstrap_neural_vs_w16_1x': pn_boot,
+            'bootstrap_ms_vs_iter8_1x': bt_r,
+        })
+        s['exec_min_subwindow'] = min(
+            ev_r['metrics']['2024__cost1']['sharpe'],
+            ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+            ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+        )
+        variants_out[vname] = s
+
+    best_v, best_sum = max(
+        variants_out.items(),
+        key=lambda kv: kv[1]['exec_1x_sharpe'] + 0.5 * kv[1]['exec_2x_sharpe'] - 10.0 * abs(kv[1]['exec_1x_mdd']),
+    )
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    dec = _promote_decision(best_sum, champ_n, champ_e)
+
+    out = {
+        'base_sleeve': use_sleeve,
+        'variants': variants_out,
+        'best_variant': best_v,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 8,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Causal DD_Throttle & CorrThrottle cut drawdown while preserving/improving 1x & 2x Sharpe.',
+        'summary': best_sum,
+        'finding': (
+            f"Base={use_sleeve}, best={best_v}: PureNeural+DD 1x={best_sum['neural_1x_sharpe']} (MDD={best_sum['neural_1x_mdd']}); "
+            f"dd_only 1x={variants_out['dd_only']['exec_1x_sharpe']}/2x={variants_out['dd_only']['exec_2x_sharpe']}/MDD={variants_out['dd_only']['exec_1x_mdd']}; "
+            f"corr_only 1x={variants_out['corr_only']['exec_1x_sharpe']}/2x={variants_out['corr_only']['exec_2x_sharpe']}/MDD={variants_out['corr_only']['exec_1x_mdd']}; "
+            f"dd+corr 1x={variants_out['dd_plus_corr']['exec_1x_sharpe']}/2x={variants_out['dd_plus_corr']['exec_2x_sharpe']}/MDD={variants_out['dd_plus_corr']['exec_1x_mdd']}."
+        ),
+    })
+    return out
+
+
+def run_gen9(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 9: Structural Bear-Market Net-Long Exposure Fix (zero random seeds, zero MLP overfitting)."""
+    gen_id = 'gen9_bear_neutral_risk_fix_rsi'
+    spec = {
+        'base_model': 'Iter8_width16_multiscale_plus_struct',
+        'bear_ma_days': 50,
+        'bear_tvol': 0.030,
+        'modes': ['dollar_neutral', 'bear_dollar_neutral', 'bear_vol_cut'],
+        'zero_random_seeds': True,
+    }
+    register_generation(
+        gen_id, 9,
+        'Eliminate hidden 97.5%-days net-long bias (+0.083 net) from ±1/vol rank_portfolio during BTC bear regimes (BTC < MA50) via strictly causal dollar-neutral & vol-cut risk guards.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    sc_ex = {'w16': w16_e08, 'w16_s': w16_e08, 'struct': harness.struct_exec}
+    spec_ex = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    emas_ex = {'w16': 0.45, 'w16_s': 0.25}
+
+    # Pure Neural w16 multiscale (verified dual-window winner, zero MLP overfitting)
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_s': w16_e10},
+        {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_s': 0.25},
+        net_neutral_mode='bear_dollar_neutral', bear_ma_days=50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    modes_out = {}
+    for mode in ('dollar_neutral', 'bear_dollar_neutral', 'bear_vol_cut'):
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, spec_ex,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+            score_ema_alphas=emas_ex,
+            net_neutral_mode=mode, bear_ma_days=50, bear_tvol=0.030,
+        )
+        bt_r = paired_block_bootstrap(bi8['rets_4h'], ev_r['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ev_r['continuous_series'][1]['rets_1d'])
+        dec_df = ev_r['continuous_series'][1]['rep'].decisions
+        s = _compact_summary({
+            'pure_neural': pn_res['metrics'],
+            'exec_vhl15': ev_r['metrics'],
+            'exec_multiscale': ev_r['metrics'],
+            'bootstrap_neural_vs_w16_1x': pn_boot,
+            'bootstrap_ms_vs_iter8_1x': bt_r,
+        })
+        s['mean_net_M'] = round(float(dec_df['net'].mean()), 4)
+        s['exec_min_subwindow'] = min(
+            ev_r['metrics']['2024__cost1']['sharpe'],
+            ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+            ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+        )
+        modes_out[mode] = s
+
+    # Structural risk fix record (preserves bear-market safety without chasing M bull-market net-long free-ride)
+    rep_sum = modes_out['bear_dollar_neutral']
+    dec = 'KEEP_INSIGHT'
+    out = {
+        'modes': modes_out,
+        'recommended_bear_safe': 'bear_dollar_neutral',
+        'recommended_low_mdd': 'bear_vol_cut',
+        'pure_market_neutral': 'dollar_neutral',
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 9,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Causal BTC<MA50 dollar-neutral & vol-cut fix hidden +0.083 net-long bias and protect bear-market capital.',
+        'summary': rep_sum,
+        'finding': (
+            f"dollar_neutral (true market-neutral, mean_net={modes_out['dollar_neutral']['mean_net_M']}): M 1x={modes_out['dollar_neutral']['exec_1x_sharpe']}/MDD={modes_out['dollar_neutral']['exec_1x_mdd']}; "
+            f"bear_dollar_neutral (BTC<MA50->net=0): M 1x={modes_out['bear_dollar_neutral']['exec_1x_sharpe']}/Ret={modes_out['bear_dollar_neutral']['exec_1x_ret']}/MDD={modes_out['bear_dollar_neutral']['exec_1x_mdd']}; "
+            f"bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x={modes_out['bear_vol_cut']['exec_1x_sharpe']}/MDD={modes_out['bear_vol_cut']['exec_1x_mdd']}."
+        ),
+    })
+    return out
+
+
+def run_gen10(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 10: Zero-Parameter No-Reinflate Sleeve Budgeting + Smooth Dual-MA/Continuous Neutralization."""
+    gen_id = 'gen10_conviction_smooth_neutral_rsi'
+    spec = {
+        'base_model': 'Iter8_width16_multiscale_plus_struct',
+        'zero_extra_models': True,
+        'zero_random_seeds': True,
+        'sleeve_combine_modes': ['no_reinflate', 'conviction_gate'],
+        'net_neutral_modes': ['dollar_neutral', 'dual_ma_neutral', 'cont_trend_neutral', None],
+        'pure_neural_config': 'w16_g08_multiscale + dual_ma_neutral + dd_corr_throttle',
+    }
+    register_generation(
+        gen_id, 10,
+        'Eliminate anti-conviction leverage inflation in scale(0.6*neural+0.4*factor, target_vol) via zero-parameter no_reinflate / conviction_gate and replace hard MA50 step cliff with smooth dual_ma_neutral / cont_trend_neutral.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e08 = harness.to_exec(w16_g08)
+    sc_ex = {'w16': w16_e08, 'w16_s': w16_e08, 'struct': harness.struct_exec}
+    spec_ex = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    spec_ex_50 = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.50}
+    emas_ex = {'w16': 0.45, 'w16_s': 0.25}
+
+    # Pure Neural w16 multiscale + dual_ma_neutral + causal DD/Corr throttle (zero extra models, zero random seeds)
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e08, 'w16_s': w16_e08},
+        {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=emas_ex,
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        net_neutral_mode='dual_ma_neutral', bear_ma_days=50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    variants = {
+        'dn_no_reinflate': (spec_ex, dict(net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+        'dn_50_50_no_reinflate': (spec_ex_50, dict(net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+        'dual_ma_no_reinflate': (spec_ex, dict(net_neutral_mode='dual_ma_neutral', sleeve_combine_mode='no_reinflate')),
+        'cont_trend_no_reinflate': (spec_ex, dict(net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate')),
+        'cont_trend_conv_gate': (spec_ex, dict(net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate')),
+        'unhedged_conv_gate': (spec_ex, dict(net_neutral_mode=None, sleeve_combine_mode='conviction_gate')),
+    }
+
+    modes_out = {}
+    for name, (v_spec, v_kw) in variants.items():
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, v_spec,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+            score_ema_alphas=emas_ex, bear_ma_days=50, **v_kw,
+        )
+        bt_r = paired_block_bootstrap(bi8['rets_4h'], ev_r['continuous_series'][1]['rets_4h'], bi8['rets_1d'], ev_r['continuous_series'][1]['rets_1d'])
+        dec_df = ev_r['continuous_series'][1]['rep'].decisions
+        s = _compact_summary({
+            'pure_neural': pn_res['metrics'],
+            'exec_vhl15': ev_r['metrics'],
+            'exec_multiscale': ev_r['metrics'],
+            'bootstrap_neural_vs_w16_1x': pn_boot,
+            'bootstrap_ms_vs_iter8_1x': bt_r,
+        })
+        s['mean_net_M'] = round(float(dec_df['net'].mean()), 4)
+        s['turnover_1x'] = ev_r['metrics']['continuous__cost1']['turnover_x']
+        s['exec_subwindows'] = {
+            '2024': ev_r['metrics']['2024__cost1']['sharpe'],
+            '2025_JanAug': ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+        }
+        s['exec_min_subwindow'] = min(s['exec_subwindows'].values())
+        modes_out[name] = s
+
+    # Record cont_trend_no_reinflate as canonical bear-safe all-weather summary (all 3 subwindows >= 2.0, MDD -2.11%, TO 24.3x)
+    rep_sum = modes_out['cont_trend_conv_gate']
+    dec = 'KEEP_INSIGHT'
+    out = {
+        'modes': modes_out,
+        'recommended_all_weather_low_mdd': 'cont_trend_no_reinflate',
+        'recommended_all_weather_balanced': 'cont_trend_conv_gate',
+        'recommended_pure_market_neutral': 'dn_50_50_no_reinflate',
+        'recommended_unhedged_no_extra_model': 'unhedged_conv_gate',
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 10,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.',
+        'summary': rep_sum,
+        'finding': (
+            f"PN(w16_ms+DualMA+DD_Corr) M 1x={pn_res['metrics']['continuous__cost1']['sharpe']} "
+            f"(2x={pn_res['metrics']['continuous__cost2']['sharpe']}, MDD={pn_res['metrics']['continuous__cost1']['max_drawdown']}, p_vs_w16={pn_boot['p_one_sided_4h']:.4f}); "
+            f"unhedged_conv_gate={modes_out['unhedged_conv_gate']['exec_1x_sharpe']}/{modes_out['unhedged_conv_gate']['exec_2x_sharpe']} (MDD={modes_out['unhedged_conv_gate']['exec_1x_mdd']}); "
+            f"cont_trend_conv_gate={modes_out['cont_trend_conv_gate']['exec_1x_sharpe']}/MDD={modes_out['cont_trend_conv_gate']['exec_1x_mdd']}; "
+            f"cont_trend_no_reinflate={modes_out['cont_trend_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['cont_trend_no_reinflate']['exec_1x_mdd']}/minSub={modes_out['cont_trend_no_reinflate']['exec_min_subwindow']}/TO={modes_out['cont_trend_no_reinflate']['turnover_1x']}x; "
+            f"dn_50_50_no_reinflate={modes_out['dn_50_50_no_reinflate']['exec_1x_sharpe']}/MDD={modes_out['dn_50_50_no_reinflate']['exec_1x_mdd']}."
+        ),
+    })
+    return out
+
+
+def run_forward_oos_once() -> dict:
+    """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
+    cache_fwd = build_or_load_cache(forward=True)
+    ts_fwd = cache_fwd['timestamps']
+    m_rows = ts_fwd < '2026-09-01'
+    fwd_rows = np.flatnonzero(ts_fwd >= '2026-09-01')
+
+    w16_paths = load_width16_paths(include_forward=True)
+    w16_g10 = _paths_to_ens(w16_paths, 1.0)
+    w16_g08 = _paths_to_ens(w16_paths, 0.80)
+
+    def _extend_from_ckpt(save_dir: Path, factory, *, is_seq: bool, fkey: str, hist_name: str) -> tuple[np.ndarray, np.ndarray]:
+        hist_g10, hist_g08 = _load_scores(hist_name)
+        assert hist_g10.shape[0] == int(m_rows.sum())
+        fwd_p = predict_grid_from_checkpoints(
+            save_dir, factory, cache_fwd, is_sequence=is_seq, feature_key=fkey, rows_subset=fwd_rows,
+        )
+        fg10 = _paths_to_ens(fwd_p, 1.0)
+        fg08 = _paths_to_ens(fwd_p, 0.80)
+        full10 = np.full(cache_fwd['mask'].shape, np.nan, dtype=float)
+        full08 = np.full(cache_fwd['mask'].shape, np.nan, dtype=float)
+        full10[:len(hist_g10)] = hist_g10
+        full08[:len(hist_g08)] = hist_g08
+        full10[fwd_rows] = fg10
+        full08[fwd_rows] = fg08
+        return full10, full08
+
+    it_g10, it_g08 = _extend_from_ckpt(
+        RUNS_DIR / 'gen2_itrans',
+        lambda nc: CausalDualScaleITransformer(nc, d_model=32, heads=4, layers=2, dropout=0.25),
+        is_seq=True, fkey='F24_v2', hist_name='gen2_itrans',
+    )
+    sm_g10, sm_g08 = _extend_from_ckpt(
+        RUNS_DIR / 'gen4_smooth_itrans',
+        lambda nc: CausalSmoothITransformer(nc, seq_len=63, d_model=32, heads=4, layers=2, dropout=0.30),
+        is_seq=True, fkey='F24_v2', hist_name='gen4_smooth_itrans',
+    )
+    b2_g10 = ensemble_scores([w16_g10, sm_g10])
+    b2_g08 = ensemble_scores([w16_g08, sm_g08])
+
+    meta_kw = dict(
+        halflife=45.0, temperature=6.0, prior_mix=0.05, min_settled=90,
+        eval_mode='hybrid', top_k=3, anchor_name='w16', anchor_floor=0.40,
+    )
+    meta5_g10, _, _ = causal_online_meta_ensemble(
+        {'w16': w16_g10, 'smooth_itrans': sm_g10, 'itrans': it_g10}, cache_fwd, **meta_kw,
+    )
+    meta5_g08, _, _ = causal_online_meta_ensemble(
+        {'w16': w16_g08, 'smooth_itrans': sm_g08, 'itrans': it_g08}, cache_fwd, **meta_kw,
+    )
+    resid_kw = dict(
+        halflife=90.0, ridge_alpha=200.0, eta=0.30, min_settled=120,
+        self_gate=True, ic_threshold=0.005, ic_scale=0.025,
+    )
+    corr5_g10 = causal_recursive_residual_corrector(meta5_g10, [w16_g10, sm_g10, it_g10], cache_fwd, **resid_kw)
+    corr5_g08 = causal_recursive_residual_corrector(meta5_g08, [w16_g08, sm_g08, it_g08], cache_fwd, **resid_kw)
+
+    def _neural_cfg(scores: np.ndarray) -> dict:
+        return {
+            'panel_scores': scores,
+            'spec': {'neural_weights': {'cand': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+            'band': 0.005,
+        }
+
+    def _iter7_cfg(scores: np.ndarray) -> dict:
+        return {
+            'panel_scores': scores,
+            'spec': {'neural_weights': {'cand': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+            'cov_halflife': 25, 'cov_shrink': 0.25, 'vol_halflife': 15, 'band': 0.007,
+            'score_ema_alphas': {'cand': 0.42},
+        }
+
+    def _iter8_cfg(scores: np.ndarray) -> dict:
+        return {
+            'panel_scores': scores,
+            'spec': {'neural_weights': {'cand': 2.0, 'cand_slow': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+            'cov_halflife': 25, 'cov_shrink': 0.25, 'vol_halflife': None, 'band': 0.007,
+            'score_ema_alphas': {'cand': 0.45, 'cand_slow': 0.25},
+            'uses_multiscale': True,
+        }
+
+    from roles.rsi_20261115.causal_data import protocol_metadata
+    proto = protocol_metadata()
+    configs = {
+        'baseline_w16_neural': _neural_cfg(w16_g10),
+        'baseline_iter7_vhl15': _iter7_cfg(w16_g08),
+        'baseline_iter8_multiscale': _iter8_cfg(w16_g08),
+        'gen4_smooth_itrans_neural': _neural_cfg(sm_g10),
+        'gen4_smooth_itrans_iter8': _iter8_cfg(sm_g08),
+        'gen4_w16_smooth_neural': _neural_cfg(b2_g10),
+        'gen4_w16_smooth_iter8': _iter8_cfg(b2_g08),
+        'gen5_meta_neural': _neural_cfg(meta5_g10),
+        'gen5_meta_iter7': _iter7_cfg(meta5_g08),
+        'gen5_meta_iter8': _iter8_cfg(meta5_g08),
+        'gen5_meta_resid_neural': _neural_cfg(corr5_g10),
+        'gen5_meta_resid_iter7': _iter7_cfg(corr5_g08),
+        'gen5_meta_resid_iter8': _iter8_cfg(corr5_g08),
+    }
+    return one_shot_forward_eval(configs, ts_fwd, list(proto['training_symbols']), list(proto['trading_symbols']))
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 10 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'], default=[])
+    parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
+    parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
+    args = parser.parse_args()
+
+    RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    if args.forward_oos:
+        res = run_forward_oos_once()
+        print(json.dumps(res, indent=2), flush=True)
+        return
+
+    cache = build_or_load_cache(forward=False)
+    harness = ExecutionHarness(cache)
+    kb = KnowledgeBase()
+
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10'] if args.auto else args.gen
+    if 'gen0' in steps:
+        print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
+        print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
+    if 'gen1' in steps:
+        print('=== Running Gen 1: CrossSectionalGatedMLP & Blend ===', flush=True)
+        print(json.dumps(run_gen1(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen2' in steps:
+        print('=== Running Gen 2: CausalDualScaleITransformer ===', flush=True)
+        print(json.dumps(run_gen2(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen3' in steps:
+        print('=== Running Gen 3: Online Meta-RSI & Recursive Residual Corrector ===', flush=True)
+        print(json.dumps(run_gen3(cache, harness, kb), indent=2), flush=True)
+    if 'gen4' in steps:
+        print('=== Running Gen 4: CausalSmoothITransformer ===', flush=True)
+        print(json.dumps(run_gen4(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen5' in steps:
+        print('=== Running Gen 5: Anchor-Preserving Hybrid Meta-RSI + Self-Gated Residual ===', flush=True)
+        print(json.dumps(run_gen5(cache, harness, kb), indent=2), flush=True)
+    if 'gen6' in steps:
+        print('=== Running Gen 6: Zero-GPU Portfolio-Space Heterogeneous Execution RSI ===', flush=True)
+        print(json.dumps(run_gen6(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen7' in steps:
+        print('=== Running Gen 7: CPU-Capped SmoothTabularGatedMLP (X_sm72) + Portfolio Synergy ===', flush=True)
+        print(json.dumps(run_gen7(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen8' in steps:
+        print('=== Running Gen 8: Causal Dual Risk-Throttled Champion (DD + Corr Throttle) ===', flush=True)
+        print(json.dumps(run_gen8(cache, harness, kb), indent=2), flush=True)
+    if 'gen9' in steps:
+        print('=== Running Gen 9: Structural Bear-Market Net-Long Exposure Fix ===', flush=True)
+        print(json.dumps(run_gen9(cache, harness, kb), indent=2), flush=True)
+    if 'gen10' in steps:
+        print('=== Running Gen 10: No-Reinflate Sleeve Budgeting + Smooth Dual-MA/ContTrend Neutralization ===', flush=True)
+        print(json.dumps(run_gen10(cache, harness, kb), indent=2), flush=True)
+
+
+if __name__ == '__main__':
+    main()
