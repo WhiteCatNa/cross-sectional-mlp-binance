@@ -1,0 +1,16 @@
+# Large reproducible caches, raw score arrays, checkpoints, and temp logs
+cache_m/
+cache_fwd/
+cache_forward/
+runs/scores/
+runs/gen1_mlp/
+runs/gen2_itrans/
+runs/gen4_smooth_itrans/
+runs/gen7_smooth_mlp/
+*.npy
+*.npz
+*.pt
+*.pth
+*.log
+.*.json.*
+__pycache__/

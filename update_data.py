@@ -11,6 +11,7 @@
 """
 import argparse
 import io
+import json
 import shutil
 import threading
 import time
@@ -36,6 +37,42 @@ STALE_DAYS = 10
 
 
 _local = threading.local()
+
+# P3 (2026-11-15): every calendar day whose daily zip could not be fetched is recorded instead
+# of being silently skipped, so a one-off 5xx/network failure cannot be frozen into data_live.
+_MISSING: list[dict] = []
+_MISSING_LOCK = threading.Lock()
+
+
+def _record_missing(kind: str, sym: str, day, reason: str) -> None:
+    with _MISSING_LOCK:
+        _MISSING.append({'kind': kind, 'symbol': sym, 'day': str(pd.Timestamp(day).date()), 'reason': reason})
+
+
+def _fetch_daily(url: str, attempts: int = 3):
+    """Fetch one daily zip with retries. Returns (bytes|None, status).
+
+    404 means the file is legitimately absent (before listing / not yet published), which is not
+    an error. Anything else that survives the retries is reported as failed and recorded.
+    """
+    last = 'unknown'
+    for i in range(attempts):
+        r = _get(url, retries=2)
+        if r is None:
+            last = 'request_failed'
+        elif r.status_code == 404:
+            return None, 'absent'
+        elif r.status_code == 200:
+            try:
+                with zipfile.ZipFile(io.BytesIO(r.content)) as z:
+                    return z.read(z.namelist()[0]), 'ok'
+            except zipfile.BadZipFile as exc:
+                last = f'bad_zip:{exc}'
+        else:
+            last = f'http_{r.status_code}'
+        if i + 1 < attempts:
+            time.sleep(1.0 * (i + 1))
+    return None, f'failed:{last}'
 
 
 def _get(url, params=None, retries=4):
@@ -63,11 +100,11 @@ def update_klines(sym: str, today: pd.Timestamp, ref: pd.Timestamp) -> int:
         return 0  # 比全体数据的最后时间早 STALE_DAYS 天以上截止：已下架
     new = []
     for d in pd.date_range(last.normalize(), today - pd.Timedelta(days=1), freq="D"):
-        r = _get(f"{DAILY}/{sym}/{INTERVAL}/{sym}-{INTERVAL}-{d:%Y-%m-%d}.zip")
-        if r is None or r.status_code != 200:
-            continue
-        with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-            new.append(_read_csv(z.read(z.namelist()[0]), KCOLS))
+        raw, status = _fetch_daily(f"{DAILY}/{sym}/{INTERVAL}/{sym}-{INTERVAL}-{d:%Y-%m-%d}.zip")
+        if status == 'ok':
+            new.append(_read_csv(raw, KCOLS))
+        elif status != 'absent':
+            _record_missing('klines', sym, d, status)
     new += _recent_klines(sym, max([int(k["open_time"].max())] + [int(x["open_time"].max()) for x in new]))
     if not new:
         return 0
@@ -102,11 +139,9 @@ def _recent_klines(sym: str, last_open_ms: int) -> list:
 
 def _daily_zip(url: str):
     """下载一个每日 zip 并返回其中唯一文件的内容；不存在（尚未发布）或失败时返回 None"""
-    r = _get(url)
-    if r is None or r.status_code != 200:
-        return None
-    with zipfile.ZipFile(io.BytesIO(r.content)) as z:
-        return z.read(z.namelist()[0])
+    data, status = _fetch_daily(url)
+    _local.last_status = status
+    return data
 
 
 def _append_daily(f: Path, today: pd.Timestamp, ref: pd.Timestamp, url_of, parse, fetch=_daily_zip) -> int:
@@ -122,7 +157,10 @@ def _append_daily(f: Path, today: pd.Timestamp, ref: pd.Timestamp, url_of, parse
     new = []
     for d in pd.date_range(last.normalize(), today - pd.Timedelta(days=1), freq="D"):
         raw = fetch(url_of(d))
-        if raw is not None:
+        if raw is None:
+            _record_missing(f.name.split('_')[1].split('.')[0], f.name.split('_')[0], d,
+                            getattr(_local, 'last_status', 'absent_or_failed'))
+        else:
             df = parse(raw)
             if len(df):
                 new.append(df[old.columns])
@@ -218,6 +256,13 @@ def main():
             print(f"{s}: +{nk} 根 K 线, +{nf} 条资金费, +{npr} 根溢价指数, +{nm} 个持仓量 4h 桶")
     skipped = [s for s, nk, nf, *_ in results if not nk and not nf]
     print(f"更新 {len(syms) - len(skipped)} 个合约；无新数据/已下架 {len(skipped)} 个: {skipped}")
+    report = {'generated_at': pd.Timestamp.now('UTC').isoformat(), 'missing_count': len(_MISSING),
+              'kinds': {k: sum(1 for m in _MISSING if m['kind'] == k) for k in ('klines', 'premium', 'metrics4h')},
+              'missing': _MISSING}
+    (DST / '_missing_days.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    if _MISSING:
+        print(f"警告：有 {len(_MISSING)} 个每日文件未能获取，已记录到 {DST / '_missing_days.json'}；"
+              f"下次运行会重试这些日子（不会永久跳过）")
 
 
 if __name__ == "__main__":

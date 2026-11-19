@@ -1,0 +1,25 @@
+{
+  "gen_id": "gen8_risk_throttled_port_rsi",
+  "gen_num": 8,
+  "hypothesis": "Apply strictly causal drawdown & cross-asset correlation target-vol throttling (inside C0 <= 0.05) to maximize 1x/2x Sharpe while slashing MDD below -2.50%.",
+  "spec": {
+    "base_sleeve": "gen6_w16_mlp",
+    "dd_throttle": {
+      "dd_trigger": -0.015,
+      "dd_tvol_min": 0.035,
+      "dd_slope": 0.5
+    },
+    "corr_throttle": {
+      "corr_trigger": 0.72,
+      "corr_tvol_min": 0.032,
+      "corr_slope": 0.12
+    },
+    "variants": [
+      "dd_only",
+      "corr_only",
+      "dd_plus_corr"
+    ]
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

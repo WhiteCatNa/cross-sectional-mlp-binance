@@ -1,0 +1,34 @@
+{
+  "gen_id": "gen7_smooth_mlp_port_rsi",
+  "gen_num": 7,
+  "hypothesis": "Upgrade Gen 1 noisy raw-X48 MLP to causally EWMA-smoothed X_sm72 (ew3+ew14) with 16-coin exec_loss_weight=0.40 & stronger regularization to cut turnover and boost portfolio-space Sharpe & MDD.",
+  "spec": {
+    "model": "CrossSectionalGatedMLP",
+    "feature_key": "X_sm72",
+    "hidden": 48,
+    "dropout": 0.35,
+    "weight_decay": 0.005,
+    "rank_weight": 0.25,
+    "cost_weight": 200.0,
+    "exec_loss_weight": 0.4,
+    "device": "cpu_4threads",
+    "exec_variants": {
+      "w16_sm_mlp": {
+        "w16": 1.6,
+        "w16_slow": 0.8,
+        "sm_mlp": 0.6,
+        "sm_mlp_ema": 0.45
+      },
+      "w16_dual_mlp": {
+        "w16": 1.5,
+        "w16_slow": 0.75,
+        "mlp": 0.45,
+        "sm_mlp": 0.3,
+        "mlp_ema": 0.35,
+        "sm_mlp_ema": 0.45
+      }
+    }
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

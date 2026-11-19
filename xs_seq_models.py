@@ -78,6 +78,29 @@ class VariableSelection(nn.Module):
         return (w.unsqueeze(-1) * h).sum(dim=-2), w
 
 
+class BottleneckVariableSelection(nn.Module):
+    """瓶颈式变量选择网络：将每个输入通道先嵌入到低维瓶颈 d_var（d_var <= d_out），
+    避免宽度提升时 VSN 参数量按 m * d_out^2 爆炸导致小样本过拟合；
+    可选接收外部宏观状态上下文 context [..., d_context] 共同决定变量选择权重。"""
+
+    def __init__(self, m: int, d_var: int, d_out: int, dropout: float, d_context: int = 0):
+        super().__init__()
+        self.d_context = d_context
+        self.emb_w = nn.Parameter(torch.randn(m, d_var) * 0.1)
+        self.emb_b = nn.Parameter(torch.zeros(m, d_var))
+        self.grns = nn.ModuleList([GRN(d_var, d_var, d_out, dropout) for _ in range(m)])
+        self.weights = GRN(m * d_var + d_context, d_var, m, dropout)
+
+    def forward(self, x, context=None):
+        e = x.unsqueeze(-1) * self.emb_w + self.emb_b                      # [..., m, d_var]
+        flat = e.flatten(-2)
+        if self.d_context > 0 and context is not None:
+            flat = torch.cat([flat, context], dim=-1)
+        w = torch.softmax(self.weights(flat), dim=-1)                      # [..., m]
+        h = torch.stack([g(e[..., j, :]) for j, g in enumerate(self.grns)], dim=-2)
+        return (w.unsqueeze(-1) * h).sum(dim=-2), w
+
+
 class InterpretableMHA(nn.Module):
     """TFT 的可解释多头注意力：各头的 query/key 独立、value 共享，各头输出取平均后再线性映射"""
 
@@ -216,6 +239,62 @@ class TFT(nn.Module):
         q2 = self.dec2(e, q + self.pred_emb(q1.unsqueeze(-1)), state)
         k = CASCADE_SPLIT
         return {'pred': torch.cat([q1[:, :k], q2[:, k:]], dim=1), 'q1': q1, 'q2': q2, 'vsn_weights': w}
+
+
+class ContextConditionedTFT(nn.Module):
+    """宏观上下文条件化 + 瓶颈变量选择 TFT（Lim et al. 2021 标准 Static/Regime Conditioning 形式）：
+    将横截面广播的 4 个全市场宏观特征（默认下标 18..21）从单币通道中分离，
+    经 ctx_grn 编码后：
+    1) 作为 BottleneckVariableSelection 的外部上下文调控因子权重；
+    2) 用决策步宏观状态初始化编码器 LSTM 隐状态 (h0, c0) 并偏置解码查询。"""
+
+    def __init__(self, n_in: int, H: int = HORIZON, d: int = D_MODEL, heads: int = HEADS,
+                 dropout: float = DROPOUT, d_var: int = 8, context_indices=None, n_nodes: int = 60):
+        super().__init__()
+        self.n_in, self.n_nodes = n_in, n_nodes
+        if context_indices is None:
+            if n_in < 22:
+                raise ValueError(
+                    f'ContextConditionedTFT requires n_in >= 22 for default context_indices (18..21), got n_in={n_in}; '
+                    'pass explicit context_indices=() to disable context conditioning'
+                )
+            context_indices = (18, 19, 20, 21)
+        ctx_set = set(context_indices)
+        self.context_indices = tuple(context_indices)
+        self.coin_indices = tuple(i for i in range(n_in) if i not in ctx_set)
+        n_ctx = len(self.context_indices)
+        n_coin = len(self.coin_indices)
+        self.has_context = n_ctx > 0
+        if self.has_context:
+            self.ctx_grn = GRN(n_ctx, d, d, dropout)
+            self.init_h = GRN(d, d, d, dropout)
+            self.init_c = GRN(d, d, d, dropout)
+            self.ctx_dec = nn.Linear(d, d)
+        self.vsn = BottleneckVariableSelection(
+            n_coin, d_var, d, dropout, d_context=d if self.has_context else 0
+        )
+        self.enc = nn.LSTM(d, d, batch_first=True)
+        self.post_enc = GateAddNorm(d, d, dropout)
+        self.h_emb = nn.Parameter(torch.randn(H, d) * 0.1)
+        self.dec1 = TemporalDecoder(d, heads, dropout)
+
+    def forward(self, x, day_idx=None, coin_idx=None, n_days=None):
+        if self.has_context:
+            x_coin = x[..., self.coin_indices]
+            x_ctx = x[..., self.context_indices]
+            ctx_step = self.ctx_grn(x_ctx)
+            xi, w = self.vsn(x_coin, context=ctx_step)
+            c_static = ctx_step[:, -1, :]
+            init_state = (self.init_h(c_static).unsqueeze(0), self.init_c(c_static).unsqueeze(0))
+            e, state = self.enc(xi, init_state)
+            e = self.post_enc(e, xi)
+            q = self.h_emb.expand(x.shape[0], -1, -1) + self.ctx_dec(c_static).unsqueeze(1)
+        else:
+            xi, w = self.vsn(x)
+            e, state = self.enc(xi)
+            e = self.post_enc(e, xi)
+            q = self.h_emb.expand(x.shape[0], -1, -1)
+        return {'pred': self.dec1(e, q, state), 'vsn_weights': w}
 
 
 # ---------------------------------------------------------------- 原版 Stecformer（Autoformer 部件）
@@ -390,15 +469,18 @@ class Stecformer(nn.Module):
         return {'pred': torch.cat([q1[:, :k], q2[:, k:]], dim=1), 'q1': q1, 'q2': q2}
 
 
-def build(kind: str, n_in: int, n_nodes: int) -> nn.Module:
+def build(kind: str, n_in: int, n_nodes: int, *, d: int = D_MODEL, heads: int = HEADS,
+          dropout: float = DROPOUT, d_var: int = 8) -> nn.Module:
     if kind == 'lstm_s2s':
-        return LSTMSeq2Seq(n_in)
+        return LSTMSeq2Seq(n_in, d=d, dropout=dropout)
     if kind == 'tft':
-        return TFT(n_in, n_nodes=n_nodes)
+        return TFT(n_in, d=d, heads=heads, dropout=dropout, n_nodes=n_nodes)
+    if kind == 'tft_ctx_bn':
+        return ContextConditionedTFT(n_in, d=d, heads=heads, dropout=dropout, d_var=d_var, n_nodes=n_nodes)
     if kind == 'stec_tft':
-        return TFT(n_in, stec=True, n_nodes=n_nodes)
+        return TFT(n_in, d=d, heads=heads, dropout=dropout, stec=True, n_nodes=n_nodes)
     if kind == 'stecformer':
-        return Stecformer(n_in, n_nodes=n_nodes)
+        return Stecformer(n_in, d=d, heads=heads, dropout=dropout, n_nodes=n_nodes)
     raise ValueError(kind)
 
 
@@ -409,7 +491,8 @@ def n_params(model: nn.Module) -> int:
 # ---------------------------------------------------------------- 损失与训练
 def masked_mse(pred, y, ok):
     okf = ok.float()
-    return ((pred - torch.nan_to_num(y)) ** 2 * okf).sum() / okf.sum().clamp(min=1.0)
+    diff = torch.where(ok, pred - torch.nan_to_num(y, nan=0.0, posinf=0.0, neginf=0.0), torch.zeros_like(pred))
+    return (diff * diff).sum() / okf.sum().clamp(min=1.0)
 
 
 def loss_fn(kind: str, out: dict, y, ok):

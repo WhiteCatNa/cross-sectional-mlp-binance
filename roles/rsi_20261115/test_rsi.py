@@ -1,0 +1,175 @@
+"""Contract, causality, MPS, and Pandas-3 verification tests for the RSI engine."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+
+from roles.rsi_20261115 import ROOT
+from roles.rsi_20261115.causal_data import CausalDynamicMarket, build_or_load_cache, verify_prefix_invariance
+from roles.rsi_20261115.diagnostics import signal_health_report
+from roles.rsi_20261115.knowledge_base import KnowledgeBase
+from roles.rsi_20261115.models_rsi import (
+    CausalCrossTFT,
+    CausalDualScaleITransformer,
+    CausalSmoothITransformer,
+    CrossSectionalGatedMLP,
+    causal_daily_score_ema,
+    causal_ewma_3d,
+    causal_online_meta_ensemble,
+    causal_recursive_residual_corrector,
+)
+from roles.rsi_20261115.registry import register_generation, verify_generation_seal
+
+
+def test_causal_market_enforces_lag2_and_prefix_invariance():
+    with pytest.raises(ValueError, match='extras_lag_days=2'):
+        CausalDynamicMarket(['BTCUSDT', 'ETHUSDT'], data_dir=ROOT / 'data', extras=True, extras_lag_days=0)
+    res = verify_prefix_invariance()
+    assert res['status'] == 'passed'
+    assert len(res['checks']) == 2
+
+
+def test_cache_and_strict_future_perturbation_invariance():
+    cache = build_or_load_cache(forward=False)
+    T, N, _ = cache['F24_v2'].shape
+    rng = np.random.default_rng(7)
+    s1 = rng.normal(size=(T, N))
+    s2 = rng.normal(size=(T, N))
+    t_cut = 1350  # Well inside M after >120 settled days.
+
+    # Original causal run.
+    b_orig, w_orig, _ = causal_online_meta_ensemble({'m1': s1, 'm2': s2}, cache, min_settled=60)
+    c_orig = causal_recursive_residual_corrector(b_orig, [s1, s2], cache, min_settled=60)
+
+    # Perturb everything strictly not yet settled at t_cut:
+    # Any u with label_end1[u] > ts[t_cut] or label_end7[u] > ts[t_cut], plus features >= t_cut + 1.
+    ts_cut = int(cache['timestamps_ns'][t_cut])
+    unsettled_1 = cache['label_end1_ns'] > ts_cut
+    unsettled_7 = cache['label_end7_ns'] > ts_cut
+
+    f24_pert = np.array(cache['F24_v2'], copy=True)
+    f24_pert[t_cut + 1:] = 9.0
+    fwd1_pert = np.array(cache['fwd1'], copy=True)
+    fwd1_pert[unsettled_1] = -0.99
+    fwd7_pert = np.array(cache['fwd7'], copy=True)
+    fwd7_pert[unsettled_7] = 5.0
+    yz_pert = np.array(cache['Yz'], copy=True)
+    yz_pert[unsettled_7] = -3.0
+
+    cache_pert = dict(cache)
+    cache_pert.update({'F24_v2': f24_pert, 'fwd1': fwd1_pert, 'fwd7': fwd7_pert, 'Yz': yz_pert})
+    s1_p = s1.copy()
+    s2_p = s2.copy()
+    s1_p[t_cut + 1:] = 4.0
+    s2_p[t_cut + 1:] = -4.0
+
+    b_pert, w_pert, _ = causal_online_meta_ensemble({'m1': s1_p, 'm2': s2_p}, cache_pert, min_settled=60)
+    c_pert = causal_recursive_residual_corrector(b_pert, [s1_p, s2_p], cache_pert, min_settled=60)
+
+    assert np.array_equal(w_orig[:t_cut + 1], w_pert[:t_cut + 1])
+    assert np.array_equal(b_orig[:t_cut + 1], b_pert[:t_cut + 1], equal_nan=True)
+    assert np.array_equal(c_orig[:t_cut + 1], c_pert[:t_cut + 1], equal_nan=True)
+
+    # Verify hybrid top-k + anchor mode and self-gated corrector invariance too.
+    bh_orig, wh_orig, _ = causal_online_meta_ensemble(
+        {'m1': s1, 'm2': s2}, cache, min_settled=60, eval_mode='hybrid', anchor_name='m1', anchor_floor=0.4,
+    )
+    ch_orig = causal_recursive_residual_corrector(bh_orig, [s1, s2], cache, min_settled=60, self_gate=True)
+    bh_pert, wh_pert, _ = causal_online_meta_ensemble(
+        {'m1': s1_p, 'm2': s2_p}, cache_pert, min_settled=60, eval_mode='hybrid', anchor_name='m1', anchor_floor=0.4,
+    )
+    ch_pert = causal_recursive_residual_corrector(bh_pert, [s1_p, s2_p], cache_pert, min_settled=60, self_gate=True)
+    assert np.array_equal(wh_orig[:t_cut + 1], wh_pert[:t_cut + 1])
+    assert np.array_equal(bh_orig[:t_cut + 1], bh_pert[:t_cut + 1], equal_nan=True)
+    assert np.array_equal(ch_orig[:t_cut + 1], ch_pert[:t_cut + 1], equal_nan=True)
+
+
+def test_rsi_models_forward_backward_on_active_device():
+    dev = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    B, N, L, C = 8, 60, 63, 24
+    x = torch.randn(B, N, L, C, device=dev)
+    m = torch.ones(B, N, dtype=torch.bool, device=dev)
+    m[:, -5:] = False
+
+    itrans = CausalDualScaleITransformer(C, d_model=32, heads=4, layers=2).to(dev)
+    out = itrans(x, m)
+    assert out.shape == (B, N, 7)
+    assert torch.isfinite(out).all()
+    out.square().mean().backward()
+
+    # Zero-variance constant sequences (e.g. forward-filled) must still yield finite gradients.
+    itrans.zero_grad()
+    x_const = torch.zeros(B, N, L, C, device=dev)
+    out_c = itrans(x_const, m)
+    out_c.square().mean().backward()
+    for p in itrans.parameters():
+        if p.grad is not None:
+            assert torch.isfinite(p.grad).all()
+
+    mlp = CrossSectionalGatedMLP(48, hidden=64).to(dev)
+    xm = torch.randn(B, N, 48, device=dev)
+    out_m = mlp(xm, m)
+    assert out_m.shape == (B, N, 7)
+    assert torch.isfinite(out_m).all()
+    out_m.square().mean().backward()
+
+    smooth_it = CausalSmoothITransformer(C, seq_len=L, d_model=32, heads=4, layers=2).to(dev)
+    out_s = smooth_it(x, m)
+    assert out_s.shape == (B, N, 7)
+    assert torch.isfinite(out_s).all()
+    out_s.square().mean().backward()
+
+    ctft = CausalCrossTFT(C, d_model=16, d_var=8, heads=4).to(dev)
+    out_ct = ctft(x, m)
+    assert out_ct.shape == (B, N, 7)
+    assert torch.isfinite(out_ct).all()
+    out_ct.square().mean().backward()
+    for p in ctft.parameters():
+        if p.grad is not None:
+            assert torch.isfinite(p.grad).all()
+
+    cache = build_or_load_cache(forward=False)
+    rng = np.random.default_rng(19)
+    raw = np.where(cache['mask'], rng.normal(size=cache['mask'].shape), np.nan)
+    raw_pert = raw.copy()
+    cut = 1500
+    raw_pert[cut + 1:] += 3.0
+    e1 = causal_daily_score_ema(raw, cache['mask'], cache['timestamps'], 0.40)
+    e2 = causal_daily_score_ema(raw_pert, cache['mask'], cache['timestamps'], 0.40)
+    np.testing.assert_allclose(e1[:cut + 1], e2[:cut + 1], rtol=0, atol=1e-12, equal_nan=True)
+
+
+def test_diagnostics_pandas3_safe():
+    import json
+    cache = build_or_load_cache(forward=False)
+    rng = np.random.default_rng(11)
+    scores = np.where(cache['mask'], rng.normal(size=cache['mask'].shape), np.nan)
+    rep = signal_health_report(scores, cache, ref_scores=scores, name='random_smoke')
+    assert 'M_all' in rep['regimes']
+    assert np.isfinite(rep['regimes']['M_all']['ic16_7d'])
+    json.dumps(rep, allow_nan=False)
+
+
+def test_registry_and_kb_roundtrip(tmp_path):
+    kb = KnowledgeBase(root=tmp_path)
+    assert kb.kb_path.is_file() and kb.md_path.is_file()
+    reg = register_generation('test_gen', 99, 'smoke hypothesis', {'a': 1}, 'cid', root=tmp_path)
+    assert 'protocol_sha256' in reg
+    verified = verify_generation_seal('test_gen', root=tmp_path)
+    assert verified['protocol_sha256'] == reg['protocol_sha256']
+    kb.record_generation({'gen_num': 1, 'gen_id': 'test_gen', 'decision': 'KEEP_INSIGHT',
+                          'hypothesis': 'smoke', 'summary': {'neural_1x_sharpe': 1.7}, 'finding': 'ok'})
+    assert (tmp_path / 'generations.jsonl').is_file()
+
+
+def test_causal_ewma_3d_prefix_invariance():
+    rng = np.random.default_rng(7)
+    arr = rng.normal(size=(120, 12, 8)).astype(np.float32)
+    pert = arr.copy()
+    cut = 75
+    pert[cut + 1:] += 5.0
+    e1 = causal_ewma_3d(arr, 3.0)
+    e2 = causal_ewma_3d(pert, 3.0)
+    np.testing.assert_allclose(e1[:cut + 1], e2[:cut + 1], rtol=0, atol=1e-7)

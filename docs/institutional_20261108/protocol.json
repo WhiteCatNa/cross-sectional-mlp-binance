@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "status": "final_pre_result_protocol",
+  "scope": "common-16 signal replay of cached 60-symbol models, not native-60 system replication",
+  "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "LTCUSDT",
+    "BCHUSDT",
+    "TRXUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+  ],
+  "models": [
+    "stec_tft",
+    "tft",
+    "listnet_h7",
+    "attn_listnet_h1",
+    "sharpe_net_h1"
+  ],
+  "five_weights": {
+    "stec_tft": 1.0,
+    "tft": 2.0,
+    "listnet_h7": 1.0,
+    "attn_listnet_h1": 1.0,
+    "sharpe_net_h1": 1.0
+  },
+  "windows": [
+    [
+      "2024",
+      "2024-01-01",
+      "2025-01-01"
+    ],
+    [
+      "2025_JanAug",
+      "2025-01-01",
+      "2025-09-01"
+    ],
+    [
+      "2025Sep_2026Aug",
+      "2025-09-01",
+      "2026-09-01"
+    ]
+  ],
+  "target_vol": 0.05,
+  "unit_vol": 0.1,
+  "frac": 0.2,
+  "smooth": 0.3,
+  "band": 0.005,
+  "max_gross": 3.0,
+  "max_net": 0.5,
+  "max_coin": 0.2,
+  "min_dqv": 50000000.0,
+  "risk_covariance": "past 60 daily log returns, 30-day per-coin volatility, all <= signal candle close",
+  "common_mask": "all five cached scores finite, factor scores finite, market.eligible and min_dqv, context complete returns; same E for every arm",
+  "execution": "00:00 UTC candle closes at 04:00, execute at next 04:00 UTC open; source candle signals only",
+  "funding": "raw millisecond settlement timestamps, exact-open old units before orders, intrabar new units; open-price proxy for missing mark price",
+  "costs": {
+    "fee": 0.0004,
+    "slippage": 0.0005,
+    "multipliers": [
+      1,
+      2
+    ],
+    "type": "same flat costs for all arms; funding not doubled"
+  },
+  "sleeves": "neural component portfolios risk-normalized, weighted neural blend re-normalized to 10%; factor portfolio normalized to 10%; neural/factor 50:50 then target 5%",
+  "factors": {
+    "low_funding": {
+      "fund_28d": -1.0
+    },
+    "funding_momentum": {
+      "fund_28d": -0.5,
+      "nr_28d": 0.5
+    }
+  },
+  "variants": "TFT, STEC+TFT, five-model tft2; each standalone and neural/factor 50:50 for both fixed factors; both factors standalone =11 arms",
+  "missing_data": "do not forward/backfill scores; missing common eligibility exits; missing funding or evaluation candle hard error",
+  "smoothing_risk": "after smoothing and no-trade band, enforce single/gross/net caps and scale DOWN only if ex-ante vol >5%; exits override band",
+  "path_dependent_stops": "none for ALL arms; this controlled signal study is not a replication of live stop/kill-switch behavior",
+  "terminal_liquidation": true,
+  "initial_capital": 10000,
+  "score_cache": "research results/xs_moo/seeds/scores_<model>_s0-4_lag2.csv.gz through 2025-08-31; holdout results/xs_moo/holdout_lag2/scores_<model>.csv.gz from 2025-09-01 only",
+  "no_fake_seeds": "caches already seed-aggregated, report one curve per variant/window/cost; do not invent seed replications or significance",
+  "no_retuning": "run all 11*3*2=66 results, no re-selection or weight changes after results; no promise of profit",
+  "historical_limitations": [
+    "all history previously inspected",
+    "16-symbol surviving sub-universe",
+    "models originally trained with60-symbol context",
+    "cache files alone cannot prove historical training chronology",
+    "funding price proxy and next-open idealization"
+  ],
+  "output": "local_runs/institutional_20261108_01",
+  "factor_warmup": "Reuse existing raw_features fixed rolling definitions including original min_periods; before execution require complete funding through the needed >=60-day lookback and all evaluation bars, and common context complete price returns. No post-result choice of observation windows.",
+  "factor_availability": "Realized funding and price data are observed by signal close; do not add two-day lag to these. Two-day lag applies only to daily-file extras (premium/OI/ratios).",
+  "factor_rank_universe": "Compute each raw factor cross-sectional rank over finite values in the fixed16 input universe BEFORE execution common E; no re-ranking within E. Common E is the identical trading eligibility mask for every arm. Neural scores retain their original60-symbol training context. This convention is fixed before any result.",
+  "tie_policy": "Retain the existing Ensemble.xs_score stable input-order tie rule for all arms, including all-equal scores; disclose that tied positions can reflect symbol order rather than information. No zero-signal-policy change after results."
+}
