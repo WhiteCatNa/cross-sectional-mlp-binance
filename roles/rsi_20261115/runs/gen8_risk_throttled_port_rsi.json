@@ -1,0 +1,76 @@
+{
+  "base_sleeve": "gen6_w16_mlp",
+  "variants": {
+    "dd_only": {
+      "neural_1x_sharpe": 1.8217,
+      "neural_1x_ret": 0.2802,
+      "neural_1x_mdd": -0.0403,
+      "neural_2x_sharpe": 1.6992,
+      "neural_1x_subwindows": {
+        "2024": 1.7073,
+        "2025_JanAug": 2.586,
+        "2025Sep_2026Aug": 1.2196
+      },
+      "exec_vhl15_1x_sharpe": 2.6602,
+      "exec_vhl15_2x_sharpe": 2.494,
+      "exec_vhl15_min_sub": 2.1213,
+      "exec_1x_sharpe": 2.6602,
+      "exec_1x_ret": 0.4515,
+      "exec_1x_mdd": -0.0258,
+      "exec_2x_sharpe": 2.494,
+      "exec_ms_2025Sep_2026Aug": 2.1213,
+      "bootstrap_p_vs_w16": 0.1795,
+      "delta_sharpe_vs_w16": 0.1481,
+      "bootstrap_p_vs_iter8": 0.1735,
+      "exec_min_subwindow": 2.1213
+    },
+    "corr_only": {
+      "neural_1x_sharpe": 1.8217,
+      "neural_1x_ret": 0.2802,
+      "neural_1x_mdd": -0.0403,
+      "neural_2x_sharpe": 1.6992,
+      "neural_1x_subwindows": {
+        "2024": 1.7073,
+        "2025_JanAug": 2.586,
+        "2025Sep_2026Aug": 1.2196
+      },
+      "exec_vhl15_1x_sharpe": 2.6522,
+      "exec_vhl15_2x_sharpe": 2.482,
+      "exec_vhl15_min_sub": 2.1685,
+      "exec_1x_sharpe": 2.6522,
+      "exec_1x_ret": 0.4393,
+      "exec_1x_mdd": -0.0249,
+      "exec_2x_sharpe": 2.482,
+      "exec_ms_2025Sep_2026Aug": 2.1685,
+      "bootstrap_p_vs_w16": 0.1795,
+      "delta_sharpe_vs_w16": 0.1481,
+      "bootstrap_p_vs_iter8": 0.2225,
+      "exec_min_subwindow": 2.1685
+    },
+    "dd_plus_corr": {
+      "neural_1x_sharpe": 1.8217,
+      "neural_1x_ret": 0.2802,
+      "neural_1x_mdd": -0.0403,
+      "neural_2x_sharpe": 1.6992,
+      "neural_1x_subwindows": {
+        "2024": 1.7073,
+        "2025_JanAug": 2.586,
+        "2025Sep_2026Aug": 1.2196
+      },
+      "exec_vhl15_1x_sharpe": 2.6571,
+      "exec_vhl15_2x_sharpe": 2.4752,
+      "exec_vhl15_min_sub": 2.1679,
+      "exec_1x_sharpe": 2.6571,
+      "exec_1x_ret": 0.4381,
+      "exec_1x_mdd": -0.0245,
+      "exec_2x_sharpe": 2.4752,
+      "exec_ms_2025Sep_2026Aug": 2.1679,
+      "bootstrap_p_vs_w16": 0.1795,
+      "delta_sharpe_vs_w16": 0.1481,
+      "bootstrap_p_vs_iter8": 0.217,
+      "exec_min_subwindow": 2.1679
+    }
+  },
+  "best_variant": "dd_plus_corr",
+  "decision": "KEEP_INSIGHT"
+}

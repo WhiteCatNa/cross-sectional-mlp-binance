@@ -1,0 +1,44 @@
+{
+  "gen_id": "gen6_port_space_exec_rsi",
+  "gen_num": 6,
+  "hypothesis": "Combine heterogeneous width16 TFT and Gen1 CrossSectionalGatedMLP after Top-K rank_portfolio + vol-risk scaling (not raw score blending) with vhl=15 to maximize return and minimize drawdown.",
+  "spec": {
+    "method": "portfolio_weight_space_blending",
+    "pure_neural_cfg": {
+      "neural_weights": {
+        "w16": 2.0,
+        "w16_slow": 1.0
+      },
+      "factor_key": null,
+      "neural_fraction": 1.0,
+      "cov_halflife": 25,
+      "cov_shrink": 0.25,
+      "vol_halflife": 15,
+      "band": 0.007,
+      "score_ema_alphas": {
+        "w16": 0.45,
+        "w16_slow": 0.25
+      }
+    },
+    "exec_cfg": {
+      "neural_weights": {
+        "w16": 1.6,
+        "w16_slow": 0.8,
+        "mlp": 0.6
+      },
+      "factor_key": "struct",
+      "neural_fraction": 0.6,
+      "cov_halflife": 25,
+      "cov_shrink": 0.25,
+      "vol_halflife": 15,
+      "band": 0.007,
+      "score_ema_alphas": {
+        "w16": 0.45,
+        "w16_slow": 0.25,
+        "mlp": 0.35
+      }
+    }
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

@@ -1,0 +1,44 @@
+{
+  "other_thread": "01a1be45-12db-7d80-a9fe-005458ef359a",
+  "user_authorization_verified_in_thread": true,
+  "other_ownership": "roles/continuous_account_20261109/",
+  "other_tasks": [
+    "null-signal/tie/ordering checks",
+    "continuous-account replay from prior complete cached signals"
+  ],
+  "this_thread_ownership": "continue unchanged TFT training, comparisons, partial user-requested curves and independent acceptance",
+  "no_duplicate_training": true,
+  "no_frozen_runtime_changes": true,
+  "completed_tft_jobs_at_coordination": 24,
+  "continuous_prior_run_complete": true,
+  "continuous_prior_acceptance": "roles/continuous_account_20261109/run_01/acceptance.json",
+  "new_tft_supplement": {
+    "status": "complete_and_independently_audited",
+    "arms": [
+      "tft_original",
+      "tft_rank_cost",
+      "tft_rank_cost_state"
+    ],
+    "cost_multipliers": [
+      1,
+      2
+    ],
+    "rules": [
+      "unchanged legacy",
+      "already fixed neutral-ties candidate"
+    ],
+    "runs": 12,
+    "span": [
+      "2024-01-01",
+      "2026-09-01"
+    ],
+    "no_training": true,
+    "no_primary_protocol_change": true,
+    "rule_sha256": "d3eb4fe2d93ab56a7192841118641c048c6d6a8e94868cfb3b8d565c95733979",
+    "initial_registration_before_full_new_scores": true,
+    "partial_january_preview_already_viewed": true,
+    "output": "roles/continuous_account_20261109/run_02",
+    "old_new_E_identical": true,
+    "acceptance": "roles/continuous_account_20261109/run_02/acceptance.json"
+  }
+}

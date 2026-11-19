@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-15T11:38:34.386910+08:00",
+  "gen_id": "gen2_causal_dual_scale_itransformer",
+  "protocol_sha256": "16d771e8b8c2d4d02fbe9c4204e97b7714a300e7f6c3343a3652475b434bf849",
+  "code_sha256": {
+    "__init__.py": "040009c16af40587370f5d4a2c2c741d5129c84252f146c56f0c389c3ef81d4a",
+    "causal_data.py": "0057e1608ef40f8a54a5ea921db8b27eea29b97cead910cf630e1cedcff38971",
+    "diagnostics.py": "a07727eeab0c97f56a3ad7db47c5d1180a75f6be1484c3369ee7df395e3dbc70",
+    "knowledge_base.py": "63b01dc57a182ec18b62ccb6ed859a422d057fcddd034628a99c33773b841c4c",
+    "registry.py": "c62b03acc0c41c10dec78318f030735eb2e0a0bf7096b6632bf113c8bd3aab33",
+    "evaluators.py": "8f76d8f4181eeef9ed9b6a4b72dbe007a91fc721b1c85978fb912418dbe56ca6",
+    "models_rsi.py": "4b0158df44934627007305b34a768d46e1aa24b1aef94dbd272744b9ac46a951",
+    "rsi_loop.py": "14ed938e6543c8ac7eae3c4d2dbd9a50676c2171f1448967e91e9eb81c054343",
+    "test_rsi.py": "5eb62d0f51f7d3163270350ed2714a0014ff67e4a6b2469b030130d516ced67c"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749"
+}

@@ -172,17 +172,25 @@ class DynamicMarket:
 
     def daily_quote_volume(self, t: int, days: int = 30) -> np.ndarray:
         """过去 days 天的日成交额中位数（每币），只用 <= t 的数据"""
+        cache_key = (int(t), int(days))
+        cached = getattr(self, "_dqv_last", None)
+        if cached is not None and cached[0] == cache_key:
+            return cached[1].copy()
         lo = max(t - D * days + 1, 0)
         qv = self.quote_vol[lo:t + 1]
         n = (len(qv) // D) * D
         if n == 0:
-            return np.zeros(self.N)
-        daily = qv[-n:].reshape(-1, D, self.N).sum(axis=1)
-        return np.median(daily, axis=0)
+            res = np.zeros(self.N)
+        else:
+            daily = qv[-n:].reshape(-1, D, self.N).sum(axis=1)
+            res = np.median(daily, axis=0)
+        self._dqv_last = (cache_key, res)
+        return res.copy()
 
-    def slippage(self, t: int) -> np.ndarray:
+    def slippage(self, t: int, dqv: Optional[np.ndarray] = None) -> np.ndarray:
         """每币单边滑点；不可交易为 NaN"""
-        dqv = self.daily_quote_volume(t)
+        if dqv is None:
+            dqv = self.daily_quote_volume(t)
         out = np.full(self.N, np.nan)
         for threshold, slip in reversed(SLIPPAGE_TIERS):
             out[dqv >= threshold] = slip
