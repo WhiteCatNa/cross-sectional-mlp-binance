@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-19T09:51:51.305146+08:00
+- **Updated**: 2026-11-19T10:18:27.503128+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -23,6 +23,7 @@
 | 7 | `gen7_smooth_mlp_port_rsi` | **KEEP_INSIGHT** | 1.7409 | 1.6437 | 1.588 / 2.6382 / 1.3246 | 2.4873 / 2.4873 | 0.3665 |
 | 8 | `gen8_risk_throttled_port_rsi` | **KEEP_INSIGHT** | 1.8217 | 1.6992 | 1.7073 / 2.586 / 1.2196 | 2.6571 / 2.6571 | 0.1795 |
 | 9 | `gen9_bear_neutral_risk_fix_rsi` | **KEEP_INSIGHT** | 1.8489 | 1.7425 | 1.4955 / 2.7763 / 1.465 | 2.3916 / 2.3916 | 0.2195 |
+| 10 | `gen10_conviction_smooth_neutral_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.406 / 2.406 | 0.102 |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -63,3 +64,7 @@
 ### Gen 9: `gen9_bear_neutral_risk_fix_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: Causal BTC<MA50 dollar-neutral & vol-cut fix hidden +0.083 net-long bias and protect bear-market capital.
 - **Finding / Attribution**: dollar_neutral (true market-neutral, mean_net=0.0187): M 1x=1.848/MDD=-0.0277; bear_dollar_neutral (BTC<MA50->net=0): M 1x=2.3916/Ret=0.3816/MDD=-0.0273; bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x=2.3063/MDD=-0.0237.
+
+### Gen 10: `gen10_conviction_smooth_neutral_rsi` (KEEP_INSIGHT)
+- **Hypothesis**: Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.
+- **Finding / Attribution**: PN(w16_ms+DualMA+DD_Corr) M 1x=1.9881 (2x=1.8838, MDD=-0.0262, p_vs_w16=0.1020); unhedged_conv_gate=2.5713/2.3761 (MDD=-0.0264); cont_trend_conv_gate=2.406/MDD=-0.0234; cont_trend_no_reinflate=2.3839/MDD=-0.0211/minSub=1.891/TO=24.35x; dn_50_50_no_reinflate=1.9353/MDD=-0.0218.

@@ -1,6 +1,6 @@
 {
   "created_at": "2026-11-15T11:30:25.269434+08:00",
-  "updated_at": "2026-11-19T09:51:51.305146+08:00",
+  "updated_at": "2026-11-19T10:18:27.503128+08:00",
   "baselines_and_history": [
     {
       "id": "width16_frozen",
@@ -363,6 +363,43 @@
         "exec_min_subwindow": 2.1608
       },
       "finding": "dollar_neutral (true market-neutral, mean_net=0.0187): M 1x=1.848/MDD=-0.0277; bear_dollar_neutral (BTC<MA50->net=0): M 1x=2.3916/Ret=0.3816/MDD=-0.0273; bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x=2.3063/MDD=-0.0237."
+    },
+    {
+      "gen_num": 10,
+      "gen_id": "gen10_conviction_smooth_neutral_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.",
+      "summary": {
+        "neural_1x_sharpe": 1.9881,
+        "neural_1x_ret": 0.2576,
+        "neural_1x_mdd": -0.0262,
+        "neural_2x_sharpe": 1.8838,
+        "neural_1x_subwindows": {
+          "2024": 2.0458,
+          "2025_JanAug": 2.5289,
+          "2025Sep_2026Aug": 1.562
+        },
+        "exec_vhl15_1x_sharpe": 2.406,
+        "exec_vhl15_2x_sharpe": 2.2211,
+        "exec_vhl15_min_sub": 2.039,
+        "exec_1x_sharpe": 2.406,
+        "exec_1x_ret": 0.3684,
+        "exec_1x_mdd": -0.0234,
+        "exec_2x_sharpe": 2.2211,
+        "exec_ms_2025Sep_2026Aug": 2.039,
+        "bootstrap_p_vs_w16": 0.102,
+        "delta_sharpe_vs_w16": 0.3224,
+        "bootstrap_p_vs_iter8": 0.8725,
+        "mean_net_M": 0.0618,
+        "turnover_1x": 32.68,
+        "exec_subwindows": {
+          "2024": 2.3934,
+          "2025_JanAug": 2.6367,
+          "2025Sep_2026Aug": 2.039
+        },
+        "exec_min_subwindow": 2.039
+      },
+      "finding": "PN(w16_ms+DualMA+DD_Corr) M 1x=1.9881 (2x=1.8838, MDD=-0.0262, p_vs_w16=0.1020); unhedged_conv_gate=2.5713/2.3761 (MDD=-0.0264); cont_trend_conv_gate=2.406/MDD=-0.0234; cont_trend_no_reinflate=2.3839/MDD=-0.0211/minSub=1.891/TO=24.35x; dn_50_50_no_reinflate=1.9353/MDD=-0.0218."
     }
   ],
   "champion": {

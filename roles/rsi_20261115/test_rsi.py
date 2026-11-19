@@ -199,3 +199,54 @@ def test_net_neutral_risk_controls_strictly_causal_and_neutral():
     )
     aud_b = audit_replay(rep_bear, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
     assert aud_b['max_ex_ante_vol'] <= 0.05 + 1e-9
+
+
+def test_gen10_conviction_and_smooth_neutral_causality_and_caps():
+    import pandas as pd
+    from roles.rsi_20261115.evaluators import ExecutionHarness, audit_replay, replay_with_risk_controls
+    cache = build_or_load_cache(forward=False)
+    h = ExecutionHarness(cache)
+    w16_08 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g08.npy', allow_pickle=False)
+    w16_ex = h.to_exec(w16_08)
+    scores = {'w16': w16_ex, 'w16_s': w16_ex, 'struct': h.struct_exec}
+    spec = {'neural_weights': {'w16': 2.0, 'w16_s': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    emas = {'w16': 0.45, 'w16_s': 0.25}
+
+    for nmode, smode in [
+        ('dual_ma_neutral', 'no_reinflate'),
+        ('cont_trend_neutral', 'conviction_gate'),
+        ('dollar_neutral', 'no_reinflate'),
+    ]:
+        rep = replay_with_risk_controls(
+            h.exec_market, h.exec_data, scores, spec, '2024-01-01', '2024-04-01',
+            cost_multiplier=1, cov_halflife=25, cov_shrink=0.25, band=0.007,
+            score_ema_alphas=emas, net_neutral_mode=nmode, sleeve_combine_mode=smode,
+        )
+        aud = audit_replay(rep, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
+        assert aud['status'] == 'passed'
+        assert aud['max_ex_ante_vol'] <= 0.05 + 1e-9
+
+    # Strict causality check: mutating future BTC closes after 2024-02-15 must produce identical weights <= 2024-02-15
+    rep_ref = replay_with_risk_controls(
+        h.exec_market, h.exec_data, scores, spec, '2024-01-01', '2024-03-01',
+        cost_multiplier=1, cov_halflife=25, cov_shrink=0.25, band=0.007,
+        score_ema_alphas=emas, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate',
+    )
+    orig_close = h.exec_market.close.copy()
+    cut_ts = pd.Timestamp('2024-02-15 00:00:00')
+    cut_idx = int(h.exec_market.index.searchsorted(cut_ts))
+    try:
+        h.exec_market.close[cut_idx + 1:] *= 0.25
+        rep_mut = replay_with_risk_controls(
+            h.exec_market, h.exec_data, scores, spec, '2024-01-01', '2024-03-01',
+            cost_multiplier=1, cov_halflife=25, cov_shrink=0.25, band=0.007,
+            score_ema_alphas=emas, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate',
+        )
+    finally:
+        h.exec_market.close[:] = orig_close
+    syms = list(h.exec_market.symbols)
+    w_cols = [f'w_{s}' for s in syms]
+    d1 = rep_ref.decisions
+    d2 = rep_mut.decisions
+    mask = pd.to_datetime(d1['signal_time']) <= cut_ts
+    np.testing.assert_allclose(d1.loc[mask, w_cols].to_numpy(float), d2.loc[mask, w_cols].to_numpy(float), rtol=0, atol=1e-12)
