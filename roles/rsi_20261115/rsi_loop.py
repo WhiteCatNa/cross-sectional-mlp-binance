@@ -30,8 +30,12 @@ from roles.rsi_20261115.knowledge_base import KnowledgeBase
 from roles.rsi_20261115.models_rsi import (
     CausalCrossTFT,
     CausalDualScaleITransformer,
+    CausalMambaStock,
+    CausalSmoothCrossMamba,
     CausalSmoothITransformer,
+    CausalTimeMixer,
     CrossSectionalGatedMLP,
+    CrossSectionalTabM,
     causal_daily_score_ema,
     causal_online_meta_ensemble,
     causal_recursive_residual_corrector,
@@ -1443,6 +1447,189 @@ def run_gen12(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     return out
 
 
+def _pack_exec_mode_metrics(ev_r: dict, pn_metrics: dict, pn_boot: dict, bi8: dict, *, gen6_series: dict | None = None) -> dict:
+    """Summarize 1x/2x execution metrics, subwindows, turnover, and paired bootstraps cleanly."""
+    c1 = ev_r['continuous_series'][1]
+    bt_i8 = paired_block_bootstrap(bi8['rets_4h'], c1['rets_4h'], bi8['rets_1d'], c1['rets_1d'])
+    s = _compact_summary({
+        'pure_neural': pn_metrics,
+        'exec_vhl15': ev_r['metrics'],
+        'exec_multiscale': ev_r['metrics'],
+        'bootstrap_neural_vs_w16_1x': pn_boot,
+        'bootstrap_ms_vs_iter8_1x': bt_i8,
+    })
+    s['turnover_1x'] = ev_r['metrics']['continuous__cost1']['turnover_x']
+    s['mean_net_M'] = round(float(c1['rep'].decisions['net'].mean()), 4)
+    s['exec_subwindows'] = {
+        '2024': ev_r['metrics']['2024__cost1']['sharpe'],
+        '2025_JanAug': ev_r['metrics']['2025_JanAug__cost1']['sharpe'],
+        '2025Sep_2026Aug': ev_r['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+    }
+    s['exec_min_subwindow'] = min(s['exec_subwindows'].values())
+    if gen6_series is not None:
+        bt_g6 = paired_block_bootstrap(gen6_series['rets_4h'], c1['rets_4h'], gen6_series['rets_1d'], c1['rets_1d'])
+        s['bootstrap_p_vs_gen6'] = round(bt_g6['p_one_sided_4h'], 4)
+        s['delta_sharpe_vs_gen6'] = round(bt_g6['mean_delta_sharpe_4h'], 4)
+    return s
+
+
+def run_gen13(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 13: CausalSmoothCrossMamba (F24_sm72 EWMA sequence + zero-init residual cross-coin attention)."""
+    gen_id = 'gen13_smooth_cross_mamba_rsi'
+    spec = {
+        'model': 'CausalSmoothCrossMamba',
+        'feature_key': 'F24_sm72',
+        'seq_len': 21,
+        'd_model': 24,
+        'd_state': 8,
+        'heads': 4,
+        'dropout': 0.25,
+        'lr': 1e-3,
+        'weight_decay': 3e-3,
+        'max_epochs': 35,
+        'rank_weight': 0.2,
+        'cost_weight': 150.0,
+        'smooth_weight': 0.5,
+        'exec_loss_weight': 0.40,
+        'horizon_gamma': 0.80,
+        'early_stop': 'loss',
+        'blend_weights': {'w16': 1.6, 'w16_s': 0.8, 'mamba': 0.6},
+        'blend_emas': {'w16': 0.45, 'w16_s': 0.25, 'mamba': 0.35},
+        'modes': ['unhedged_vhl15', 'cont_trend_conv_gate', 'cont_trend_no_reinflate', 'dn_no_reinflate'],
+    }
+    register_generation(
+        gen_id, 13,
+        'Resolve Gen 12 MambaStock high-turnover (64.16x) and cross-asset blindness via causal EWMA F24_sm72 channels, zero-init residual CrossCoinAttnBlock, and turnover/smooth regularization.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen13_smooth_cross_mamba'
+    if not force and (save_dir / 'seed_paths.npz').is_file():
+        sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+        mamba_g10 = _paths_to_ens(sp, 1.0)
+        mamba_g08 = _paths_to_ens(sp, 0.80)
+        train_sec = 0.0
+    else:
+        tr_res = train_grid_walkforward(
+            lambda nc: CausalSmoothCrossMamba(nc, d_model=24, d_state=8, heads=4, dropout=0.25),
+            cache, is_sequence=True, feature_key='F24_sm72', seq_len=21,
+            lr=1e-3, weight_decay=3e-3, max_epochs=35,
+            rank_weight=0.2, cost_weight=150.0, horizon_gamma=0.80,
+            preferred_device='auto', early_stop='loss',
+            exec_loss_weight=0.40, smooth_weight=0.5, save_dir=save_dir,
+            force_retrain=force,
+        )
+        mamba_g10 = _paths_to_ens(tr_res['seed_paths'], 1.0)
+        mamba_g08 = _paths_to_ens(tr_res['seed_paths'], 0.80)
+        train_sec = tr_res['seconds']
+    _save_scores('gen13_smooth_cross_mamba', mamba_g10, mamba_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    w16_e10 = harness.to_exec(w16_g10)
+    w16_e08 = harness.to_exec(w16_g08)
+    mamba_e10 = harness.to_exec(mamba_g10)
+    mamba_e08 = harness.to_exec(mamba_g08)
+
+    sig = signal_health_report(mamba_g10, cache, ref_scores=w16_g10, name='gen13_smooth_cross_mamba')
+    ev_solo_pn = harness.evaluate_candidate(mamba_g10, label='gen13_mamba_solo', iter7_mode=False, iter8_mode=False)
+    solo_pn_sum = _compact_summary(ev_solo_pn)
+    solo_pn_sum['turnover_1x'] = ev_solo_pn['pure_neural']['continuous__cost1']['turnover_x']
+
+    ev_solo_ms = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'cand': mamba_e08, 'cand_slow': mamba_e08, 'struct': harness.struct_exec},
+        {'neural_weights': {'cand': 2.0, 'cand_slow': 1.0}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas={'cand': 0.45, 'cand_slow': 0.25},
+    )
+    solo_ms_c1 = ev_solo_ms['metrics']['continuous__cost1']
+    solo_ms_c2 = ev_solo_ms['metrics']['continuous__cost2']
+
+    # Optional Gen 6 paired comparator if gen1_mlp scores exist on disk
+    gen6_series = None
+    if (RUNS_DIR / 'scores' / 'gen1_mlp_g08.npy').is_file():
+        _, mlp_g08 = _load_scores('gen1_mlp')
+        g6_ev = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data,
+            {'w16': w16_e08, 'w16_slow': w16_e08, 'mlp': harness.to_exec(mlp_g08), 'struct': harness.struct_exec},
+            {'neural_weights': {'w16': 1.6, 'w16_slow': 0.8, 'mlp': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+            score_ema_alphas={'w16': 0.45, 'w16_slow': 0.25, 'mlp': 0.35},
+        )
+        gen6_series = g6_ev['continuous_series'][1]
+
+    # Portfolio-space Pure Neural blend: w16 (80%) + SmoothCrossMamba (20%)
+    pn_blend = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'w16': w16_e10, 'w16_s': w16_e10, 'mamba': mamba_e10},
+        {'neural_weights': {'w16': 1.6, 'w16_s': 0.8, 'mamba': 0.6}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas={'w16': 0.45, 'w16_s': 0.25, 'mamba': 0.35},
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_blend['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_blend['continuous_series'][1]['rets_1d'])
+
+    sc_ex = {'w16': w16_e08, 'w16_s': w16_e08, 'mamba': mamba_e08, 'struct': harness.struct_exec}
+    spec_ex = {'neural_weights': {'w16': 1.6, 'w16_s': 0.8, 'mamba': 0.6}, 'factor_key': 'struct', 'neural_fraction': 0.60}
+    emas_ex = {'w16': 0.45, 'w16_s': 0.25, 'mamba': 0.35}
+
+    mode_cfgs = {
+        'unhedged_vhl15': dict(vol_halflife=15, net_neutral_mode=None, sleeve_combine_mode='canonical'),
+        'cont_trend_conv_gate': dict(vol_halflife=None, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate'),
+        'cont_trend_no_reinflate': dict(vol_halflife=None, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate'),
+        'dn_no_reinflate': dict(vol_halflife=None, net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate'),
+    }
+    modes_out = {}
+    for mname, mkw in mode_cfgs.items():
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_ex, spec_ex,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, band=0.007,
+            score_ema_alphas=emas_ex, bear_ma_days=50, **mkw,
+        )
+        modes_out[mname] = _pack_exec_mode_metrics(ev_r, pn_blend['metrics'], pn_boot, bi8, gen6_series=gen6_series)
+
+    rep_sum = modes_out['unhedged_vhl15']
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    dec = _promote_decision(rep_sum, champ_n, champ_e)
+    m_sig = sig['regimes']['M_all']
+    if dec == 'DISCARD' and (solo_pn_sum['neural_1x_sharpe'] > 0.9106 or solo_ms_c1['sharpe'] > 1.2646):
+        dec = 'KEEP_INSIGHT'
+
+    out = {
+        'train_seconds': train_sec,
+        'solo_pn': solo_pn_sum,
+        'solo_exec_ms': {'cost1': solo_ms_c1, 'cost2': solo_ms_c2},
+        'signal_health': m_sig,
+        'blend_modes': modes_out,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 13,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'F24_sm72 causal EWMA + zero-init CrossCoinAttn + smooth/cost loss slashes MambaStock turnover and improves 1x/2x & blend Sharpe.',
+        'summary': rep_sum,
+        'finding': (
+            f"SmoothCrossMamba solo PN 1x={solo_pn_sum['neural_1x_sharpe']}/2x={solo_pn_sum['neural_2x_sharpe']}/TO={solo_pn_sum['turnover_1x']}x "
+            f"(vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16={m_sig['corr_with_ref_exec']:.3f}, resid_ir_1d={m_sig['resid_ir_1d_vs_ref']:.2f}, "
+            f"autocorr={m_sig['autocorr_exec']:.4f}, solo_exec_ms={solo_ms_c1['sharpe']}, {train_sec:.1f}s; "
+            f"w16+Mamba blends: PN={rep_sum['neural_1x_sharpe']}, unhedged_vhl15={modes_out['unhedged_vhl15']['exec_1x_sharpe']}/2x={modes_out['unhedged_vhl15']['exec_2x_sharpe']}, "
+            f"cont_cg={modes_out['cont_trend_conv_gate']['exec_1x_sharpe']}, dn_nr={modes_out['dn_no_reinflate']['exec_1x_sharpe']}."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -1546,8 +1733,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 12 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 13 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
@@ -1562,7 +1749,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -1602,6 +1789,9 @@ def main():
     if 'gen12' in steps:
         print('=== Running Gen 12: 2024-2026 SOTA Architecture Benchmark ===', flush=True)
         print(json.dumps(run_gen12(cache, harness, kb), indent=2), flush=True)
+    if 'gen13' in steps:
+        print('=== Running Gen 13: CausalSmoothCrossMamba ===', flush=True)
+        print(json.dumps(run_gen13(cache, harness, kb, force=args.force), indent=2), flush=True)
 
 
 if __name__ == '__main__':

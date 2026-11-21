@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import time
 import warnings
 from pathlib import Path
@@ -14,7 +15,7 @@ import torch.nn as nn
 import torch.nn.functional as F_
 
 from roles.rsi_20261115 import REFITS, SEEDS
-from roles.rsi_20261115.causal_data import refit_split_rows
+from roles.rsi_20261115.causal_data import atomic_json_write, refit_split_rows
 from tft_ablation_models import BATCH_DAYS, COST_RATE, GRAD_CLIP, PATIENCE, _blocks, _daily_adjacency, _horizon_weights
 from xs_models import daily_rank_ic, ensemble_scores, listnet_loss, portfolio_weights, xs_bins
 from xs_seq import HORIZON, sequences
@@ -518,6 +519,69 @@ class CausalMambaStock(nn.Module):
         return self.head(out).reshape(b, n, -1)
 
 
+class CausalSmoothCrossMamba(nn.Module):
+    """Gen 13: Low-turnover Selective SSM (S6) + zero-initialized residual cross-asset attention.
+
+    Extends CausalMambaStock with multi-halflife causal EWMA channels (F24_sm72) and a
+    zero-initialized residual CrossCoinAttnBlock gated by tanh(cross_alpha), preserving
+    orthogonal SSM temporal dynamics while injecting cross-sectional ranking context.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, d_state: int = 8, heads: int = 4,
+                 dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.d_model = d_model
+        self.d_state = d_state
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.in_proj = nn.Linear(n_channels, 2 * d_model)
+        self.conv1d = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model)
+        self.dt_proj = nn.Linear(d_model, d_model)
+        self.B_proj = nn.Linear(d_model, d_state)
+        self.C_proj = nn.Linear(d_model, d_state)
+        a_init = torch.log(torch.arange(1, d_state + 1, dtype=torch.float32)).unsqueeze(0).expand(d_model, -1).clone()
+        self.A_log = nn.Parameter(a_init)
+        self.D_skip = nn.Parameter(torch.ones(d_model))
+        self.out_proj = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(d_model, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.cross_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.cross_alpha = nn.Parameter(torch.zeros(1))
+        self.final_norm = nn.LayerNorm(d_model)
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        bn = b * n
+        xn = self.in_norm(x).reshape(bn, seq_l, c)
+        uz = self.in_proj(xn)
+        u, z = uz.chunk(2, dim=-1)
+        u_c = F_.silu(self.conv1d(F_.pad(u.transpose(1, 2), (3, 0))).transpose(1, 2))
+
+        dt = F_.softplus(self.dt_proj(u_c)).clamp(min=1e-4, max=2.0)
+        B_t = self.B_proj(u_c)
+        C_t = self.C_proj(u_c)
+        A = -torch.exp(self.A_log).clamp(max=20.0)
+
+        log_a = dt.unsqueeze(-1) * A[None, None, :, :]
+        rev_cs = torch.cumsum(torch.flip(log_a, dims=[1]), dim=1)
+        suffix_incl = torch.flip(rev_cs, dims=[1])
+        suffix_excl = suffix_incl - log_a
+        decay_to_end = torch.exp(suffix_excl.clamp(min=-30.0))
+        inp = (dt * u_c).unsqueeze(-1) * B_t.unsqueeze(2)
+        h = (decay_to_end * inp).sum(dim=1)
+
+        y_last = (h * C_t[:, -1, :].unsqueeze(1)).sum(dim=-1) + self.D_skip * u_c[:, -1, :]
+        y_gated = y_last * F_.silu(z[:, -1, :])
+        h_coin = self.out_proj(y_gated).reshape(b, n, self.d_model)
+
+        cross_delta = self.cross_attn(h_coin, mask) - h_coin
+        h_final = self.final_norm(h_coin + torch.tanh(self.cross_alpha) * cross_delta)
+        return self.head(h_final)
+
+
 # ---------------------------------------------------------------- Shared Chronological Grid Trainer
 def _prepare_grid_block(raw_grid_x: np.ndarray | None, seq_source_f: np.ndarray | None, seq_len: int,
                         mask: np.ndarray, yz: np.ndarray, targets: np.ndarray, context: int | None,
@@ -609,6 +673,13 @@ def causal_ewma_3d(arr: np.ndarray, halflife: float) -> np.ndarray:
 
 def _build_grid_inputs(cache: dict, is_sequence: bool, feature_key: str) -> tuple[np.ndarray | None, np.ndarray | None, int]:
     if is_sequence:
+        if feature_key == 'F24_sm72':
+            f24 = np.nan_to_num(np.asarray(cache['F24_v2'], dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+            seq_f = np.clip(
+                np.concatenate([f24, causal_ewma_3d(f24, 3.0), causal_ewma_3d(f24, 10.0)], axis=2),
+                -4.0, 4.0,
+            ).astype(np.float32)
+            return None, seq_f, seq_f.shape[2]
         seq_f = np.asarray(cache[feature_key], dtype=np.float32)
         return None, seq_f, seq_f.shape[2]
     if feature_key == 'X48':
@@ -632,8 +703,8 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
                            horizon_gamma: float = 0.80, preferred_device: str = 'auto',
                            early_stop: str = 'loss', exec_loss_weight: float = 0.0,
                            smooth_weight: float = 0.0, save_dir: Path | None = None,
-                           verbose: bool = True) -> dict:
-    """Train all 18 (6 refits x 3 seeds) walk-forward jobs on cached causal arrays and return 3-seed paths."""
+                           force_retrain: bool = False, verbose: bool = True) -> dict:
+    """Train all 18 (6 refits x 3 seeds) walk-forward jobs with atomic per-job resume support."""
     device = _select_device(preferred_device)
     ts = cache['timestamps']
     mask = np.asarray(cache['mask'], dtype=bool)
@@ -657,65 +728,88 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
 
     for refit in REFITS:
         tr, va, pred = refit_split_rows(cache, refit)
-        tr_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
-                                       horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
-                   for t, c in _blocks(tr, adjacent, BATCH_DAYS)]
-        va_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
-                                       horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
-                   for t, c in _blocks(va, adjacent, BATCH_DAYS)]
+        tr_blks = None
+        va_blks = None
+        resumed_cnt = 0
         for s_idx, seed in enumerate(SEEDS):
-            torch.manual_seed(seed)
-            if device.type == 'cuda':
-                torch.cuda.manual_seed_all(seed)
-            elif device.type == 'mps':
-                torch.mps.manual_seed(seed)
-            rng = np.random.default_rng(seed)
-            model = model_factory(n_feat).to(device)
-            opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-            sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max_epochs, eta_min=lr * 0.1)
-            best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), np.inf, 0, 0
-            epochs_ran = 0
-            for ep in range(1, max_epochs + 1):
-                epochs_ran = ep
-                model.train()
-                for idx_b in rng.permutation(len(tr_blks)):
-                    blk = tr_blks[idx_b]
-                    opt.zero_grad()
-                    loss, _, _, _ = _grid_block_loss(
-                        model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
-                        exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
-                    )
-                    loss.backward()
-                    nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP, error_if_nonfinite=True)
-                    opt.step()
-                sched.step()
+            ckpt_dir = (save_dir / refit / f'seed_{seed}') if save_dir is not None else None
+            ckpt_pt = (ckpt_dir / 'state_dict.pt') if ckpt_dir is not None else None
+            ckpt_done = (ckpt_dir / 'done.json') if ckpt_dir is not None else None
+
+            if (not force_retrain) and (ckpt_done is not None) and ckpt_done.is_file() and ckpt_pt.is_file():
+                model = model_factory(n_feat)
+                model.load_state_dict(torch.load(ckpt_pt, map_location='cpu', weights_only=True), strict=True)
                 model.eval()
-                tot = np.zeros(4)
-                days = 0
-                with torch.no_grad():
-                    for blk in va_blks:
-                        ls = _grid_block_loss(
+                job_meta = json.loads(ckpt_done.read_text(encoding='utf-8'))
+                resumed_cnt += 1
+            else:
+                if tr_blks is None:
+                    tr_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
+                                                   horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
+                               for t, c in _blocks(tr, adjacent, BATCH_DAYS)]
+                    va_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
+                                                   horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
+                               for t, c in _blocks(va, adjacent, BATCH_DAYS)]
+                torch.manual_seed(seed)
+                if device.type == 'cuda':
+                    torch.cuda.manual_seed_all(seed)
+                elif device.type == 'mps':
+                    torch.mps.manual_seed(seed)
+                rng = np.random.default_rng(seed)
+                model = model_factory(n_feat).to(device)
+                opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+                sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max_epochs, eta_min=lr * 0.1)
+                best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), np.inf, 0, 0
+                epochs_ran = 0
+                for ep in range(1, max_epochs + 1):
+                    epochs_ran = ep
+                    model.train()
+                    for idx_b in rng.permutation(len(tr_blks)):
+                        blk = tr_blks[idx_b]
+                        opt.zero_grad()
+                        loss, _, _, _ = _grid_block_loss(
                             model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
                             exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
                         )
-                        n_d = blk['valid'].shape[0]
-                        tot += np.array([float(v.detach()) for v in ls]) * n_d
-                        days += n_d
-                vm = tot / max(days, 1)
-                es = (rank_weight * vm[2] + cost_weight * vm[3]) if early_stop == 'rank_cost' else vm[0]
-                if es < best_score - 1e-6:
-                    best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), es, ep, 0
-                else:
-                    bad += 1
-                    if bad >= PATIENCE:
-                        break
-            model.load_state_dict(best)
-            model.to('cpu')
-            model.eval()
-            if save_dir is not None:
-                ckpt_dir = save_dir / refit / f'seed_{seed}'
-                ckpt_dir.mkdir(parents=True, exist_ok=True)
-                torch.save(model.state_dict(), ckpt_dir / 'state_dict.pt')
+                        loss.backward()
+                        nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP, error_if_nonfinite=True)
+                        opt.step()
+                    sched.step()
+                    model.eval()
+                    tot_t = torch.zeros(4, dtype=torch.float64, device=device)
+                    days = 0
+                    with torch.no_grad():
+                        for blk in va_blks:
+                            ls = _grid_block_loss(
+                                model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
+                                exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
+                            )
+                            n_d = int(blk['valid'].shape[0])
+                            tot_t += torch.stack([v.detach().to(dtype=torch.float64) for v in ls]) * n_d
+                            days += n_d
+                    vm = (tot_t / max(days, 1)).cpu().numpy()
+                    es = (rank_weight * vm[2] + cost_weight * vm[3]) if early_stop == 'rank_cost' else vm[0]
+                    if es < best_score - 1e-6:
+                        best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), float(es), ep, 0
+                    else:
+                        bad += 1
+                        if bad >= PATIENCE:
+                            break
+                model.load_state_dict(best)
+                model.to('cpu')
+                model.eval()
+                job_meta = {
+                    'refit': refit, 'seed': seed, 'best_epoch': best_ep,
+                    'epochs_ran': epochs_ran, 'best_val': round(float(best_score), 6),
+                    'device': device.type,
+                }
+                if ckpt_dir is not None:
+                    ckpt_dir.mkdir(parents=True, exist_ok=True)
+                    tmp_pt = ckpt_dir / '.state_dict.pt.tmp'
+                    torch.save(model.state_dict(), tmp_pt)
+                    os.replace(tmp_pt, ckpt_pt)
+                    atomic_json_write(ckpt_done, job_meta)
+
             with torch.no_grad():
                 for i in range(0, len(pred), 64):
                     pr_rows = pred[i:i + 64]
@@ -730,12 +824,11 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
                     seed_paths[s_idx, pr_rows] = out_p
                     seed_scores_eq[s_idx, pr_rows] = np.where(valid_m, out_p.sum(axis=-1), np.nan)
                     seed_scores_gam[s_idx, pr_rows] = np.where(valid_m, np.tensordot(out_p, w_gam, axes=([2], [0])), np.nan)
-            meta_jobs.append({'refit': refit, 'seed': seed, 'best_epoch': best_ep,
-                              'epochs_ran': epochs_ran, 'best_val': round(float(best_score), 6),
-                              'device': device.type})
+            meta_jobs.append(job_meta)
         if verbose:
             elapsed = time.perf_counter() - t0
-            print(f'  finished refit={refit} elapsed={elapsed:.1f}s ({device.type})', flush=True)
+            tag = f'resumed={resumed_cnt}/3' if resumed_cnt else device.type
+            print(f'  finished refit={refit} elapsed={elapsed:.1f}s ({tag})', flush=True)
 
     ens_eq = ensemble_scores([seed_scores_eq[s] for s in range(len(SEEDS))])
     ens_gam = ensemble_scores([seed_scores_gam[s] for s in range(len(SEEDS))])

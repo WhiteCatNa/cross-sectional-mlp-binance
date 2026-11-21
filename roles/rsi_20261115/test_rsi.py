@@ -334,3 +334,56 @@ def test_gen12_sota_architectures_finite_and_causal():
         for p in model.parameters():
             if p.grad is not None:
                 assert torch.isfinite(p.grad).all()
+
+
+def test_gen13_smooth_cross_mamba_causality():
+    from roles.rsi_20261115.models_rsi import CausalSmoothCrossMamba, _build_grid_inputs, _select_device
+
+    dev = _select_device('auto')
+    B, N, L, C = 4, 16, 21, 72
+    model = CausalSmoothCrossMamba(C, d_model=24, d_state=8, heads=4, dropout=0.25).to(dev)
+    with torch.no_grad():
+        # Exercise non-zero cross_alpha to verify cross-coin mask isolation even when gate is active
+        model.cross_alpha.fill_(0.5)
+    model.eval()
+
+    x = torch.randn(B, N, L, C, device=dev)
+    m = torch.ones(B, N, dtype=torch.bool, device=dev)
+    m[:, -3:] = False
+
+    out = model(x, m)
+    assert out.shape == (B, N, 7)
+    assert torch.isfinite(out).all()
+
+    # 1. Masked coin isolation: perturbing masked coins must not alter valid coins' predictions
+    x_mask_pert = x.clone()
+    x_mask_pert[:, -3:, :, :] = 99.0
+    out_mp = model(x_mask_pert, m)
+    assert torch.allclose(out[:, :-3, :], out_mp[:, :-3, :], rtol=0, atol=1e-5)
+
+    # 2. Training forward/backward finiteness including zero-variance sequence
+    model.train()
+    model.zero_grad()
+    out_tr = model(x, m)
+    out_tr.square().mean().backward()
+    for p in model.parameters():
+        if p.grad is not None:
+            assert torch.isfinite(p.grad).all()
+    model.zero_grad()
+    out_zero = model(torch.zeros_like(x), m)
+    out_zero.square().mean().backward()
+    for p in model.parameters():
+        if p.grad is not None:
+            assert torch.isfinite(p.grad).all()
+
+    # 3. F24_sm72 prefix causality invariance under future feature perturbation
+    cache = build_or_load_cache(forward=False)
+    _, seq_orig, n_ch = _build_grid_inputs(cache, is_sequence=True, feature_key='F24_sm72')
+    assert n_ch == 72
+    cut = 1400
+    f24_pert = np.array(cache['F24_v2'], copy=True)
+    f24_pert[cut + 1:] = 7.5
+    cache_pert = dict(cache)
+    cache_pert['F24_v2'] = f24_pert
+    _, seq_pert, _ = _build_grid_inputs(cache_pert, is_sequence=True, feature_key='F24_sm72')
+    np.testing.assert_allclose(seq_orig[:cut + 1], seq_pert[:cut + 1], rtol=0, atol=1e-7)
