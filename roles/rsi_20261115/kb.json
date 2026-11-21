@@ -1,6 +1,6 @@
 {
   "created_at": "2026-11-15T11:30:25.269434+08:00",
-  "updated_at": "2026-11-19T13:56:28.540495+08:00",
+  "updated_at": "2026-11-21T22:22:03.873059+08:00",
   "baselines_and_history": [
     {
       "id": "width16_frozen",
@@ -452,6 +452,43 @@
         "bootstrap_p_vs_w16": 0.5915
       },
       "finding": "TimeMixer(ICLR24) best non-TFT SoloPN=1.5968/2x=1.4763 (4.6K params, corrW16=0.837); TabM(ICLR25) best M blend: ContCG=2.4404/MDD=-0.022, 16c DN=1.9997; MambaStock(2026 SSM) lowest corrW16=0.364 -> 16c DN=1.9658 AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); MASTER(AAAI24) SoloPN=0.718 over-parameterized on N=16."
+    },
+    {
+      "gen_num": 13,
+      "gen_id": "gen13_smooth_cross_mamba_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "F24_sm72 causal EWMA + zero-init CrossCoinAttn + smooth/cost loss slashes MambaStock turnover and improves 1x/2x & blend Sharpe.",
+      "summary": {
+        "neural_1x_sharpe": 1.4876,
+        "neural_1x_ret": 0.2254,
+        "neural_1x_mdd": -0.0444,
+        "neural_2x_sharpe": 1.3809,
+        "neural_1x_subwindows": {
+          "2024": 1.4361,
+          "2025_JanAug": 2.2859,
+          "2025Sep_2026Aug": 0.9895
+        },
+        "exec_vhl15_1x_sharpe": 2.0528,
+        "exec_vhl15_2x_sharpe": 1.8745,
+        "exec_vhl15_min_sub": 1.8533,
+        "exec_1x_sharpe": 2.0528,
+        "exec_1x_ret": 0.3449,
+        "exec_1x_mdd": -0.0367,
+        "exec_2x_sharpe": 1.8745,
+        "exec_ms_2025Sep_2026Aug": 1.8533,
+        "bootstrap_p_vs_w16": 0.801,
+        "delta_sharpe_vs_w16": -0.1895,
+        "bootstrap_p_vs_iter8": 0.9975,
+        "turnover_1x": 34.75,
+        "mean_net_M": 0.0787,
+        "exec_subwindows": {
+          "2024": 1.9953,
+          "2025_JanAug": 2.4758,
+          "2025Sep_2026Aug": 1.8533
+        },
+        "exec_min_subwindow": 1.8533
+      },
+      "finding": "SmoothCrossMamba solo PN 1x=0.4856/2x=0.1877/TO=45.41x (vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16=0.788, resid_ir_1d=-0.38, autocorr=0.9976, solo_exec_ms=1.3415, 25.0s; w16+Mamba blends: PN=1.4876, unhedged_vhl15=2.0528/2x=1.8745, cont_cg=1.9269, dn_nr=1.4066."
     }
   ],
   "champion": {

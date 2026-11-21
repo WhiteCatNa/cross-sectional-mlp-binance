@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-19T13:56:28.540495+08:00
+- **Updated**: 2026-11-21T22:22:03.873059+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -26,6 +26,7 @@
 | 10 | `gen10_conviction_smooth_neutral_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.406 / 2.406 | 0.102 |
 | 11 | `gen11_dual_universe_sleeve_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.43 / 2.43 | n/a |
 | 12 | `gen12_sota_architecture_benchmark_rsi` | **KEEP_INSIGHT** | 1.5968 | 1.4763 | 0.0 / 0.0 / 0.0 | 2.4404 / 2.5182 | 0.5915 |
+| 13 | `gen13_smooth_cross_mamba_rsi` | **KEEP_INSIGHT** | 1.4876 | 1.3809 | 1.4361 / 2.2859 / 0.9895 | 2.0528 / 2.0528 | 0.801 |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -78,3 +79,7 @@
 ### Gen 12: `gen12_sota_architecture_benchmark_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: 2024-2026 SOTA benchmark (TabM ICLR25, MASTER AAAI24, TimeMixer ICLR24, MambaStock 2026 SSM) vs w16/Iter8.
 - **Finding / Attribution**: TimeMixer(ICLR24) best non-TFT SoloPN=1.5968/2x=1.4763 (4.6K params, corrW16=0.837); TabM(ICLR25) best M blend: ContCG=2.4404/MDD=-0.022, 16c DN=1.9997; MambaStock(2026 SSM) lowest corrW16=0.364 -> 16c DN=1.9658 AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); MASTER(AAAI24) SoloPN=0.718 over-parameterized on N=16.
+
+### Gen 13: `gen13_smooth_cross_mamba_rsi` (KEEP_INSIGHT)
+- **Hypothesis**: F24_sm72 causal EWMA + zero-init CrossCoinAttn + smooth/cost loss slashes MambaStock turnover and improves 1x/2x & blend Sharpe.
+- **Finding / Attribution**: SmoothCrossMamba solo PN 1x=0.4856/2x=0.1877/TO=45.41x (vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16=0.788, resid_ir_1d=-0.38, autocorr=0.9976, solo_exec_ms=1.3415, 25.0s; w16+Mamba blends: PN=1.4876, unhedged_vhl15=2.0528/2x=1.8745, cont_cg=1.9269, dn_nr=1.4066.
