@@ -1,0 +1,36 @@
+{
+  "gen_id": "gen16_recursive_refinement_rsi",
+  "gen_num": 16,
+  "hypothesis": "Diagnosed subwindow_weakness (2024 dilution by weak static sub-models): apply strictly causal settled inverse-vol + positive-Sharpe weighting (hl=60d, prior_mix=0.35) in portfolio space across all 6 heterogeneous signals.",
+  "spec": {
+    "diagnosed_bottleneck": "subwindow_weakness",
+    "mechanism": "branch2_causal_settled_invvol_skill_weighting",
+    "prior_weights": {
+      "w16": 0.35,
+      "w16_s": 0.15,
+      "tabm": 0.125,
+      "timemixer": 0.125,
+      "mamba": 0.125,
+      "ridge": 0.125
+    },
+    "emas": {
+      "w16": 0.45,
+      "w16_s": 0.25,
+      "tabm": 0.45,
+      "timemixer": 0.4,
+      "mamba": 0.35,
+      "ridge": 0.5
+    },
+    "halflife_days": 60.0,
+    "prior_mix": 0.35,
+    "min_settled_days": 60,
+    "configs": [
+      "g16_16c_pn_dualma_dd",
+      "g16_16c_cont_cg",
+      "g16_du20m_dn_cg",
+      "g16_du50m_cont_cg"
+    ]
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3",
+  "forward_oos_tuned": false
+}
