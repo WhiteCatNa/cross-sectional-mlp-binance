@@ -846,6 +846,41 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
     return res
 
 
+def causal_walkforward_ridge_panel(cache: dict, *, feature_key: str = 'X_sm72',
+                                   alpha: float = 300.0) -> tuple[np.ndarray, np.ndarray]:
+    """Deterministic zero-seed causal walk-forward ridge regression over 7d path targets."""
+    import institutional_execution as ie
+
+    mask = np.asarray(cache['mask'], dtype=bool)
+    yz = np.asarray(cache['Yz'], dtype=np.float64)
+    grid_x, _, n_feat = _build_grid_inputs(cache, is_sequence=False, feature_key=feature_key)
+    t_days, n_coins = mask.shape
+    paths = np.full((t_days, n_coins, HORIZON), np.nan, dtype=np.float32)
+
+    reg = float(alpha) * np.eye(n_feat + 1, dtype=np.float64)
+    reg[-1, -1] = 0.0  # Do not shrink intercept
+
+    for refit in REFITS:
+        tr, va, pred = refit_split_rows(cache, refit)
+        train_rows = np.r_[tr, va]
+        tr_valid = mask[train_rows] & np.isfinite(yz[train_rows]).all(axis=2)
+        x_tr = np.asarray(grid_x[train_rows][tr_valid], dtype=np.float64)
+        y_tr = np.asarray(yz[train_rows][tr_valid], dtype=np.float64)
+        if len(x_tr) < n_feat + 5:
+            continue
+        x_aug = np.column_stack([x_tr, np.ones(len(x_tr), dtype=np.float64)])
+        coef = np.linalg.solve(x_aug.T @ x_aug + reg, x_aug.T @ y_tr)  # [P+1, 7]
+
+        p_valid = mask[pred]
+        x_pr = np.asarray(grid_x[pred], dtype=np.float64)
+        pred_7 = x_pr @ coef[:-1] + coef[-1]
+        paths[pred] = np.where(p_valid[:, :, None], pred_7.astype(np.float32), np.nan)
+
+    s_g10 = _zscore_2d(ie.horizon_weighted_scores(paths, gamma=1.0), mask)
+    s_g08 = _zscore_2d(ie.horizon_weighted_scores(paths, gamma=0.80), mask)
+    return s_g10, s_g08
+
+
 def predict_grid_from_checkpoints(save_dir: Path, model_factory, cache: dict, *, is_sequence: bool,
                                   feature_key: str = 'F24_v2', seq_len: int = 63,
                                   rows_subset: np.ndarray | None = None,

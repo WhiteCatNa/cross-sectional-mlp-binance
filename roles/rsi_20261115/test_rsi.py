@@ -387,3 +387,32 @@ def test_gen13_smooth_cross_mamba_causality():
     cache_pert['F24_v2'] = f24_pert
     _, seq_pert, _ = _build_grid_inputs(cache_pert, is_sequence=True, feature_key='F24_sm72')
     np.testing.assert_allclose(seq_orig[:cut + 1], seq_pert[:cut + 1], rtol=0, atol=1e-7)
+
+
+def test_gen14_causal_ridge_prefix_invariance():
+    from roles.rsi_20261115.models_rsi import causal_walkforward_ridge_panel
+
+    cache = build_or_load_cache(forward=False)
+    r10_orig, r08_orig = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+
+    ts = cache['timestamps']
+    cut_ts = pd.Timestamp('2025-01-01')
+    m2024 = (ts >= pd.Timestamp('2024-01-01')) & (ts < cut_ts)
+    assert int(m2024.sum()) > 300
+    assert np.isfinite(r10_orig[m2024][cache['mask'][m2024]]).all()
+
+    cut_ns = int(cut_ts.value)
+    unsettled = (cache['timestamps_ns'] >= cut_ns) | (cache['label_end7_ns'] >= cut_ns)
+    x38_pert = np.array(cache['X38'], copy=True)
+    x38_pert[ts >= cut_ts] = 2.5
+    f24_pert = np.array(cache['F24_v2'], copy=True)
+    f24_pert[ts >= cut_ts] = -2.5
+    yz_pert = np.array(cache['Yz'], copy=True)
+    yz_pert[unsettled] = 4.0
+
+    cache_pert = dict(cache)
+    cache_pert.update({'X38': x38_pert, 'F24_v2': f24_pert, 'Yz': yz_pert})
+    r10_pert, r08_pert = causal_walkforward_ridge_panel(cache_pert, feature_key='X_sm72', alpha=300.0)
+
+    np.testing.assert_allclose(r10_orig[m2024], r10_pert[m2024], rtol=0, atol=1e-6, equal_nan=True)
+    np.testing.assert_allclose(r08_orig[m2024], r08_pert[m2024], rtol=0, atol=1e-6, equal_nan=True)
