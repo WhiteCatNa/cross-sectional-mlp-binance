@@ -581,7 +581,7 @@ def one_shot_forward_eval(configs: dict[str, dict], forward_timestamps: pd.Datet
 
 
 def replay_dual_universe(
-    market_broad, data_broad, w16_t1_scores: np.ndarray, struct_broad_scores: np.ndarray,
+    market_broad, data_broad, w16_t1_scores: np.ndarray | dict[str, np.ndarray], struct_broad_scores: np.ndarray,
     tier1_symbols: list[str], start: str, end: str, *,
     cost_multiplier: int = 1, initial_capital: float = 10000.0,
     min_dqv: float = 20e6, neural_fraction: float = 0.60,
@@ -591,16 +591,22 @@ def replay_dual_universe(
     sleeve_combine_mode: str = 'conviction_gate',
     non_tier1_slippage: float = 0.0009,
     broad_struct_weight: float = 1.0,
+    neural_weights: dict[str, float] | None = None,
+    neural_ema_alphas: dict[str, float] | None = None,
+    dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
+    corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
+    intra_neural_mode: str = 'canonical',
 ) -> ie.ReplayResult:
-    """Survivorship-free Dual-Universe Sleeve Matching replay (Gen 11).
+    """Survivorship-free Dual-Universe Sleeve Matching replay (Gen 11 / Gen 15).
 
     Matches each sleeve to its economically native universe:
-      - Neural sleeve (``w16`` multiscale 2:1 EMA 0.45/0.25) trades strictly on the 16 Tier-1 majors
-        (avoiding mid-cap short-squeeze blowups).
+      - Neural sleeve (single w16 multiscale OR multi-architecture dict restricted strictly to Tier-1
+        16 majors to avoid mid-cap short-squeeze blowups).
       - Factor sleeve (``structured_carry_momentum``) trades across all causally eligible liquid perps
         in the 60-coin pool (``min_dqv``), unlocking Grinold cross-sectional breadth while charging
         conservative tiered slippage (5 bps Tier-1, ``non_tier1_slippage`` on non-Tier-1 mid-caps)
         and liquidating delisted coins immediately at last valid price (zero survivorship bias).
+      - Optional causal DD/Corr risk throttles and ``intra_neural_mode='no_reinflate'``.
     """
     index = market_broad.index
     syms = list(market_broad.symbols)
@@ -610,9 +616,24 @@ def replay_dual_universe(
     btc_idx = syms.index('BTCUSDT') if 'BTCUSDT' in syms else None
     close_full = np.asarray(market_broad.close, dtype=float)
 
-    w16_masked = np.where(is_tier1[None, :], np.asarray(w16_t1_scores, dtype=float), np.nan)
-    sc_w16_f = ie.causal_score_ema(w16_masked, alpha=0.45, index=index, start=start)
-    sc_w16_s = ie.causal_score_ema(w16_masked, alpha=0.25, index=index, start=start)
+    if isinstance(w16_t1_scores, dict):
+        alphas = neural_ema_alphas or {}
+        n_weights = dict(neural_weights) if neural_weights is not None else {k: 1.0 for k in w16_t1_scores}
+        n_panels = {}
+        for nm, arr in w16_t1_scores.items():
+            masked = np.where(is_tier1[None, :], np.asarray(arr, dtype=float), np.nan)
+            alpha = alphas.get(nm)
+            if alpha is not None and float(alpha) < 1.0:
+                n_panels[nm] = ie.causal_score_ema(masked, alpha=float(alpha), index=index, start=start)
+            else:
+                n_panels[nm] = masked
+    else:
+        w16_masked = np.where(is_tier1[None, :], np.asarray(w16_t1_scores, dtype=float), np.nan)
+        n_panels = {
+            'w16_f': ie.causal_score_ema(w16_masked, alpha=0.45, index=index, start=start),
+            'w16_s': ie.causal_score_ema(w16_masked, alpha=0.25, index=index, start=start),
+        }
+        n_weights = {'w16_f': 2.0, 'w16_s': 1.0}
 
     a, b = index.searchsorted(pd.Timestamp(start)), index.searchsorted(pd.Timestamp(end))
     subindex = index[a:b]
@@ -632,6 +653,7 @@ def replay_dual_universe(
     last_px = np.full(n_syms, np.nan)
     previous = None
     decisions = []
+    eq_peak = float(initial_capital)
 
     def _rank_sub(score_row, mask_sub, cov_full, ix_full, vol_full, frac=0.20):
         sub_local = np.flatnonzero(mask_sub[ix_full] & np.isfinite(score_row[ix_full]))
@@ -689,6 +711,20 @@ def replay_dual_universe(
                 c['vol30'] = c['vol30'][km]
 
             tvol = 0.05
+            if corr_trigger is not None and len(c['idx']) >= 2:
+                cov_c = c['cov']
+                std_c = np.sqrt(np.maximum(np.diag(cov_c), 1e-12))
+                corr_m = np.clip(cov_c / np.outer(std_c, std_c), -1.0, 1.0)
+                n_c = len(c['idx'])
+                avg_c = float((corr_m.sum() - n_c) / max(n_c * (n_c - 1), 1))
+                if avg_c > float(corr_trigger):
+                    tvol = min(tvol, float(np.clip(0.05 - float(corr_slope) * (avg_c - float(corr_trigger)), float(corr_tvol_min), 0.05)))
+            if dd_trigger is not None:
+                eq_peak = max(eq_peak, float(bt.capital))
+                dd_cur = float(bt.capital) / eq_peak - 1.0
+                if dd_cur < float(dd_trigger):
+                    tvol = min(tvol, float(np.clip(0.05 + float(dd_slope) * (dd_cur - float(dd_trigger)), float(dd_tvol_min), 0.05)))
+
             alpha_neut = 0.0
             if net_neutral_mode == 'dollar_neutral':
                 alpha_neut = 1.0
@@ -713,9 +749,22 @@ def replay_dual_universe(
             if len(ix) >= 2:
                 cov = c['cov']
                 vol = c['vol30']
-                nf_w = _rank_sub(sc_w16_f[j], is_tier1, cov, ix, vol)
-                ns_w = _rank_sub(sc_w16_s[j], is_tier1, cov, ix, vol)
-                slv_neural = ie.scale((2.0 * nf_w + 1.0 * ns_w) / 3.0, cov, 0.1)
+                neural_acc = np.zeros(len(ix))
+                w_tot = 0.0
+                for nm, wt in n_weights.items():
+                    if float(wt) > 0.0 and nm in n_panels:
+                        neural_acc += float(wt) * _rank_sub(n_panels[nm][j], is_tier1, cov, ix, vol)
+                        w_tot += float(wt)
+                if w_tot > 0.0:
+                    neural_acc /= w_tot
+                if intra_neural_mode == 'no_reinflate':
+                    v_in = float(np.sqrt(max(float(neural_acc @ cov @ neural_acc), 1e-12)))
+                    slv_neural = neural_acc * (0.1 / v_in) if v_in > 0.1 else neural_acc
+                elif intra_neural_mode == 'canonical':
+                    slv_neural = ie.scale(neural_acc, cov, 0.1)
+                else:
+                    raise ValueError(f'Unknown intra_neural_mode: {intra_neural_mode}')
+
                 if broad_struct_weight > 0.0:
                     slv_fac = _rank_sub(struct_broad_scores[j], np.ones(n_syms, dtype=bool), cov, ix, vol)
                 else:
@@ -723,7 +772,7 @@ def replay_dual_universe(
                 nf = float(neural_fraction)
                 has_both = (broad_struct_weight > 0.0) and (0.0 < nf < 1.0)
                 if not has_both or sleeve_combine_mode == 'canonical':
-                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, tvol, max_gross=3.0)
+                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, eff_tvol, max_gross=3.0)
                 elif sleeve_combine_mode == 'no_reinflate':
                     w_sub = (
                         nf * ie.scale(slv_neural, cov, tvol, max_gross=3.0)
@@ -733,6 +782,9 @@ def replay_dual_universe(
                     eff_tvol = min(v_nat, tvol)
                     if v_nat > tvol:
                         w_sub = w_sub * (tvol / v_nat)
+                    g_nat = float(np.abs(w_sub).sum())
+                    if g_nat > 3.0:
+                        w_sub = w_sub * (3.0 / g_nat)
                 elif sleeve_combine_mode == 'conviction_gate':
                     denom = float(np.sqrt(max(float((slv_neural @ cov @ slv_neural) * (slv_fac @ cov @ slv_fac)), 1e-12)))
                     rho_nf = float((slv_neural @ cov @ slv_fac) / denom)
@@ -788,12 +840,17 @@ def replay_dual_universe(
 
 
 def evaluate_dual_universe_on_m(
-    market_broad, data_broad, w16_t1_scores: np.ndarray, struct_broad_scores: np.ndarray,
+    market_broad, data_broad, w16_t1_scores: np.ndarray | dict[str, np.ndarray], struct_broad_scores: np.ndarray,
     tier1_symbols: list[str], canon_mod, *,
     min_dqv: float = 20e6, neural_fraction: float = 0.60,
     net_neutral_mode: str | None = 'dollar_neutral',
     sleeve_combine_mode: str = 'conviction_gate',
     non_tier1_slippage: float = 0.0009,
+    neural_weights: dict[str, float] | None = None,
+    neural_ema_alphas: dict[str, float] | None = None,
+    dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
+    corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
+    intra_neural_mode: str = 'canonical',
 ) -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost on Dual-Universe replay with strict C0 cap audit."""
     summary = {}
@@ -807,6 +864,10 @@ def evaluate_dual_universe_on_m(
                 cost_multiplier=cost, min_dqv=min_dqv, neural_fraction=neural_fraction,
                 net_neutral_mode=net_neutral_mode, sleeve_combine_mode=sleeve_combine_mode,
                 non_tier1_slippage=non_tier1_slippage,
+                neural_weights=neural_weights, neural_ema_alphas=neural_ema_alphas,
+                dd_trigger=dd_trigger, dd_tvol_min=dd_tvol_min, dd_slope=dd_slope,
+                corr_trigger=corr_trigger, corr_tvol_min=corr_tvol_min, corr_slope=corr_slope,
+                intra_neural_mode=intra_neural_mode,
             )
             dec = rep.decisions
             w_mat = dec[[f'w_{s}' for s in syms]].to_numpy(dtype=float)
