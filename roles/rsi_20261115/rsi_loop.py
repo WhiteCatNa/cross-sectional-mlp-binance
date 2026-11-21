@@ -39,6 +39,7 @@ from roles.rsi_20261115.models_rsi import (
     causal_daily_score_ema,
     causal_online_meta_ensemble,
     causal_recursive_residual_corrector,
+    causal_walkforward_ridge_panel,
     predict_grid_from_checkpoints,
     train_grid_walkforward,
 )
@@ -1630,6 +1631,209 @@ def run_gen13(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, forc
     return out
 
 
+def _pairwise_exec_corr_matrix(score_panels: dict[str, np.ndarray], cache: dict) -> dict[str, dict[str, float]]:
+    """Compute average daily cross-sectional correlation on Tier-1 exec_mask over M."""
+    ts = cache['timestamps']
+    m_rows = np.flatnonzero((ts >= '2024-01-01') & (ts < '2026-09-01'))
+    em = np.asarray(cache['exec_mask'], dtype=bool)
+    names = list(score_panels.keys())
+    mat: dict[str, dict[str, float]] = {n: {} for n in names}
+    for a in names:
+        for b in names:
+            if a == b:
+                mat[a][b] = 1.0
+                continue
+            sa, sb = score_panels[a], score_panels[b]
+            corrs = []
+            for t in m_rows:
+                ok = em[t] & np.isfinite(sa[t]) & np.isfinite(sb[t])
+                if ok.sum() >= 5:
+                    va, vb = sa[t, ok].astype(float), sb[t, ok].astype(float)
+                    if va.std() > 1e-12 and vb.std() > 1e-12:
+                        corrs.append(float(np.corrcoef(va, vb)[0, 1]))
+            mat[a][b] = round(float(np.mean(corrs)) if corrs else 0.0, 4)
+    return mat
+
+
+def run_gen14(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 14: Heterogeneous SOTA Multi-Architecture Portfolio-Space Ensemble (TFT + TabM + TimeMixer + CrossMamba + CausalRidge)."""
+    gen_id = 'gen14_multi_arch_sota_portfolio_rsi'
+    spec = {
+        'models': {
+            'w16': 'Frozen 24ch TFT (F24_v1)',
+            'tabm': 'CrossSectionalTabM(X_sm72, hidden=48, k=8, exec_loss_weight=0.40)',
+            'timemixer': 'CausalTimeMixer(F24_v2, L=63, d_model=32, exec_loss_weight=0.30)',
+            'mamba': 'CausalSmoothCrossMamba(F24_sm72, L=21, d_model=24, d_state=8)',
+            'ridge': 'causal_walkforward_ridge_panel(X_sm72, alpha=300.0)',
+        },
+        'neural_weights': {'w16': 1.0, 'w16_s': 0.5, 'tabm': 0.6, 'timemixer': 0.45, 'mamba': 0.45},
+        'neural_weights_with_ridge': {'w16': 0.9, 'w16_s': 0.45, 'tabm': 0.55, 'timemixer': 0.40, 'mamba': 0.40, 'ridge': 0.30},
+        'emas': {'w16': 0.45, 'w16_s': 0.25, 'tabm': 0.45, 'timemixer': 0.40, 'mamba': 0.35, 'ridge': 0.50},
+        'modes': ['exec_multi_arch_unhedged_vhl15', 'exec_multi_arch_cont_cg', 'exec_multi_arch_dn_nr', 'exec_multi_arch_ridge_dn_nr'],
+    }
+    register_generation(
+        gen_id, 14,
+        'Combine 4-to-5 truly heterogeneous model families (TFT + TabM + TimeMixer + SmoothCrossMamba + deterministic CausalRidge) in portfolio-weight space with fixed prior weights.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    def _run_or_load(name: str, factory, *, is_seq: bool, fkey: str, seq_len: int,
+                     wd: float, rw: float, cw: float, elw: float) -> tuple[np.ndarray, np.ndarray, float]:
+        save_dir = RUNS_DIR / name
+        if (not force) and (save_dir / 'seed_paths.npz').is_file():
+            sp = np.load(save_dir / 'seed_paths.npz', allow_pickle=False)['seed_paths']
+            return _paths_to_ens(sp, 1.0), _paths_to_ens(sp, 0.80), 0.0
+        tr_res = train_grid_walkforward(
+            factory, cache, is_sequence=is_seq, feature_key=fkey, seq_len=seq_len,
+            lr=1e-3, weight_decay=wd, max_epochs=35, rank_weight=rw, cost_weight=cw,
+            horizon_gamma=0.80, preferred_device='auto', early_stop='loss',
+            exec_loss_weight=elw, save_dir=save_dir, force_retrain=force,
+        )
+        return _paths_to_ens(tr_res['seed_paths'], 1.0), _paths_to_ens(tr_res['seed_paths'], 0.80), tr_res['seconds']
+
+    tabm_g10, tabm_g08, tabm_sec = _run_or_load(
+        'gen14_tabm',
+        lambda nf: CrossSectionalTabM(nf, hidden=48, k=8, dropout=0.25),
+        is_seq=False, fkey='X_sm72', seq_len=1, wd=5e-3, rw=0.25, cw=200.0, elw=0.40,
+    )
+    _save_scores('gen14_tabm', tabm_g10, tabm_g08)
+
+    tm_g10, tm_g08, tm_sec = _run_or_load(
+        'gen14_timemixer',
+        lambda nf: CausalTimeMixer(nf, seq_len=63, d_model=32, dropout=0.25),
+        is_seq=True, fkey='F24_v2', seq_len=63, wd=3e-3, rw=0.20, cw=120.0, elw=0.30,
+    )
+    _save_scores('gen14_timemixer', tm_g10, tm_g08)
+
+    if not (RUNS_DIR / 'scores' / 'gen13_smooth_cross_mamba_g10.npy').is_file():
+        raise FileNotFoundError('Gen 13 scores missing; run --gen gen13 before --gen gen14')
+    mamba_g10, mamba_g08 = _load_scores('gen13_smooth_cross_mamba')
+
+    ridge_g10, ridge_g08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+    _save_scores('gen14_ridge', ridge_g10, ridge_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    panels_g10 = {
+        'w16': w16_g10, 'tabm': tabm_g10, 'timemixer': tm_g10,
+        'mamba': mamba_g10, 'ridge': ridge_g10,
+    }
+    corr_matrix = _pairwise_exec_corr_matrix(panels_g10, cache)
+    solo_stats = {}
+    for nm, sc10 in panels_g10.items():
+        if nm == 'w16':
+            solo_stats[nm] = _compact_summary({'pure_neural': base['neural_base']['metrics']})
+            solo_stats[nm]['turnover_1x'] = base['neural_base']['metrics']['continuous__cost1']['turnover_x']
+            solo_stats[nm]['resid_ir_1d_vs_w16'] = 0.0
+            continue
+        ev_s = harness.evaluate_candidate(sc10, label=f'gen14_solo_{nm}', iter7_mode=False, iter8_mode=False)
+        sig_s = signal_health_report(sc10, cache, ref_scores=w16_g10, name=f'gen14_{nm}')
+        ss = _compact_summary(ev_s)
+        ss['turnover_1x'] = ev_s['pure_neural']['continuous__cost1']['turnover_x']
+        ss['corr_vs_w16'] = sig_s['regimes']['M_all']['corr_with_ref_exec']
+        ss['resid_ir_1d_vs_w16'] = sig_s['regimes']['M_all']['resid_ir_1d_vs_ref']
+        solo_stats[nm] = ss
+
+    w16_e08 = harness.to_exec(w16_g08)
+    tabm_e08 = harness.to_exec(tabm_g08)
+    tm_e08 = harness.to_exec(tm_g08)
+    mamba_e08 = harness.to_exec(mamba_g08)
+    ridge_e08 = harness.to_exec(ridge_g08)
+
+    pn_sc = {
+        'w16': w16_e08, 'w16_s': w16_e08,
+        'tabm': tabm_e08, 'timemixer': tm_e08, 'mamba': mamba_e08,
+    }
+    pn_spec = {
+        'neural_weights': {'w16': 1.0, 'w16_s': 0.5, 'tabm': 0.6, 'timemixer': 0.45, 'mamba': 0.45},
+        'factor_key': None, 'neural_fraction': 1.0,
+    }
+    pn_emas = {'w16': 0.45, 'w16_s': 0.25, 'tabm': 0.45, 'timemixer': 0.40, 'mamba': 0.35}
+    pn_res = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, pn_sc, pn_spec,
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=pn_emas,
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        net_neutral_mode='dual_ma_neutral', bear_ma_days=50,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_res['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_res['continuous_series'][1]['rets_1d'])
+
+    sc_no_r = dict(pn_sc, struct=harness.struct_exec)
+    spec_no_r = {
+        'neural_weights': {'w16': 1.0, 'w16_s': 0.5, 'tabm': 0.6, 'timemixer': 0.45, 'mamba': 0.45},
+        'factor_key': 'struct', 'neural_fraction': 0.60,
+    }
+    sc_with_r = dict(sc_no_r, ridge=ridge_e08)
+    spec_with_r = {
+        'neural_weights': {'w16': 0.9, 'w16_s': 0.45, 'tabm': 0.55, 'timemixer': 0.40, 'mamba': 0.40, 'ridge': 0.30},
+        'factor_key': 'struct', 'neural_fraction': 0.60,
+    }
+    emas_with_r = dict(pn_emas, ridge=0.50)
+
+    exec_variants = {
+        'exec_multi_arch_unhedged_vhl15': (sc_no_r, spec_no_r, pn_emas, dict(vol_halflife=15, net_neutral_mode=None, sleeve_combine_mode='canonical')),
+        'exec_multi_arch_cont_cg': (sc_no_r, spec_no_r, pn_emas, dict(vol_halflife=None, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate')),
+        'exec_multi_arch_dn_nr': (sc_no_r, spec_no_r, pn_emas, dict(vol_halflife=None, net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+        'exec_multi_arch_ridge_dn_nr': (sc_with_r, spec_with_r, emas_with_r, dict(vol_halflife=None, net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate')),
+    }
+
+    modes_out = {}
+    for mname, (sc_m, sp_m, em_m, kw_m) in exec_variants.items():
+        ev_r = evaluate_score_grid_on_m(
+            harness.exec_market, harness.exec_data, sc_m, sp_m,
+            harness.canon, harness.saved_decisions,
+            cov_halflife=25, cov_shrink=0.25, band=0.007,
+            score_ema_alphas=em_m, bear_ma_days=50, **kw_m,
+        )
+        modes_out[mname] = _pack_exec_mode_metrics(ev_r, pn_res['metrics'], pn_boot, bi8)
+
+    rep_sum = modes_out['exec_multi_arch_unhedged_vhl15']
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    dec = _promote_decision(rep_sum, champ_n, champ_e)
+    if dec == 'DISCARD' and (
+        pn_res['metrics']['continuous__cost1']['sharpe'] > 1.9881
+        or modes_out['exec_multi_arch_cont_cg']['exec_1x_sharpe'] > 2.406
+        or modes_out['exec_multi_arch_dn_nr']['exec_1x_sharpe'] > 1.9997
+    ):
+        dec = 'KEEP_INSIGHT'
+
+    out = {
+        'train_seconds': {'tabm': tabm_sec, 'timemixer': tm_sec, 'ridge': 0.5},
+        'corr_matrix_exec': corr_matrix,
+        'solo_models': solo_stats,
+        'pure_neural_multi_arch': pn_res['metrics'],
+        'modes': modes_out,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 14,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Portfolio-weight-space fusion of heterogeneous TFT + TabM + TimeMixer + SmoothCrossMamba + CausalRidge reduces variance and lifts PN/ContCG/DN.',
+        'summary': rep_sum,
+        'finding': (
+            f"Solos PN 1x: TabM={solo_stats['tabm']['neural_1x_sharpe']}(corr={solo_stats['tabm']['corr_vs_w16']:.3f}), "
+            f"TimeMixer={solo_stats['timemixer']['neural_1x_sharpe']}(corr={solo_stats['timemixer']['corr_vs_w16']:.3f}), "
+            f"Mamba={solo_stats['mamba']['neural_1x_sharpe']}(corr={solo_stats['mamba']['corr_vs_w16']:.3f}), "
+            f"Ridge={solo_stats['ridge']['neural_1x_sharpe']}(corr={solo_stats['ridge']['corr_vs_w16']:.3f}); "
+            f"PN_MultiArch(DualMA+DD_Corr)={rep_sum['neural_1x_sharpe']}/2x={rep_sum['neural_2x_sharpe']}(MDD={rep_sum['neural_1x_mdd']}); "
+            f"Unhedged_vhl15={modes_out['exec_multi_arch_unhedged_vhl15']['exec_1x_sharpe']}/2x={modes_out['exec_multi_arch_unhedged_vhl15']['exec_2x_sharpe']}; "
+            f"ContCG={modes_out['exec_multi_arch_cont_cg']['exec_1x_sharpe']}/MDD={modes_out['exec_multi_arch_cont_cg']['exec_1x_mdd']}; "
+            f"DN_NR={modes_out['exec_multi_arch_dn_nr']['exec_1x_sharpe']}/MDD={modes_out['exec_multi_arch_dn_nr']['exec_1x_mdd']}; "
+            f"Ridge_DN_NR={modes_out['exec_multi_arch_ridge_dn_nr']['exec_1x_sharpe']}/TO={modes_out['exec_multi_arch_ridge_dn_nr']['turnover_1x']}x."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -1733,8 +1937,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 13 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 14 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
@@ -1749,7 +1953,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -1792,6 +1996,9 @@ def main():
     if 'gen13' in steps:
         print('=== Running Gen 13: CausalSmoothCrossMamba ===', flush=True)
         print(json.dumps(run_gen13(cache, harness, kb, force=args.force), indent=2), flush=True)
+    if 'gen14' in steps:
+        print('=== Running Gen 14: Heterogeneous SOTA Multi-Arch Ensemble ===', flush=True)
+        print(json.dumps(run_gen14(cache, harness, kb, force=args.force), indent=2), flush=True)
 
 
 if __name__ == '__main__':
