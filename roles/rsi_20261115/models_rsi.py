@@ -24,8 +24,19 @@ NEG = -1e9
 
 
 # ---------------------------------------------------------------- Helpers
-def _select_device(preferred: str = 'mps') -> torch.device:
-    if preferred == 'mps' and torch.backends.mps.is_available():
+def _select_device(preferred: str = 'auto') -> torch.device:
+    pref = (preferred or 'auto').lower()
+    if pref in ('auto', 'cuda') and torch.cuda.is_available():
+        try:
+            free_bytes, _ = torch.cuda.mem_get_info()
+            if free_bytes >= 400 * 1024 * 1024:
+                a = torch.zeros((4, 4), device='cuda')
+                b = torch.ones((4, 4), device='cuda')
+                _ = float((a @ b).sum().item())
+                return torch.device('cuda')
+        except Exception:
+            pass
+    if pref in ('auto', 'mps') and torch.backends.mps.is_available():
         return torch.device('mps')
     return torch.device('cpu')
 
@@ -618,7 +629,7 @@ def _build_grid_inputs(cache: dict, is_sequence: bool, feature_key: str) -> tupl
 def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, feature_key: str = 'F24_v2',
                            seq_len: int = 63, lr: float = 1e-3, weight_decay: float = 1e-3,
                            max_epochs: int = 35, rank_weight: float = 0.2, cost_weight: float = 100.0,
-                           horizon_gamma: float = 0.80, preferred_device: str = 'mps',
+                           horizon_gamma: float = 0.80, preferred_device: str = 'auto',
                            early_stop: str = 'loss', exec_loss_weight: float = 0.0,
                            smooth_weight: float = 0.0, save_dir: Path | None = None,
                            verbose: bool = True) -> dict:
@@ -654,7 +665,9 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
                    for t, c in _blocks(va, adjacent, BATCH_DAYS)]
         for s_idx, seed in enumerate(SEEDS):
             torch.manual_seed(seed)
-            if device.type == 'mps':
+            if device.type == 'cuda':
+                torch.cuda.manual_seed_all(seed)
+            elif device.type == 'mps':
                 torch.mps.manual_seed(seed)
             rng = np.random.default_rng(seed)
             model = model_factory(n_feat).to(device)
