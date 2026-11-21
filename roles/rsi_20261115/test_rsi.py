@@ -485,3 +485,62 @@ def test_gen15_dual_universe_multi_arch_causality_and_caps():
     d1, d2 = rep.decisions, rep_mut.decisions
     mask = pd.to_datetime(d1['signal_time']) <= cut_ts
     np.testing.assert_allclose(d1.loc[mask, w_cols].to_numpy(float), d2.loc[mask, w_cols].to_numpy(float), rtol=0, atol=1e-12)
+
+
+def test_gen16_causal_invvol_weights_prefix_invariance():
+    from roles.rsi_20261115.causal_data import protocol_metadata
+    from roles.rsi_20261115.evaluators import ExecutionHarness, audit_replay, replay_with_risk_controls
+    from roles.rsi_20261115.models_rsi import causal_settled_invvol_weights
+
+    cache = build_or_load_cache(forward=False)
+    T, N = cache['mask'].shape
+    rng = np.random.default_rng(42)
+    s1 = rng.normal(size=(T, N))
+    s2 = rng.normal(size=(T, N))
+    t_cut = 1350
+    ts_cut = int(cache['timestamps_ns'][t_cut])
+
+    w_orig, names = causal_settled_invvol_weights(
+        {'m1': s1, 'm2': s2}, cache, prior_weights={'m1': 0.7, 'm2': 0.3},
+        halflife=60.0, prior_mix=0.35, min_settled=60,
+    )
+    assert names == ['m1', 'm2']
+    assert np.allclose(w_orig.sum(axis=1), 1.0, atol=1e-9)
+    assert np.all((w_orig >= 0.0) & (w_orig <= 1.0))
+
+    unsettled_1 = cache['label_end1_ns'] > ts_cut
+    fwd1_pert = np.array(cache['fwd1'], copy=True)
+    fwd1_pert[unsettled_1] = -0.88
+    cache_pert = dict(cache)
+    cache_pert['fwd1'] = fwd1_pert
+    s1_p = s1.copy()
+    s2_p = s2.copy()
+    s1_p[t_cut + 1:] = 5.0
+    s2_p[t_cut + 1:] = -5.0
+
+    w_pert, _ = causal_settled_invvol_weights(
+        {'m1': s1_p, 'm2': s2_p}, cache_pert, prior_weights={'m1': 0.7, 'm2': 0.3},
+        halflife=60.0, prior_mix=0.35, min_settled=60,
+    )
+    np.testing.assert_array_equal(w_orig[:t_cut + 1], w_pert[:t_cut + 1])
+
+    # Verify replay_with_risk_controls accepts dynamic_neural_weights & enforces C0 caps + future invariance
+    h = ExecutionHarness(cache)
+    w16_08 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g08.npy', allow_pickle=False)
+    w16_ex = h.to_exec(w16_08)
+    offsets = h.exec_market.index.get_indexer(cache['timestamps'])
+    dw1 = np.full(len(h.exec_market.index), np.nan, dtype=float)
+    dw2 = np.full(len(h.exec_market.index), np.nan, dtype=float)
+    dw1[offsets] = w_orig[:, 0]
+    dw2[offsets] = w_orig[:, 1]
+    rep = replay_with_risk_controls(
+        h.exec_market, h.exec_data, {'m1': w16_ex, 'm2': w16_ex, 'struct': h.struct_exec},
+        {'neural_weights': {'m1': 0.7, 'm2': 0.3}, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        '2024-01-01', '2024-03-01', cost_multiplier=1,
+        cov_halflife=25, cov_shrink=0.25, band=0.007,
+        net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate',
+        dynamic_neural_weights={'m1': dw1, 'm2': dw2},
+    )
+    aud = audit_replay(rep, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
+    assert aud['status'] == 'passed'
+    assert aud['max_ex_ante_vol'] <= 0.05 + 1e-9

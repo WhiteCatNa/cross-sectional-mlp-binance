@@ -1,0 +1,63 @@
+{
+  "champion_id": "gen6_port_space_exec_rsi",
+  "generations_scanned": 16,
+  "ranked_bottlenecks": [
+    {
+      "id": "subwindow_weakness",
+      "severity": 2.72,
+      "evidence": {
+        "g15_cont_subwindows": {
+          "2024": 1.2417,
+          "2025_JanAug": 2.8099,
+          "2025Sep_2026Aug": 2.1219
+        },
+        "g15_min_sub": 1.2417,
+        "subwindow_dispersion": 1.5682,
+        "sub_gap_vs_g11": 0.6518,
+        "weak_static_solo_models": [
+          "tabm",
+          "mamba"
+        ]
+      },
+      "mapped_branch": "branch2_causal_settled_invvol_skill_weighting",
+      "description": "Static multi-architecture weights diluted 2024 Sharpe (2.81->1.24) due to weak/unfiltered sub-models (Mamba/TabM 2024=0.23/0.48); requires causal settled inverse-vol/skill portfolio weighting."
+    },
+    {
+      "id": "neutrality_vs_return_gap",
+      "severity": 1.0966,
+      "evidence": {
+        "g15_dn_1x": 1.4506,
+        "g15_cont_1x": 1.9135,
+        "dn_vs_cont_gap": 0.4629,
+        "dn_gap_vs_g11": 0.6337
+      },
+      "mapped_branch": "branch3_equal_risk_ls_neutralization",
+      "description": "True dollar-neutral Sharpe lags all-weather continuous neutralization and Gen 11 DN baseline."
+    },
+    {
+      "id": "neural_disagreement_or_concentration",
+      "severity": 0.6125,
+      "evidence": {
+        "mean_pairwise_corr": 0.7575,
+        "pure_neural_mdd": -0.037
+      },
+      "mapped_branch": "branch1_intra_neural_no_reinflate",
+      "description": "Model disagreement inside multi-arch neural sleeve causes variance amplification unless intra_neural_mode=no_reinflate is enforced."
+    },
+    {
+      "id": "cost_decay",
+      "severity": 0.4592,
+      "evidence": {
+        "exec_1x_sharpe": 1.9135,
+        "exec_2x_sharpe": 1.7642,
+        "sharpe_decay_1x_to_2x": 0.1493,
+        "turnover_1x": 21.72
+      },
+      "mapped_branch": "branch1_intra_neural_no_reinflate",
+      "description": "Turnover & 1x->2x cost friction erode net Sharpe."
+    }
+  ],
+  "top_bottleneck": "subwindow_weakness",
+  "recommended_mechanism": "branch2_causal_settled_invvol_skill_weighting",
+  "rationale": "Static multi-architecture weights diluted 2024 Sharpe (2.81->1.24) due to weak/unfiltered sub-models (Mamba/TabM 2024=0.23/0.48); requires causal settled inverse-vol/skill portfolio weighting."
+}
