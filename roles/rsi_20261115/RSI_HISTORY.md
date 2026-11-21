@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-21T22:38:08.395833+08:00
+- **Updated**: 2026-11-21T22:49:18.052828+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -29,6 +29,7 @@
 | 13 | `gen13_smooth_cross_mamba_rsi` | **KEEP_INSIGHT** | 1.4876 | 1.3809 | 1.4361 / 2.2859 / 0.9895 | 2.0528 / 2.0528 | 0.801 |
 | 14 | `gen14_multi_arch_sota_portfolio_rsi` | **DISCARD** | 1.5897 | 1.512 | 1.2219 / 1.6652 / 1.8761 | 2.0177 / 2.0177 | 0.5855 |
 | 15 | `gen15_unified_dual_universe_multi_arch_rsi` | **KEEP_INSIGHT** | 1.5897 | 1.512 | 1.2219 / 1.6652 / 1.8761 | 1.9135 / 1.9135 | n/a |
+| 16 | `gen16_recursive_refinement_rsi` | **DISCARD** | 1.2723 | 1.1908 | 0.6935 / 1.3028 / 1.8342 | 1.5431 / 1.5431 | n/a |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -93,3 +94,7 @@
 ### Gen 15: `gen15_unified_dual_universe_multi_arch_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: Unified Gen11 Dual-Universe + Gen14 Multi-Arch Neural + Gen8 DD/Corr Throttle lifts True DN & all-weather Sharpe/MDD.
 - **Finding / Attribution**: g15_du20m_dn_cg: 1x=1.4506/2x=1.3354/MDD=-0.0489/TO=14.98x (p_vs_g11=0.979); g15_du20m_dn_nr: 1x=1.5503/MDD=-0.0393; g15_du20m_dualma_nr: 1x=1.8739/MDD=-0.0281; g15_du50m_cont_cg: 1x=1.9135/2x=1.7642/MDD=-0.0379 (p_vs_g11=0.969).
+
+### Gen 16: `gen16_recursive_refinement_rsi` (DISCARD)
+- **Hypothesis**: Diagnostic-driven (subwindow_weakness) causal settled inv-vol + positive-skill portfolio weighting removes weak-model dilution in 2024.
+- **Finding / Attribution**: Dynamic causal weights 2024={'w16': 0.238, 'w16_s': 0.1443, 'tabm': 0.1944, 'timemixer': 0.1367, 'mamba': 0.186, 'ridge': 0.1006} -> 25S-26A={'w16': 0.2783, 'w16_s': 0.2046, 'tabm': 0.1236, 'timemixer': 0.1347, 'mamba': 0.1112, 'ridge': 0.1476}; 16c PN=1.2723/2x=1.1908(MDD=-0.0544), 16c ContCG=1.5086(minSub=0.9951); DU20M_DN_CG=1.218(2024=0.4834, MDD=-0.0574); DU50M_ContCG=1.5431/2x=1.3925(minSub=0.5822, p_vs_g11=0.986).

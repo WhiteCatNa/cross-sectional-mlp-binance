@@ -1,6 +1,6 @@
 {
   "created_at": "2026-11-15T11:30:25.269434+08:00",
-  "updated_at": "2026-11-21T22:38:08.395833+08:00",
+  "updated_at": "2026-11-21T22:49:18.052828+08:00",
   "baselines_and_history": [
     {
       "id": "width16_frozen",
@@ -560,6 +560,38 @@
         "bootstrap_p_vs_iter8": 0.969
       },
       "finding": "g15_du20m_dn_cg: 1x=1.4506/2x=1.3354/MDD=-0.0489/TO=14.98x (p_vs_g11=0.979); g15_du20m_dn_nr: 1x=1.5503/MDD=-0.0393; g15_du20m_dualma_nr: 1x=1.8739/MDD=-0.0281; g15_du50m_cont_cg: 1x=1.9135/2x=1.7642/MDD=-0.0379 (p_vs_g11=0.969)."
+    },
+    {
+      "gen_num": 16,
+      "gen_id": "gen16_recursive_refinement_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Diagnostic-driven (subwindow_weakness) causal settled inv-vol + positive-skill portfolio weighting removes weak-model dilution in 2024.",
+      "summary": {
+        "neural_1x_sharpe": 1.2723,
+        "neural_2x_sharpe": 1.1908,
+        "neural_1x_subwindows": {
+          "2024": 0.6935,
+          "2025_JanAug": 1.3028,
+          "2025Sep_2026Aug": 1.8342
+        },
+        "exec_1x_sharpe": 1.5431,
+        "exec_1x_ret": 0.2087,
+        "exec_1x_mdd": -0.0608,
+        "exec_2x_sharpe": 1.3925,
+        "exec_vhl15_1x_sharpe": 1.5431,
+        "exec_subwindows": {
+          "2024": 0.5822,
+          "2025_JanAug": 2.5575,
+          "2025Sep_2026Aug": 2.102
+        },
+        "exec_min_subwindow": 0.5822,
+        "turnover_1x": 20.49,
+        "mean_net_M": 0.0766,
+        "bootstrap_p_vs_g11": 0.986,
+        "delta_sharpe_vs_g11": -0.8759,
+        "bootstrap_p_vs_iter8": 0.9895
+      },
+      "finding": "Dynamic causal weights 2024={'w16': 0.238, 'w16_s': 0.1443, 'tabm': 0.1944, 'timemixer': 0.1367, 'mamba': 0.186, 'ridge': 0.1006} -> 25S-26A={'w16': 0.2783, 'w16_s': 0.2046, 'tabm': 0.1236, 'timemixer': 0.1347, 'mamba': 0.1112, 'ridge': 0.1476}; 16c PN=1.2723/2x=1.1908(MDD=-0.0544), 16c ContCG=1.5086(minSub=0.9951); DU20M_DN_CG=1.218(2024=0.4834, MDD=-0.0574); DU50M_ContCG=1.5431/2x=1.3925(minSub=0.5822, p_vs_g11=0.986)."
     }
   ],
   "champion": {
