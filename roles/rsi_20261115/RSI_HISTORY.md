@@ -1,6 +1,6 @@
 # Recursive Self-Improvement (RSI) History
 
-- **Updated**: 2026-11-21T22:22:03.873059+08:00
+- **Updated**: 2026-11-21T22:32:56.328450+08:00
 - **Current Champion**: `gen6_port_space_exec_rsi` (Neural M 1x: `1.8175`, Exec M 1x: `2.6571`)
 
 ## Diagnosed System Bottlenecks
@@ -27,6 +27,7 @@
 | 11 | `gen11_dual_universe_sleeve_rsi` | **KEEP_INSIGHT** | 1.9881 | 1.8838 | 2.0458 / 2.5289 / 1.562 | 2.43 / 2.43 | n/a |
 | 12 | `gen12_sota_architecture_benchmark_rsi` | **KEEP_INSIGHT** | 1.5968 | 1.4763 | 0.0 / 0.0 / 0.0 | 2.4404 / 2.5182 | 0.5915 |
 | 13 | `gen13_smooth_cross_mamba_rsi` | **KEEP_INSIGHT** | 1.4876 | 1.3809 | 1.4361 / 2.2859 / 0.9895 | 2.0528 / 2.0528 | 0.801 |
+| 14 | `gen14_multi_arch_sota_portfolio_rsi` | **DISCARD** | 1.5897 | 1.512 | 1.2219 / 1.6652 / 1.8761 | 2.0177 / 2.0177 | 0.5855 |
 
 ### Gen 0: `gen0_diagnose` (BASELINE_CALIBRATED)
 - **Hypothesis**: Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.
@@ -83,3 +84,7 @@
 ### Gen 13: `gen13_smooth_cross_mamba_rsi` (KEEP_INSIGHT)
 - **Hypothesis**: F24_sm72 causal EWMA + zero-init CrossCoinAttn + smooth/cost loss slashes MambaStock turnover and improves 1x/2x & blend Sharpe.
 - **Finding / Attribution**: SmoothCrossMamba solo PN 1x=0.4856/2x=0.1877/TO=45.41x (vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16=0.788, resid_ir_1d=-0.38, autocorr=0.9976, solo_exec_ms=1.3415, 25.0s; w16+Mamba blends: PN=1.4876, unhedged_vhl15=2.0528/2x=1.8745, cont_cg=1.9269, dn_nr=1.4066.
+
+### Gen 14: `gen14_multi_arch_sota_portfolio_rsi` (DISCARD)
+- **Hypothesis**: Portfolio-weight-space fusion of heterogeneous TFT + TabM + TimeMixer + SmoothCrossMamba + CausalRidge reduces variance and lifts PN/ContCG/DN.
+- **Finding / Attribution**: Solos PN 1x: TabM=0.9879(corr=0.845), TimeMixer=1.4977(corr=0.872), Mamba=0.4856(corr=0.788), Ridge=1.2666(corr=0.659); PN_MultiArch(DualMA+DD_Corr)=1.5897/2x=1.512(MDD=-0.037); Unhedged_vhl15=2.0177/2x=1.855; ContCG=1.7583/MDD=-0.0533; DN_NR=1.2888/MDD=-0.0605; Ridge_DN_NR=1.1396/TO=11.58x.

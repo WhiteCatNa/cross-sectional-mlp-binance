@@ -1,6 +1,6 @@
 {
   "created_at": "2026-11-15T11:30:25.269434+08:00",
-  "updated_at": "2026-11-21T22:22:03.873059+08:00",
+  "updated_at": "2026-11-21T22:32:56.328450+08:00",
   "baselines_and_history": [
     {
       "id": "width16_frozen",
@@ -489,6 +489,43 @@
         "exec_min_subwindow": 1.8533
       },
       "finding": "SmoothCrossMamba solo PN 1x=0.4856/2x=0.1877/TO=45.41x (vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16=0.788, resid_ir_1d=-0.38, autocorr=0.9976, solo_exec_ms=1.3415, 25.0s; w16+Mamba blends: PN=1.4876, unhedged_vhl15=2.0528/2x=1.8745, cont_cg=1.9269, dn_nr=1.4066."
+    },
+    {
+      "gen_num": 14,
+      "gen_id": "gen14_multi_arch_sota_portfolio_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Portfolio-weight-space fusion of heterogeneous TFT + TabM + TimeMixer + SmoothCrossMamba + CausalRidge reduces variance and lifts PN/ContCG/DN.",
+      "summary": {
+        "neural_1x_sharpe": 1.5897,
+        "neural_1x_ret": 0.2043,
+        "neural_1x_mdd": -0.037,
+        "neural_2x_sharpe": 1.512,
+        "neural_1x_subwindows": {
+          "2024": 1.2219,
+          "2025_JanAug": 1.6652,
+          "2025Sep_2026Aug": 1.8761
+        },
+        "exec_vhl15_1x_sharpe": 2.0177,
+        "exec_vhl15_2x_sharpe": 1.855,
+        "exec_vhl15_min_sub": 1.7065,
+        "exec_1x_sharpe": 2.0177,
+        "exec_1x_ret": 0.332,
+        "exec_1x_mdd": -0.0539,
+        "exec_2x_sharpe": 1.855,
+        "exec_ms_2025Sep_2026Aug": 1.9745,
+        "bootstrap_p_vs_w16": 0.5855,
+        "delta_sharpe_vs_w16": -0.0765,
+        "bootstrap_p_vs_iter8": 0.986,
+        "turnover_1x": 30.9,
+        "mean_net_M": 0.0864,
+        "exec_subwindows": {
+          "2024": 1.7065,
+          "2025_JanAug": 2.3826,
+          "2025Sep_2026Aug": 1.9745
+        },
+        "exec_min_subwindow": 1.7065
+      },
+      "finding": "Solos PN 1x: TabM=0.9879(corr=0.845), TimeMixer=1.4977(corr=0.872), Mamba=0.4856(corr=0.788), Ridge=1.2666(corr=0.659); PN_MultiArch(DualMA+DD_Corr)=1.5897/2x=1.512(MDD=-0.037); Unhedged_vhl15=2.0177/2x=1.855; ContCG=1.7583/MDD=-0.0533; DN_NR=1.2888/MDD=-0.0605; Ridge_DN_NR=1.1396/TO=11.58x."
     }
   ],
   "champion": {
