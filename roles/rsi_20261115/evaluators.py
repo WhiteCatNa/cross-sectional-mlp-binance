@@ -27,6 +27,8 @@ from institutional_signals import structured_carry_momentum_scores
 def load_canonical_metrics():
     """Import canonical account equity metrics module cleanly."""
     path = FROZEN_ROOT / 'roles/continuous_account_20261109/run_02/source_final/metrics.py'
+    if not path.is_file():
+        path = RSI_DIR / 'canonical_metrics.py'
     spec = importlib.util.spec_from_file_location('rsi_canonical_metrics', path)
     mod = importlib.util.module_from_spec(spec)
     sys.modules['rsi_canonical_metrics'] = mod

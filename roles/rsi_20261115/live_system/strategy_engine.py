@@ -101,7 +101,11 @@ class LiveStrategyEngine:
     """Thread-safe production signal, risk-cap, and backtest-telemetry engine."""
 
     def __init__(self, data_dir: Path | None = None):
-        self.data_dir = Path(data_dir) if data_dir is not None else (ROOT / 'data_live')
+        if data_dir is not None:
+            self.data_dir = Path(data_dir)
+        else:
+            dl = ROOT / 'data_live'
+            self.data_dir = dl if dl.is_dir() else (ROOT / 'data')
         self.proto = protocol_metadata()
         self.training_symbols = list(self.proto['training_symbols'])
         self.trading_symbols = list(self.proto['trading_symbols'])
@@ -122,37 +126,48 @@ class LiveStrategyEngine:
             torch.set_num_threads(4)
             fwd_start, fwd_end = FORWARD_WINDOW[1], FORWARD_WINDOW[2]
             cache_m = build_or_load_cache(forward=False)
-            cache_fwd = build_or_load_cache(forward=True)
-            ts_fwd = cache_fwd['timestamps']
-            fwd_rows = np.flatnonzero(ts_fwd >= fwd_start)
+            fwd_paths_file = ROOT / 'roles/forward_oos_20261114/artifacts/forward_paths.npy'
+            has_forward = (self.data_dir == (ROOT / 'data_live')) and self.data_dir.is_dir() and fwd_paths_file.is_file()
+
+            if has_forward:
+                cache_eval = build_or_load_cache(forward=True)
+                end_excl = fwd_end
+            else:
+                cache_eval = cache_m
+                end_excl = '2026-09-01'
+
+            ts_eval = cache_eval['timestamps']
+            fwd_rows = np.flatnonzero(ts_eval >= fwd_start) if has_forward else np.array([], dtype=int)
             m_len = len(cache_m['timestamps'])
 
-            mkt16, data16 = load_execution_market(self.trading_symbols, self.data_dir, fwd_end)
+            mkt16, data16 = load_execution_market(self.trading_symbols, self.data_dir, end_excl)
             struct16 = structured_carry_momentum_scores(mkt16)
-            w16_paths = load_width16_paths(include_forward=True)
+            w16_paths = load_width16_paths(include_forward=has_forward)
             w16_g08 = _paths_to_ens(w16_paths, 0.80)
-            w16_16 = map_panel_to_exec(ts_fwd, self.training_symbols, mkt16, w16_g08)
+            w16_16 = map_panel_to_exec(ts_eval, self.training_symbols, mkt16, w16_g08)
 
             mamba_16 = None
             mamba_dir = RSI_DIR / 'runs' / 'gen12_mambastock_26'
-            if (mamba_dir / '2026-07-01' / 'seed_0' / 'state_dict.pt').is_file():
+            mamba_scores = RSI_DIR / 'runs' / 'scores' / 'gen12_mambastock_26_g08.npy'
+            if (mamba_dir / '2026-07-01' / 'seed_0' / 'state_dict.pt').is_file() and mamba_scores.is_file():
                 _, mm08 = _load_scores('gen12_mambastock_26')
-                mf08 = _paths_to_ens(
-                    predict_grid_from_checkpoints(
-                        mamba_dir,
-                        lambda nf: CausalMambaStock(nf, d_model=24, d_state=8, dropout=0.25),
-                        cache_fwd,
-                        is_sequence=True,
-                        feature_key='F24_v2',
-                        seq_len=21,
-                        rows_subset=fwd_rows,
-                    ),
-                    0.80,
-                )
-                mfull = np.full((len(ts_fwd), len(self.training_symbols)), np.nan, dtype=np.float32)
+                mfull = np.full((len(ts_eval), len(self.training_symbols)), np.nan, dtype=np.float32)
                 mfull[:m_len] = mm08
-                mfull[fwd_rows] = mf08
-                mamba_16 = map_panel_to_exec(ts_fwd, self.training_symbols, mkt16, mfull)
+                if has_forward and len(fwd_rows) > 0:
+                    mf08 = _paths_to_ens(
+                        predict_grid_from_checkpoints(
+                            mamba_dir,
+                            lambda nf: CausalMambaStock(nf, d_model=24, d_state=8, dropout=0.25),
+                            cache_eval,
+                            is_sequence=True,
+                            feature_key='F24_v2',
+                            seq_len=21,
+                            rows_subset=fwd_rows,
+                        ),
+                        0.80,
+                    )
+                    mfull[fwd_rows] = mf08
+                mamba_16 = map_panel_to_exec(ts_eval, self.training_symbols, mkt16, mfull)
 
             self._bundle = {
                 'mkt16': mkt16,
@@ -162,6 +177,8 @@ class LiveStrategyEngine:
                 'mamba_16': mamba_16,
                 'fwd_start': fwd_start,
                 'fwd_end': fwd_end,
+                'end_excl': end_excl,
+                'has_forward': has_forward,
                 'mamba_ready': mamba_16 is not None,
             }
             return self._bundle
@@ -210,19 +227,12 @@ class LiveStrategyEngine:
         cfg = PRESETS[preset_id]
         scores, spec, emas = self._preset_inputs(preset_id, bundle)
         mkt16, data16 = bundle['mkt16'], bundle['data16']
-        fwd_start, fwd_end = bundle['fwd_start'], bundle['fwd_end']
+        fwd_start, end_excl = bundle['fwd_start'], bundle['end_excl']
+        has_forward = bool(bundle.get('has_forward', False))
 
         # Canonical 5% replay; scale linearly for vol preview if target_vol != 0.05 (capped <= 2.0x)
         rep = replay_with_risk_controls(
-            mkt16, data16, scores, spec, '2024-01-01', fwd_end,
-            cost_multiplier=1, cov_halflife=cfg['cov_halflife'], cov_shrink=cfg['cov_shrink'],
-            vol_halflife=None, band=cfg['band'], smooth=cfg['smooth'],
-            score_ema_alphas=emas,
-            net_neutral_mode=cfg['net_neutral_mode'], bear_ma_days=cfg['bear_ma_days'],
-            sleeve_combine_mode=cfg['sleeve_combine_mode'],
-        )
-        rep_bear = replay_with_risk_controls(
-            mkt16, data16, scores, spec, fwd_start, fwd_end,
+            mkt16, data16, scores, spec, '2024-01-01', end_excl,
             cost_multiplier=1, cov_halflife=cfg['cov_halflife'], cov_shrink=cfg['cov_shrink'],
             vol_halflife=None, band=cfg['band'], smooth=cfg['smooth'],
             score_ema_alphas=emas,
@@ -233,7 +243,18 @@ class LiveStrategyEngine:
         pos = rep.result.positions_history
         dec = rep.decisions
         cs, _ = self.canon.equity_stats(eq, '2024-01-01', 10000.0)
-        cb, _ = self.canon.equity_stats(rep_bear.result.equity_curve, fwd_start, 10000.0)
+        if has_forward:
+            rep_bear = replay_with_risk_controls(
+                mkt16, data16, scores, spec, fwd_start, end_excl,
+                cost_multiplier=1, cov_halflife=cfg['cov_halflife'], cov_shrink=cfg['cov_shrink'],
+                vol_halflife=None, band=cfg['band'], smooth=cfg['smooth'],
+                score_ema_alphas=emas,
+                net_neutral_mode=cfg['net_neutral_mode'], bear_ma_days=cfg['bear_ma_days'],
+                sleeve_combine_mode=cfg['sleeve_combine_mode'],
+            )
+            cb, _ = self.canon.equity_stats(rep_bear.result.equity_curve, fwd_start, 10000.0)
+        else:
+            cb = {'total_return': 0.0, 'max_drawdown': 0.0}
         _, r1 = extract_daily_and_4h_returns(rep, '2024-01-01', self.canon)
         dts = pd.to_datetime(dec['execution_time']).iloc[:len(r1)]
         ann_vol = float(np.std(r1, ddof=1) * np.sqrt(365.0))
@@ -349,6 +370,7 @@ class LiveStrategyEngine:
             },
             'monthly': monthly_grid,
             'mamba_ready': bundle['mamba_ready'],
+            'has_forward_data': has_forward,
         }
         with self._lock:
             self._telemetry_cache[vol_key] = payload

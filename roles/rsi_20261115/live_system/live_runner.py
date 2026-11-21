@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import argparse
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows fallback using msvcrt file-region lock
+    fcntl = None
+    import msvcrt
 import json
 import math
 import os
@@ -102,15 +106,32 @@ class LiveSystemController:
     @contextmanager
     def _lock(self, path: Path):
         self.paths.root.mkdir(parents=True, exist_ok=True)
-        with path.open('a') as fh:
-            try:
-                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as exc:
-                raise AccountBusyError(f'Lock busy: {path.name}') from exc
-            try:
-                yield
-            finally:
-                fcntl.flock(fh, fcntl.LOCK_UN)
+        with path.open('a+b') as fh:
+            if fcntl is not None:
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError as exc:
+                    raise AccountBusyError(f'Lock busy: {path.name}') from exc
+                try:
+                    yield
+                finally:
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+            else:
+                # Ensure at least 1 byte exists for msvcrt byte-range locking on Windows
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() == 0:
+                    fh.write(b'\0')
+                    fh.flush()
+                fh.seek(0)
+                try:
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+                except OSError as exc:
+                    raise AccountBusyError(f'Lock busy: {path.name}') from exc
+                try:
+                    yield
+                finally:
+                    fh.seek(0)
+                    msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
     def load_state(self) -> dict:
         if not self.paths.state.is_file():
