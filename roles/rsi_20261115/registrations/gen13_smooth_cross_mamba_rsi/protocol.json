@@ -1,0 +1,41 @@
+{
+  "gen_id": "gen13_smooth_cross_mamba_rsi",
+  "gen_num": 13,
+  "hypothesis": "Resolve Gen 12 MambaStock high-turnover (64.16x) and cross-asset blindness via causal EWMA F24_sm72 channels, zero-init residual CrossCoinAttnBlock, and turnover/smooth regularization.",
+  "spec": {
+    "model": "CausalSmoothCrossMamba",
+    "feature_key": "F24_sm72",
+    "seq_len": 21,
+    "d_model": 24,
+    "d_state": 8,
+    "heads": 4,
+    "dropout": 0.25,
+    "lr": 0.001,
+    "weight_decay": 0.003,
+    "max_epochs": 35,
+    "rank_weight": 0.2,
+    "cost_weight": 150.0,
+    "smooth_weight": 0.5,
+    "exec_loss_weight": 0.4,
+    "horizon_gamma": 0.8,
+    "early_stop": "loss",
+    "blend_weights": {
+      "w16": 1.6,
+      "w16_s": 0.8,
+      "mamba": 0.6
+    },
+    "blend_emas": {
+      "w16": 0.45,
+      "w16_s": 0.25,
+      "mamba": 0.35
+    },
+    "modes": [
+      "unhedged_vhl15",
+      "cont_trend_conv_gate",
+      "cont_trend_no_reinflate",
+      "dn_no_reinflate"
+    ]
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3",
+  "forward_oos_tuned": false
+}
