@@ -173,28 +173,15 @@ def replay_with_risk_controls(
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
     net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
     sleeve_combine_mode: str = 'canonical',
+    dynamic_neural_weights: dict[str, np.ndarray] | None = None,
 ):
-    """Canonical next-open replay augmented with strictly causal risk controls.
-
-    Supports:
-      - ``dd_trigger`` / ``corr_trigger``: strictly causal target_vol throttles inside (0, 0.05]
-      - ``net_neutral_mode``:
-          * ``'dollar_neutral'``: enforce sum(w) == 0 on every rebalance (eliminates hidden ±1/vol net-long bias)
-          * ``'bear_dollar_neutral'``: enforce sum(w) == 0 causally whenever BTCUSDT close < MA(bear_ma_days)
-          * ``'bear_vol_cut'``: in BTC bear regime enforce sum(w) == 0 AND cap target_vol to bear_tvol (<= 0.05)
-          * ``'dual_ma_neutral'``: smooth partial neutralization alpha = 0.5*(BTC<MA20) + 0.5*(BTC<MA50)
-          * ``'cont_trend_neutral'``: continuous z-score ramp on BTC/MA(bear_ma_days) (zero step cliff)
-      - ``sleeve_combine_mode``:
-          * ``'canonical'``: standard ie.target_weights (rescales combined portfolio to target_vol)
-          * ``'no_reinflate'``: direct vol-budgeted sum nf*scale(n,tvol)+(1-nf)*scale(f,tvol) capped <= tvol
-            (zero extra parameters; eliminates anti-conviction leverage amplification when sleeves conflict)
-          * ``'conviction_gate'``: damp target_vol by clip(1 + 0.5*min(rho_nf, 0), 0.5, 1.0) on sleeve conflict
-    """
+    """Canonical next-open replay augmented with strictly causal risk controls."""
     if (
         dd_trigger is None
         and corr_trigger is None
         and net_neutral_mode is None
         and sleeve_combine_mode == 'canonical'
+        and dynamic_neural_weights is None
     ):
         return ie.replay(
             market, data, scores, spec, start, end, cost_multiplier=cost_multiplier,
@@ -281,17 +268,26 @@ def replay_with_risk_controls(
 
             current = np.array([bt.units.get(s, 0.0) * op[s] / bt.capital for s in symbols])
             eff_tvol = tvol
+            eff_nw = {
+                nm: (float(dynamic_neural_weights[nm][j]) if (dynamic_neural_weights is not None and nm in dynamic_neural_weights) else float(wt))
+                for nm, wt in spec['neural_weights'].items()
+            }
+            eff_nw = {nm: max(wt, 0.0) for nm, wt in eff_nw.items()}
+            if sum(eff_nw.values()) <= 0.0:
+                eff_nw = dict(spec['neural_weights'])
+            eff_spec = {**spec, 'neural_weights': eff_nw}
             if sleeve_combine_mode == 'canonical':
-                target = ie.target_weights(j, c, scores, spec, len(symbols), target_vol=tvol)
+                target = ie.target_weights(j, c, scores, eff_spec, len(symbols), target_vol=tvol)
             else:
                 target = np.zeros(len(symbols))
                 ix = c['idx']
                 if len(ix) >= 2:
                     cov = c['cov']
-                    weights = spec['neural_weights']
+                    weights = eff_nw
                     neural = np.zeros(len(ix))
                     for nm, wt in weights.items():
-                        neural += float(wt) * ie.scale(ie.rank_portfolio(scores[nm][j], c), cov, 0.1)
+                        if wt > 0.0:
+                            neural += float(wt) * ie.scale(ie.rank_portfolio(scores[nm][j], c), cov, 0.1)
                     if weights:
                         neural = ie.scale(neural / sum(weights.values()), cov, 0.1)
                     factor = np.zeros(len(ix))
@@ -372,7 +368,8 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                              dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
                              corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
                              net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
-                             sleeve_combine_mode: str = 'canonical') -> dict:
+                             sleeve_combine_mode: str = 'canonical',
+                             dynamic_neural_weights: dict[str, np.ndarray] | None = None) -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost with strict C0 audit & continuous return vectors."""
     summary = {}
     cont_series = {}
@@ -398,6 +395,7 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                 bear_ma_days=bear_ma_days,
                 bear_tvol=bear_tvol,
                 sleeve_combine_mode=sleeve_combine_mode,
+                dynamic_neural_weights=dynamic_neural_weights,
             )
             saved = saved_decisions.get((label, cost)) if require_e_parity else None
             aud = audit_replay(rep, cost, symbols, canon_mod, start, saved_decisions=saved)
@@ -596,6 +594,7 @@ def replay_dual_universe(
     dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
     intra_neural_mode: str = 'canonical',
+    dynamic_neural_weights: dict[str, np.ndarray] | None = None,
 ) -> ie.ReplayResult:
     """Survivorship-free Dual-Universe Sleeve Matching replay (Gen 11 / Gen 15).
 
@@ -752,9 +751,10 @@ def replay_dual_universe(
                 neural_acc = np.zeros(len(ix))
                 w_tot = 0.0
                 for nm, wt in n_weights.items():
-                    if float(wt) > 0.0 and nm in n_panels:
-                        neural_acc += float(wt) * _rank_sub(n_panels[nm][j], is_tier1, cov, ix, vol)
-                        w_tot += float(wt)
+                    eff_w = float(dynamic_neural_weights[nm][j]) if (dynamic_neural_weights is not None and nm in dynamic_neural_weights) else float(wt)
+                    if eff_w > 0.0 and nm in n_panels:
+                        neural_acc += eff_w * _rank_sub(n_panels[nm][j], is_tier1, cov, ix, vol)
+                        w_tot += eff_w
                 if w_tot > 0.0:
                     neural_acc /= w_tot
                 if intra_neural_mode == 'no_reinflate':
@@ -851,6 +851,7 @@ def evaluate_dual_universe_on_m(
     dd_trigger: float | None = None, dd_tvol_min: float = 0.035, dd_slope: float = 0.5,
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
     intra_neural_mode: str = 'canonical',
+    dynamic_neural_weights: dict[str, np.ndarray] | None = None,
 ) -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost on Dual-Universe replay with strict C0 cap audit."""
     summary = {}
@@ -868,6 +869,7 @@ def evaluate_dual_universe_on_m(
                 dd_trigger=dd_trigger, dd_tvol_min=dd_tvol_min, dd_slope=dd_slope,
                 corr_trigger=corr_trigger, corr_tvol_min=corr_tvol_min, corr_slope=corr_slope,
                 intra_neural_mode=intra_neural_mode,
+                dynamic_neural_weights=dynamic_neural_weights,
             )
             dec = rep.decisions
             w_mat = dec[[f'w_{s}' for s in syms]].to_numpy(dtype=float)

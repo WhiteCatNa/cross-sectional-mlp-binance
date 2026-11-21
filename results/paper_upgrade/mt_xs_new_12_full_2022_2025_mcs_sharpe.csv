@@ -1,0 +1,13 @@
+model,elim_order,ann_sharpe,mean_daily_bps,mcs_p_value,in_mcs_90,in_mcs_95
+tft,12,1.1901,1.732,1.0,True,True
+sharpe_net_h1,11,1.1717,1.264,0.9755,True,True
+cae,10,0.9032,1.21,0.9735,True,True
+stec_tft,9,0.8657,1.198,0.9735,True,True
+tft_ic,7,0.8001,1.127,0.9735,True,True
+itrans,8,0.7895,1.149,0.9735,True,True
+listnet_h7,6,0.6835,0.891,0.9735,True,True
+master,5,0.6582,1.008,0.894,True,True
+tft_listnet,4,0.5947,0.838,0.834,True,True
+tft_sharpe,2,0.2735,0.369,0.8305,True,True
+attn_listnet_h1,3,0.2373,0.287,0.8305,True,True
+lgbm_rank,1,0.3078,0.419,0.621,True,True

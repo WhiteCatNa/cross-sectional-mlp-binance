@@ -18,7 +18,7 @@ from roles.rsi_20261115.causal_data import (
     protocol_metadata,
     verify_prefix_invariance,
 )
-from roles.rsi_20261115.diagnostics import ledger_attribution, signal_health_report
+from roles.rsi_20261115.diagnostics import diagnose_rsi_bottlenecks, ledger_attribution, signal_health_report
 from roles.rsi_20261115.evaluators import (
     ExecutionHarness,
     evaluate_dual_universe_on_m,
@@ -39,6 +39,7 @@ from roles.rsi_20261115.models_rsi import (
     causal_daily_score_ema,
     causal_online_meta_ensemble,
     causal_recursive_residual_corrector,
+    causal_settled_invvol_weights,
     causal_walkforward_ridge_panel,
     predict_grid_from_checkpoints,
     train_grid_walkforward,
@@ -1998,6 +1999,264 @@ def run_gen15(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     return out
 
 
+def _map_1d_to_exec(panel_ts, exec_market, vec_1d: np.ndarray) -> np.ndarray:
+    offsets = exec_market.index.get_indexer(panel_ts)
+    if np.any(offsets < 0):
+        raise ValueError('Panel timestamps missing in execution market clock')
+    out = np.full(len(exec_market.index), np.nan, dtype=float)
+    out[offsets] = vec_1d
+    return out
+
+
+def _plot_gen13_16_evolution(kb_data: dict, out_path: Path) -> None:
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    gens = sorted(kb_data.get('generations', []), key=lambda g: int(g.get('gen_num', 0)))
+    xs = [int(g['gen_num']) for g in gens]
+    pn = [g.get('summary', {}).get('neural_1x_sharpe') for g in gens]
+    ex = [g.get('summary', {}).get('exec_1x_sharpe') for g in gens]
+    mdd = [abs(float(g.get('summary', {}).get('exec_1x_mdd') or 0.0)) * 100.0 for g in gens]
+
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 7), sharex=True, gridspec_kw={'height_ratios': [2, 1]})
+    pn_x = [x for x, y in zip(xs, pn) if y is not None]
+    pn_y = [float(y) for y in pn if y is not None]
+    ex_x = [x for x, y in zip(xs, ex) if y is not None]
+    ex_y = [float(y) for y in ex if y is not None]
+
+    ax1.plot(pn_x, pn_y, 'o--', label='Pure Neural M 1x Sharpe', color='#2563eb')
+    ax1.plot(ex_x, ex_y, 's-', label='Exec M 1x Sharpe', color='#059669', linewidth=2)
+    ax1.axhline(1.6734, color='#93c5fd', linestyle=':', label='w16 Baseline (1.6734)')
+    ax1.axhline(2.5468, color='#6ee7b7', linestyle=':', label='Iter8 Baseline (2.5468)')
+    ax1.set_ylabel('Annualized Sharpe (1x Cost)')
+    ax1.set_title('Closed-Loop RSI Evolution (Gen 0 -> Gen 16)')
+    ax1.legend(loc='lower right')
+    ax1.grid(alpha=0.25)
+
+    mdd_x = [x for x, y in zip(xs, mdd) if y > 0]
+    mdd_y = [y for y in mdd if y > 0]
+    ax2.bar(mdd_x, mdd_y, color='#f59e0b', alpha=0.8)
+    ax2.set_ylabel('Exec Max DD (%)')
+    ax2.set_xlabel('RSI Generation')
+    ax2.set_xticks(xs)
+    ax2.grid(alpha=0.25)
+    plt.tight_layout()
+    fig.savefig(out_path, dpi=150)
+    plt.close(fig)
+
+
+def run_gen16(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 16: Diagnostic-Driven Causal Settled Inverse-Vol + Positive-Skill Multi-Arch Weighting (Branch 2)."""
+    from institutional_signals import structured_carry_momentum_scores
+
+    diag = diagnose_rsi_bottlenecks(kb.data, RUNS_DIR)
+    atomic_json_write(RUNS_DIR / 'bottleneck_diagnosis.json', diag)
+    if diag['recommended_mechanism'] != 'branch2_causal_settled_invvol_skill_weighting':
+        raise RuntimeError(f"Expected branch2 diagnosis, got {diag['recommended_mechanism']}")
+
+    gen_id = 'gen16_recursive_refinement_rsi'
+    prior_weights = {'w16': 0.35, 'w16_s': 0.15, 'tabm': 0.125, 'timemixer': 0.125, 'mamba': 0.125, 'ridge': 0.125}
+    emas = {'w16': 0.45, 'w16_s': 0.25, 'tabm': 0.45, 'timemixer': 0.40, 'mamba': 0.35, 'ridge': 0.50}
+    spec = {
+        'diagnosed_bottleneck': diag['top_bottleneck'],
+        'mechanism': diag['recommended_mechanism'],
+        'prior_weights': prior_weights,
+        'emas': emas,
+        'halflife_days': 60.0,
+        'prior_mix': 0.35,
+        'min_settled_days': 60,
+        'configs': ['g16_16c_pn_dualma_dd', 'g16_16c_cont_cg', 'g16_du20m_dn_cg', 'g16_du50m_cont_cg'],
+    }
+    register_generation(
+        gen_id, 16,
+        'Diagnosed subwindow_weakness (2024 dilution by weak static sub-models): apply strictly causal settled inverse-vol + positive-Sharpe weighting (hl=60d, prior_mix=0.35) in portfolio space across all 6 heterogeneous signals.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    _, tabm_g08 = _load_scores('gen14_tabm')
+    _, tm_g08 = _load_scores('gen14_timemixer')
+    _, mamba_g08 = _load_scores('gen13_smooth_cross_mamba')
+    _, ridge_g08 = _load_scores('gen14_ridge')
+
+    mask = np.asarray(cache['mask'], dtype=bool)
+    ts = cache['timestamps']
+    smoothed_panels = {
+        'w16': causal_daily_score_ema(w16_g08, mask, ts, emas['w16']),
+        'w16_s': causal_daily_score_ema(w16_g08, mask, ts, emas['w16_s']),
+        'tabm': causal_daily_score_ema(tabm_g08, mask, ts, emas['tabm']),
+        'timemixer': causal_daily_score_ema(tm_g08, mask, ts, emas['timemixer']),
+        'mamba': causal_daily_score_ema(mamba_g08, mask, ts, emas['mamba']),
+        'ridge': causal_daily_score_ema(ridge_g08, mask, ts, emas['ridge']),
+    }
+    w_hist, w_names = causal_settled_invvol_weights(
+        smoothed_panels, cache, prior_weights=prior_weights,
+        halflife=60.0, prior_mix=0.35, min_settled=60,
+    )
+
+    # Record mean dynamic weights across M subwindows for interpretability
+    reg_masks = {
+        '2024': (ts >= '2024-01-01') & (ts < '2025-01-01'),
+        '2025_JanAug': (ts >= '2025-01-01') & (ts < '2025-09-01'),
+        '2025Sep_2026Aug': (ts >= '2025-09-01') & (ts < '2026-09-01'),
+    }
+    mean_weights_by_regime = {
+        rname: {nm: round(float(w_hist[rm, i].mean()), 4) for i, nm in enumerate(w_names)}
+        for rname, rm in reg_masks.items()
+    }
+
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    raw_exec_16 = {
+        'w16': harness.to_exec(w16_g08),
+        'w16_s': harness.to_exec(w16_g08),
+        'tabm': harness.to_exec(tabm_g08),
+        'timemixer': harness.to_exec(tm_g08),
+        'mamba': harness.to_exec(mamba_g08),
+        'ridge': harness.to_exec(ridge_g08),
+    }
+    dyn_16 = {nm: _map_1d_to_exec(ts, harness.exec_market, w_hist[:, i]) for i, nm in enumerate(w_names)}
+
+    pn_ev = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, raw_exec_16,
+        {'neural_weights': prior_weights, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=emas,
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        net_neutral_mode='dual_ma_neutral', bear_ma_days=50,
+        dynamic_neural_weights=dyn_16,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_ev['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_ev['continuous_series'][1]['rets_1d'])
+
+    ex16_ev = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, dict(raw_exec_16, struct=harness.struct_exec),
+        {'neural_weights': prior_weights, 'factor_key': 'struct', 'neural_fraction': 0.60},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=emas,
+        net_neutral_mode='cont_trend_neutral', bear_ma_days=50,
+        sleeve_combine_mode='conviction_gate',
+        dynamic_neural_weights=dyn_16,
+    )
+    ex16_sum = _pack_exec_mode_metrics(ex16_ev, pn_ev['metrics'], pn_boot, bi8)
+
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+    struct_60 = structured_carry_momentum_scores(mkt60)
+    w16_60 = map_panel_to_exec(ts, tr_syms, mkt60, w16_g08)
+    raw_exec_60 = {
+        'w16': w16_60,
+        'w16_s': w16_60,
+        'tabm': map_panel_to_exec(ts, tr_syms, mkt60, tabm_g08),
+        'timemixer': map_panel_to_exec(ts, tr_syms, mkt60, tm_g08),
+        'mamba': map_panel_to_exec(ts, tr_syms, mkt60, mamba_g08),
+        'ridge': map_panel_to_exec(ts, tr_syms, mkt60, ridge_g08),
+    }
+    dyn_60 = {nm: _map_1d_to_exec(ts, mkt60, w_hist[:, i]) for i, nm in enumerate(w_names)}
+
+    g11_dn_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=20e6, neural_fraction=0.60, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+    g11_cont_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=50e6, neural_fraction=0.60, net_neutral_mode='cont_trend_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+
+    du_configs = {
+        'g16_du20m_dn_cg': dict(min_dqv=20e6, net_neutral_mode='dollar_neutral', sleeve_combine_mode='conviction_gate'),
+        'g16_du50m_cont_cg': dict(min_dqv=50e6, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate'),
+    }
+    du_out = {}
+    for dname, dkw in du_configs.items():
+        ev_d = evaluate_dual_universe_on_m(
+            mkt60, data60, raw_exec_60, struct_60, td_syms, harness.canon,
+            neural_fraction=0.60, non_tier1_slippage=0.0009,
+            neural_weights=prior_weights, neural_ema_alphas=emas,
+            dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.50,
+            corr_trigger=0.72, corr_tvol_min=0.032, corr_slope=0.12,
+            dynamic_neural_weights=dyn_60, **dkw,
+        )
+        m = ev_d['metrics']
+        c1 = ev_d['continuous_series'][1]
+        bs_i8 = paired_block_bootstrap(bi8['rets_4h'], c1['rets_4h'], bi8['rets_1d'], c1['rets_1d'])
+        g11_cmp = g11_cont_ref if 'cont' in dname else g11_dn_ref
+        bs_g11 = paired_block_bootstrap(g11_cmp['rets_4h'], c1['rets_4h'], g11_cmp['rets_1d'], c1['rets_1d'])
+        sub = {
+            '2024': m['2024__cost1']['sharpe'],
+            '2025_JanAug': m['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': m['2025Sep_2026Aug__cost1']['sharpe'],
+        }
+        du_out[dname] = {
+            'neural_1x_sharpe': pn_ev['metrics']['continuous__cost1']['sharpe'],
+            'neural_2x_sharpe': pn_ev['metrics']['continuous__cost2']['sharpe'],
+            'neural_1x_subwindows': {
+                '2024': pn_ev['metrics']['2024__cost1']['sharpe'],
+                '2025_JanAug': pn_ev['metrics']['2025_JanAug__cost1']['sharpe'],
+                '2025Sep_2026Aug': pn_ev['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+            },
+            'exec_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_1x_ret': m['continuous__cost1']['total_return'],
+            'exec_1x_mdd': m['continuous__cost1']['max_drawdown'],
+            'exec_2x_sharpe': m['continuous__cost2']['sharpe'],
+            'exec_vhl15_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_subwindows': sub,
+            'exec_min_subwindow': min(sub.values()),
+            'turnover_1x': m['continuous__cost1']['turnover_x'],
+            'mean_net_M': m['continuous__cost1']['mean_net'],
+            'bootstrap_p_vs_g11': round(bs_g11['p_one_sided_4h'], 4),
+            'delta_sharpe_vs_g11': round(bs_g11['mean_delta_sharpe_4h'], 4),
+            'bootstrap_p_vs_iter8': round(bs_i8['p_one_sided_4h'], 4),
+        }
+
+    rep_sum = du_out['g16_du50m_cont_cg']
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    dec = _promote_decision(rep_sum, champ_n, champ_e)
+    if dec == 'DISCARD' and (
+        du_out['g16_du50m_cont_cg']['exec_1x_sharpe'] > 1.9135
+        or du_out['g16_du20m_dn_cg']['exec_1x_sharpe'] > 1.4506
+        or pn_ev['metrics']['continuous__cost1']['sharpe'] > 1.5897
+    ):
+        dec = 'KEEP_INSIGHT'
+
+    out = {
+        'diagnosis_trigger': diag['top_bottleneck'],
+        'mean_dynamic_weights_by_regime': mean_weights_by_regime,
+        'g16_16c_pn_dualma_dd': pn_ev['metrics'],
+        'g16_16c_cont_cg': ex16_sum,
+        'dual_universe': du_out,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 16,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'Diagnostic-driven (subwindow_weakness) causal settled inv-vol + positive-skill portfolio weighting removes weak-model dilution in 2024.',
+        'summary': rep_sum,
+        'finding': (
+            f"Dynamic causal weights 2024={mean_weights_by_regime['2024']} -> 25S-26A={mean_weights_by_regime['2025Sep_2026Aug']}; "
+            f"16c PN={pn_ev['metrics']['continuous__cost1']['sharpe']}/2x={pn_ev['metrics']['continuous__cost2']['sharpe']}(MDD={pn_ev['metrics']['continuous__cost1']['max_drawdown']}), "
+            f"16c ContCG={ex16_sum['exec_1x_sharpe']}(minSub={ex16_sum['exec_min_subwindow']}); "
+            f"DU20M_DN_CG={du_out['g16_du20m_dn_cg']['exec_1x_sharpe']}(2024={du_out['g16_du20m_dn_cg']['exec_subwindows']['2024']}, MDD={du_out['g16_du20m_dn_cg']['exec_1x_mdd']}); "
+            f"DU50M_ContCG={du_out['g16_du50m_cont_cg']['exec_1x_sharpe']}/2x={du_out['g16_du50m_cont_cg']['exec_2x_sharpe']}(minSub={du_out['g16_du50m_cont_cg']['exec_min_subwindow']}, p_vs_g11={du_out['g16_du50m_cont_cg']['bootstrap_p_vs_g11']})."
+        ),
+    })
+    _plot_gen13_16_evolution(kb.data, RUNS_DIR / 'gen13_16_rsi_evolution.png')
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -2101,13 +2360,20 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 15 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 16 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
+    parser.add_argument('--diagnose', action='store_true', help='Run automated bottleneck diagnosis across Gen 0-15.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
     args = parser.parse_args()
 
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
+    if args.diagnose:
+        kb = KnowledgeBase()
+        diag = diagnose_rsi_bottlenecks(kb.data, RUNS_DIR)
+        atomic_json_write(RUNS_DIR / 'bottleneck_diagnosis.json', diag)
+        print(json.dumps(diag, indent=2, ensure_ascii=False), flush=True)
+        return
     if args.forward_oos:
         res = run_forward_oos_once()
         print(json.dumps(res, indent=2), flush=True)
@@ -2117,7 +2383,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -2166,6 +2432,9 @@ def main():
     if 'gen15' in steps:
         print('=== Running Gen 15: Unified Dual-Universe Multi-Arch + Causal Risk ===', flush=True)
         print(json.dumps(run_gen15(cache, harness, kb), indent=2), flush=True)
+    if 'gen16' in steps:
+        print('=== Running Gen 16: Diagnostic-Driven Causal Settled Inv-Vol Weighting ===', flush=True)
+        print(json.dumps(run_gen16(cache, harness, kb), indent=2), flush=True)
 
 
 if __name__ == '__main__':

@@ -35,7 +35,7 @@ from roles.rsi_20261115.evaluators import (
     load_canonical_metrics,
     replay_with_risk_controls,
 )
-from roles.rsi_20261115.models_rsi import CausalMambaStock, predict_grid_from_checkpoints
+from roles.rsi_20261115.models_rsi import CausalMambaStock, CausalSmoothCrossMamba, predict_grid_from_checkpoints
 from roles.rsi_20261115.rsi_loop import _load_scores, _paths_to_ens
 
 
@@ -168,6 +168,28 @@ class LiveStrategyEngine:
                     )
                     mfull[fwd_rows] = mf08
                 mamba_16 = map_panel_to_exec(ts_eval, self.training_symbols, mkt16, mfull)
+            else:
+                g13_dir = RSI_DIR / 'runs' / 'gen13_smooth_cross_mamba'
+                g13_scores = RSI_DIR / 'runs' / 'scores' / 'gen13_smooth_cross_mamba_g08.npy'
+                if (g13_dir / '2026-07-01' / 'seed_0' / 'state_dict.pt').is_file() and g13_scores.is_file():
+                    _, mm08 = _load_scores('gen13_smooth_cross_mamba')
+                    mfull = np.full((len(ts_eval), len(self.training_symbols)), np.nan, dtype=np.float32)
+                    mfull[:m_len] = mm08
+                    if has_forward and len(fwd_rows) > 0:
+                        mf08 = _paths_to_ens(
+                            predict_grid_from_checkpoints(
+                                g13_dir,
+                                lambda nf: CausalSmoothCrossMamba(nf, d_model=24, d_state=8, heads=4, dropout=0.25),
+                                cache_eval,
+                                is_sequence=True,
+                                feature_key='F24_sm72',
+                                seq_len=21,
+                                rows_subset=fwd_rows,
+                            ),
+                            0.80,
+                        )
+                        mfull[fwd_rows] = mf08
+                    mamba_16 = map_panel_to_exec(ts_eval, self.training_symbols, mkt16, mfull)
 
             self._bundle = {
                 'mkt16': mkt16,

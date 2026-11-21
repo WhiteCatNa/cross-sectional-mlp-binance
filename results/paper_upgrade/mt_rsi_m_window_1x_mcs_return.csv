@@ -1,0 +1,17 @@
+model,elim_order,ann_sharpe,mean_daily_bps,mcs_p_value,in_mcs_90,in_mcs_95
+baseline_iter8_multiscale,16,2.1583,3.808,1.0,True,True
+baseline_iter7_vhl15,15,2.1449,3.676,0.563,True,True
+gen10_cont_trend_no_reinflate,10,2.1025,2.719,0.5585,True,True
+gen10_cont_trend_conv_gate,13,2.0842,3.265,0.5585,True,True
+gen11_du50m_cont_conv_gate,14,2.082,3.195,0.5585,True,True
+gen11_du20m_dual_ma_no_reinflate,9,1.9588,2.32,0.5585,True,True
+gen10_pn_dual_ma_dd_corr,7,1.6708,2.39,0.5585,True,True
+gen9_dn16_canonical,11,1.6213,2.271,0.5585,True,True
+baseline_w16_neural,12,1.4048,2.431,0.5585,True,True
+gen14_tabm_pn,6,1.1929,1.96,0.5585,True,True
+gen14_timemixer_pn,8,1.073,1.619,0.5585,True,True
+gen11_du20m_dn_conv_gate,5,1.8304,2.023,0.546,True,True
+gen10_dn_no_reinflate,4,1.768,1.873,0.183,True,True
+gen14_ridge_pn,3,0.4666,0.797,0.157,True,True
+gen11_du20m_dn_no_reinflate,2,1.796,1.517,0.127,True,True
+gen13_smooth_cross_mamba_pn,1,0.3243,0.467,0.032,False,False

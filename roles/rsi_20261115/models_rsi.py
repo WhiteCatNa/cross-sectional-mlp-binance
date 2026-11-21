@@ -881,6 +881,91 @@ def causal_walkforward_ridge_panel(cache: dict, *, feature_key: str = 'X_sm72',
     return s_g10, s_g08
 
 
+def causal_settled_invvol_weights(
+    score_panels: dict[str, np.ndarray],
+    cache: dict,
+    *,
+    prior_weights: dict[str, float],
+    halflife: float = 60.0,
+    prior_mix: float = 0.35,
+    min_settled: int = 60,
+    top_k: int = 3,
+) -> tuple[np.ndarray, list[str]]:
+    """Causal settled portfolio-space inverse-vol + positive-skill weighting (Gen 16 Branch 2).
+
+    At each decision day ``t`` (``ts[t]``), updates EWMA realized net 1d L/S returns and
+    second moments of each architecture strictly from settled days ``u`` where
+    ``label_end1[u] <= ts[t]`` on Tier-1 ``exec_mask``. Assigns dynamic share proportional
+    to ``max(sharpe_k, 0) / vol_k`` blended with ``prior_weights`` via ``prior_mix``.
+    """
+    names = list(score_panels.keys())
+    k_cnt = len(names)
+    mask = np.asarray(cache['mask'], dtype=bool)
+    exec_mask = np.asarray(cache['exec_mask'], dtype=bool)
+    ts_ns = np.asarray(cache['timestamps_ns'], dtype=np.int64)
+    end1_ns = np.asarray(cache['label_end1_ns'], dtype=np.int64)
+    fwd1 = np.asarray(cache['fwd1'], dtype=float)
+    cost = np.asarray(cache['cost'], dtype=float)
+    T, N = mask.shape
+
+    prior = np.array([max(float(prior_weights.get(nm, 0.0)), 0.0) for nm in names], dtype=float)
+    prior = prior / prior.sum() if prior.sum() > 0 else np.full(k_cnt, 1.0 / k_cnt)
+
+    # Precompute daily realized 1d L/S net returns per candidate (consumed ONLY after label_end1 <= ts[t]).
+    z_mats = np.stack([_zscore_2d(np.asarray(score_panels[nm], dtype=float), mask) for nm in names], axis=0)
+    ls_ret1 = np.full((k_cnt, T), np.nan, dtype=float)
+    for m_i in range(k_cnt):
+        prev_w = np.zeros(N, dtype=float)
+        for u in range(T):
+            ok = exec_mask[u] & np.isfinite(z_mats[m_i, u])
+            if ok.sum() >= max(6, 2 * top_k):
+                vals = z_mats[m_i, u, ok]
+                c = vals - vals.mean()
+                denom = float(np.abs(c).sum())
+                w = np.zeros(N, dtype=float)
+                if denom > 1e-12:
+                    w[ok] = c / denom
+                if np.isfinite(fwd1[u, ok]).any():
+                    r_vec = np.nan_to_num(fwd1[u, ok], nan=0.0)
+                    c_vec = np.nan_to_num(cost[u], nan=0.0009)
+                    ls_ret1[m_i, u] = float(np.nansum(w[ok] * r_vec)) - float(np.sum(np.abs(w - prev_w) * c_vec))
+                prev_w = w
+
+    decay = math.exp(-math.log(2.0) / float(halflife))
+    ew_ret = np.zeros(k_cnt, dtype=float)
+    ew_ret2 = np.full(k_cnt, 1e-4, dtype=float)
+    ew_cnt = np.zeros(k_cnt, dtype=float)
+    weights_hist = np.broadcast_to(prior, (T, k_cnt)).copy()
+
+    ptr = 0
+    for t in range(T):
+        cur_ns = int(ts_ns[t])
+        while ptr < t and end1_ns[ptr] > 0 and end1_ns[ptr] <= cur_ns:
+            for m_i in range(k_cnt):
+                r = ls_ret1[m_i, ptr]
+                if np.isfinite(r):
+                    ew_ret[m_i] = decay * ew_ret[m_i] + (1.0 - decay) * r
+                    ew_ret2[m_i] = decay * ew_ret2[m_i] + (1.0 - decay) * (r * r)
+                    ew_cnt[m_i] += 1.0
+            ptr += 1
+
+        if np.min(ew_cnt) >= min_settled:
+            var = np.maximum(ew_ret2 - ew_ret * ew_ret, 1e-8)
+            vol = np.sqrt(var)
+            sr_pos = np.maximum(ew_ret / np.maximum(vol, 1e-4), 0.0)
+            raw = sr_pos / np.maximum(vol, 1e-4)
+            if float(raw.sum()) > 1e-12:
+                dyn = raw / float(raw.sum())
+            else:
+                # Fallback to pure inverse-vol if all trailing sharpes are <= 0
+                iv = 1.0 / np.maximum(vol, 1e-4)
+                dyn = iv / float(iv.sum())
+            weights_hist[t] = (1.0 - float(prior_mix)) * dyn + float(prior_mix) * prior
+        else:
+            weights_hist[t] = prior
+    return weights_hist, names
+
+
 def predict_grid_from_checkpoints(save_dir: Path, model_factory, cache: dict, *, is_sequence: bool,
                                   feature_key: str = 'F24_v2', seq_len: int = 63,
                                   rows_subset: np.ndarray | None = None,
