@@ -544,3 +544,55 @@ def test_gen16_causal_invvol_weights_prefix_invariance():
     aud = audit_replay(rep, 1, list(h.exec_market.symbols), h.canon, '2024-01-01')
     assert aud['status'] == 'passed'
     assert aud['max_ex_ante_vol'] <= 0.05 + 1e-9
+
+
+def test_gen17_orthogonal_prune_causality():
+    from institutional_signals import structured_carry_momentum_scores
+    from roles.rsi_20261115.causal_data import load_execution_market, map_panel_to_exec, protocol_metadata
+    from roles.rsi_20261115.evaluators import replay_dual_universe
+    from roles.rsi_20261115.models_rsi import causal_walkforward_ridge_panel
+
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    cache = build_or_load_cache(forward=False)
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+
+    w16_08 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g08.npy', allow_pickle=False)
+    _, ridge_08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+    w16_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, w16_08)
+    ridge_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, ridge_08)
+    struct_60 = structured_carry_momentum_scores(mkt60)
+
+    n_dict = {'w16': w16_60, 'w16_s': w16_60, 'ridge': ridge_60}
+    n_wts = {'w16': 1.4, 'w16_s': 0.7, 'ridge': 0.3}
+    n_emas = {'w16': 0.45, 'w16_s': 0.25, 'ridge': 0.25}
+
+    rep_ref = replay_dual_universe(
+        mkt60, data60, n_dict, struct_60, td_syms, '2024-01-01', '2024-03-01',
+        cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+        neural_weights=n_wts, neural_ema_alphas=n_emas,
+        dd_trigger=-0.015, corr_trigger=0.72,
+    )
+    cut_ts = pd.Timestamp('2024-02-01 00:00:00')
+    cut_idx = int(mkt60.index.searchsorted(cut_ts))
+    orig_close = mkt60.close.copy()
+    try:
+        mkt60.close[cut_idx + 1:] *= 0.40
+        rep_mut = replay_dual_universe(
+            mkt60, data60, n_dict, struct_60, td_syms, '2024-01-01', '2024-03-01',
+            cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+            sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+            neural_weights=n_wts, neural_ema_alphas=n_emas,
+            dd_trigger=-0.015, corr_trigger=0.72,
+        )
+    finally:
+        mkt60.close[:] = orig_close
+    w_cols = [f'w_{s}' for s in mkt60.symbols]
+    mask = pd.to_datetime(rep_ref.decisions['signal_time']) <= cut_ts
+    np.testing.assert_allclose(
+        rep_ref.decisions.loc[mask, w_cols].to_numpy(float),
+        rep_mut.decisions.loc[mask, w_cols].to_numpy(float),
+        rtol=0, atol=1e-12,
+    )
