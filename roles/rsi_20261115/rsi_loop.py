@@ -2452,6 +2452,254 @@ def run_gen17(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     return out
 
 
+def _eval_wave2_portfolio_suite(
+    harness: ExecutionHarness,
+    sc_16: dict[str, np.ndarray],
+    n_dict_60: dict[str, np.ndarray],
+    mkt60,
+    data60,
+    struct_60: np.ndarray,
+    td_syms: list[str],
+    neural_weights: dict[str, float],
+    neural_emas: dict[str, float],
+    bn: dict,
+    bi8: dict,
+    g11_dn_ref: dict,
+    g11_cont_ref: dict,
+    *,
+    intra_neural_mode: str = 'no_reinflate',
+    struct_key: str = 'struct',
+) -> dict:
+    """Shared 16-coin and 60-coin Dual-Universe M-window evaluation suite for Wave 2 hypotheses."""
+    pn_ev = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, sc_16,
+        {'neural_weights': neural_weights, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=neural_emas,
+        dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        net_neutral_mode='dual_ma_neutral', bear_ma_days=50,
+        intra_neural_mode=intra_neural_mode,
+    )
+    pn_boot = paired_block_bootstrap(bn['rets_4h'], pn_ev['continuous_series'][1]['rets_4h'], bn['rets_1d'], pn_ev['continuous_series'][1]['rets_1d'])
+
+    spec_16_ex = {'neural_weights': neural_weights, 'factor_key': struct_key, 'neural_fraction': 0.60}
+    ex16_u = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, sc_16, spec_16_ex,
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=15, band=0.007,
+        score_ema_alphas=neural_emas,
+        intra_neural_mode=intra_neural_mode,
+    )
+    ex16_cg = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, sc_16, spec_16_ex,
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=neural_emas, net_neutral_mode='cont_trend_neutral',
+        bear_ma_days=50, sleeve_combine_mode='conviction_gate',
+        intra_neural_mode=intra_neural_mode,
+    )
+    ex16_nr = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data, sc_16, spec_16_ex,
+        harness.canon, harness.saved_decisions,
+        cov_halflife=25, cov_shrink=0.25, vol_halflife=None, band=0.007,
+        score_ema_alphas=neural_emas, net_neutral_mode='dual_ma_neutral',
+        bear_ma_days=50, dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.5,
+        corr_trigger=0.65, corr_tvol_min=0.032, corr_slope=0.12,
+        sleeve_combine_mode='no_reinflate', intra_neural_mode=intra_neural_mode,
+    )
+
+    du_variants = {
+        'du20m_dn_cg': dict(min_dqv=20e6, net_neutral_mode='dollar_neutral', sleeve_combine_mode='conviction_gate', intra_neural_mode=intra_neural_mode),
+        'du20m_dn_nr': dict(min_dqv=20e6, net_neutral_mode='dollar_neutral', sleeve_combine_mode='no_reinflate', intra_neural_mode=intra_neural_mode),
+        'du20m_dualma_nr': dict(min_dqv=20e6, net_neutral_mode='dual_ma_neutral', sleeve_combine_mode='no_reinflate', intra_neural_mode=intra_neural_mode),
+        'du50m_cont_cg': dict(min_dqv=50e6, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='conviction_gate', intra_neural_mode=intra_neural_mode),
+        'du50m_cont_nr': dict(min_dqv=50e6, net_neutral_mode='cont_trend_neutral', sleeve_combine_mode='no_reinflate', intra_neural_mode=intra_neural_mode),
+    }
+    du_out = {}
+    for dname, dkw in du_variants.items():
+        ev_d = evaluate_dual_universe_on_m(
+            mkt60, data60, n_dict_60, struct_60, td_syms, harness.canon,
+            neural_fraction=0.60, non_tier1_slippage=0.0009,
+            neural_weights=neural_weights, neural_ema_alphas=neural_emas,
+            dd_trigger=-0.015, dd_tvol_min=0.035, dd_slope=0.50,
+            corr_trigger=0.72, corr_tvol_min=0.032, corr_slope=0.12,
+            **dkw,
+        )
+        m = ev_d['metrics']
+        c1 = ev_d['continuous_series'][1]
+        bs_i8 = paired_block_bootstrap(bi8['rets_4h'], c1['rets_4h'], bi8['rets_1d'], c1['rets_1d'])
+        g11_cmp = g11_cont_ref if 'cont' in dname else g11_dn_ref
+        bs_g11 = paired_block_bootstrap(g11_cmp['rets_4h'], c1['rets_4h'], g11_cmp['rets_1d'], c1['rets_1d'])
+        sub = {
+            '2024': m['2024__cost1']['sharpe'],
+            '2025_JanAug': m['2025_JanAug__cost1']['sharpe'],
+            '2025Sep_2026Aug': m['2025Sep_2026Aug__cost1']['sharpe'],
+        }
+        du_out[dname] = {
+            'neural_1x_sharpe': pn_ev['metrics']['continuous__cost1']['sharpe'],
+            'neural_2x_sharpe': pn_ev['metrics']['continuous__cost2']['sharpe'],
+            'neural_1x_subwindows': {
+                '2024': pn_ev['metrics']['2024__cost1']['sharpe'],
+                '2025_JanAug': pn_ev['metrics']['2025_JanAug__cost1']['sharpe'],
+                '2025Sep_2026Aug': pn_ev['metrics']['2025Sep_2026Aug__cost1']['sharpe'],
+            },
+            'exec_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_1x_ret': m['continuous__cost1']['total_return'],
+            'exec_1x_mdd': m['continuous__cost1']['max_drawdown'],
+            'exec_2x_sharpe': m['continuous__cost2']['sharpe'],
+            'exec_vhl15_1x_sharpe': m['continuous__cost1']['sharpe'],
+            'exec_subwindows': sub,
+            'exec_min_subwindow': min(sub.values()),
+            'turnover_1x': m['continuous__cost1']['turnover_x'],
+            'mean_net_M': m['continuous__cost1']['mean_net'],
+            'bootstrap_p_vs_g11': round(bs_g11['p_one_sided_4h'], 4),
+            'delta_sharpe_vs_g11': round(bs_g11['mean_delta_sharpe_4h'], 4),
+            'bootstrap_p_vs_iter8': round(bs_i8['p_one_sided_4h'], 4),
+        }
+
+    return {
+        '16c_pn_dualma_dd': pn_ev['metrics'],
+        '16c_unhedged_vhl15': _pack_exec_mode_metrics(ex16_u, pn_ev['metrics'], pn_boot, bi8),
+        '16c_cont_cg': _pack_exec_mode_metrics(ex16_cg, pn_ev['metrics'], pn_boot, bi8),
+        '16c_dualma_nr_dd': _pack_exec_mode_metrics(ex16_nr, pn_ev['metrics'], pn_boot, bi8),
+        'dual_universe': du_out,
+    }
+
+
+def run_gen18(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict:
+    """Gen 18 (Wave 2): Dual No-Reinflate & High-Anchor 80/20 w16 + EMA0.25(CausalRidge) (+TimeMixer) Portfolio-Space RSI."""
+    from institutional_signals import structured_carry_momentum_scores
+
+    gen_id = 'gen18_dual_no_reinflate_ridge_synergy_rsi'
+    variants = {
+        'A_80w16_20ridge': {
+            'neural_weights': {'w16': 0.55, 'w16_s': 0.25, 'ridge': 0.20},
+            'neural_ema_alphas': {'w16': 0.45, 'w16_s': 0.25, 'ridge': 0.25},
+        },
+        'B_80w16_10tm_10ridge': {
+            'neural_weights': {'w16': 0.55, 'w16_s': 0.25, 'timemixer': 0.10, 'ridge': 0.10},
+            'neural_ema_alphas': {'w16': 0.45, 'w16_s': 0.25, 'timemixer': 0.40, 'ridge': 0.25},
+        },
+    }
+    spec = {
+        'rationale': (
+            'Gen 6 proved 80% w16 anchor + 20% orthogonal linear/tabular signal preserves 16c Sharpe, while Gen 17 '
+            'showed EMA0.25(CausalRidge) achieves +2.59 1d / +3.52 7d residual IR vs w16 and TimeMixer adds 20.3x low-TO '
+            'alpha. Pairing high 80% w16 conviction with Dual No-Reinflate (intra_neural=no_reinflate + sleeve=no_reinflate) '
+            'prevents disagreement volatility inflation across 16c and 60c Dual-Universe.'
+        ),
+        'variants': variants,
+        'intra_neural_mode': 'no_reinflate',
+    }
+    register_generation(
+        gen_id, 18,
+        'Combine 80% w16 anchor + 20% EMA0.25(CausalRidge) (and 80/10/10 w/ TimeMixer) with true Dual No-Reinflate scaling across 16c and Dual-Universe.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    tm_g10, tm_g08 = _load_scores('gen14_timemixer')
+    ridge_g10, ridge_g08 = _load_scores('gen14_ridge')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    sc_16 = {
+        'w16': harness.to_exec(w16_g08),
+        'w16_s': harness.to_exec(w16_g08),
+        'timemixer': harness.to_exec(tm_g08),
+        'ridge': harness.to_exec(ridge_g08),
+        'struct': harness.struct_exec,
+    }
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+    struct_60 = structured_carry_momentum_scores(mkt60)
+    ts = cache['timestamps']
+    w16_60 = map_panel_to_exec(ts, tr_syms, mkt60, w16_g08)
+    n_dict_60 = {
+        'w16': w16_60,
+        'w16_s': w16_60,
+        'timemixer': map_panel_to_exec(ts, tr_syms, mkt60, tm_g08),
+        'ridge': map_panel_to_exec(ts, tr_syms, mkt60, ridge_g08),
+    }
+
+    g11_dn_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=20e6, neural_fraction=0.60, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+    g11_cont_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=50e6, neural_fraction=0.60, net_neutral_mode='cont_trend_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+
+    res_variants = {}
+    for vname, vcfg in variants.items():
+        res_variants[vname] = _eval_wave2_portfolio_suite(
+            harness, sc_16, n_dict_60, mkt60, data60, struct_60, td_syms,
+            vcfg['neural_weights'], vcfg['neural_ema_alphas'],
+            bn, bi8, g11_dn_ref, g11_cont_ref,
+            intra_neural_mode='no_reinflate',
+        )
+
+    best_vname = max(
+        res_variants,
+        key=lambda k: max(
+            res_variants[k]['dual_universe']['du50m_cont_cg']['exec_1x_sharpe'],
+            res_variants[k]['dual_universe']['du50m_cont_nr']['exec_1x_sharpe'],
+        ),
+    )
+    best_v = res_variants[best_vname]
+    du50_best_key = (
+        'du50m_cont_nr'
+        if best_v['dual_universe']['du50m_cont_nr']['exec_1x_sharpe'] >= best_v['dual_universe']['du50m_cont_cg']['exec_1x_sharpe']
+        else 'du50m_cont_cg'
+    )
+    rep_sum = best_v['dual_universe'][du50_best_key]
+
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    best_16_key = max(['16c_unhedged_vhl15', '16c_cont_cg', '16c_dualma_nr_dd'], key=lambda m: best_v[m]['exec_1x_sharpe'])
+    dec = _promote_decision(best_v[best_16_key], champ_n, champ_e)
+    if dec == 'DISCARD' and (
+        best_v['16c_pn_dualma_dd']['continuous__cost1']['sharpe'] > 1.9881
+        or best_v['16c_cont_cg']['exec_1x_sharpe'] > 2.406
+        or best_v['dual_universe']['du20m_dn_cg']['exec_1x_sharpe'] > 2.0843
+        or best_v['dual_universe']['du20m_dualma_nr']['exec_1x_sharpe'] > 2.0843
+        or rep_sum['exec_1x_sharpe'] > 2.3511
+    ):
+        dec = 'KEEP_INSIGHT'
+
+    out = {'variants': res_variants, 'best_variant': best_vname, 'best_du50_key': du50_best_key, 'decision': dec}
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    a_du50 = res_variants['A_80w16_20ridge']['dual_universe']['du50m_cont_cg']
+    b_du50 = res_variants['B_80w16_10tm_10ridge']['dual_universe']['du50m_cont_cg']
+    kb.record_generation({
+        'gen_num': 18,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'High-anchor 80% w16 + 20% EMA0.25(CausalRidge) (+TimeMixer) with Dual No-Reinflate eliminates disagreement noise amplification.',
+        'summary': rep_sum,
+        'finding': (
+            f"Best={best_vname} ({du50_best_key}): PN={best_v['16c_pn_dualma_dd']['continuous__cost1']['sharpe']}"
+            f"(MDD={best_v['16c_pn_dualma_dd']['continuous__cost1']['max_drawdown']}), "
+            f"16c_U={best_v['16c_unhedged_vhl15']['exec_1x_sharpe']}/2x={best_v['16c_unhedged_vhl15']['exec_2x_sharpe']}, "
+            f"16c_NR_DD={best_v['16c_dualma_nr_dd']['exec_1x_sharpe']}(minSub={best_v['16c_dualma_nr_dd']['exec_min_subwindow']}), "
+            f"DU20M_DN_NR={best_v['dual_universe']['du20m_dn_nr']['exec_1x_sharpe']}(MDD={best_v['dual_universe']['du20m_dn_nr']['exec_1x_mdd']}), "
+            f"DU50M_A={a_du50['exec_1x_sharpe']}(minSub={a_du50['exec_min_subwindow']}), "
+            f"DU50M_B={b_du50['exec_1x_sharpe']}(minSub={b_du50['exec_min_subwindow']}), "
+            f"best_DU50={rep_sum['exec_1x_sharpe']}/2x={rep_sum['exec_2x_sharpe']}(MDD={rep_sum['exec_1x_mdd']}, p_vs_g11={rep_sum['bootstrap_p_vs_g11']})."
+        ),
+    })
+    return out
+
+
 def run_forward_oos_once() -> dict:
     """Locked one-shot zero-tuning evaluation of baselines vs RSI candidates on 2026-09-01..2026-11-14."""
     cache_fwd = build_or_load_cache(forward=True)
@@ -2555,8 +2803,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 17 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 18 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--diagnose', action='store_true', help='Run automated bottleneck diagnosis across Gen 0-15.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
@@ -2578,7 +2826,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -2633,6 +2881,9 @@ def main():
     if 'gen17' in steps:
         print('=== Running Gen 17 (Wave 2): Pruned Orthogonal Ensemble ===', flush=True)
         print(json.dumps(run_gen17(cache, harness, kb), indent=2), flush=True)
+    if 'gen18' in steps:
+        print('=== Running Gen 18 (Wave 2): Dual No-Reinflate & High-Anchor Ridge Synergy ===', flush=True)
+        print(json.dumps(run_gen18(cache, harness, kb), indent=2), flush=True)
 
 
 if __name__ == '__main__':

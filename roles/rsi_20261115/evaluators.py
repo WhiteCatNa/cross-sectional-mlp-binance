@@ -165,6 +165,72 @@ def paired_block_bootstrap(base_4h: np.ndarray, cand_4h: np.ndarray,
     }
 
 
+def _scale_intra_neural(neural_acc: np.ndarray, cov: np.ndarray, mode: str) -> np.ndarray:
+    """Normalize blended neural vector, preserving natural orthogonal disagreement when mode='no_reinflate'."""
+    if mode == 'canonical':
+        return ie.scale(neural_acc, cov, 0.1)
+    if mode == 'no_reinflate':
+        if not np.any(neural_acc):
+            return neural_acc.copy()
+        v_in = float(np.sqrt(max(float(neural_acc @ cov @ neural_acc), 1e-12)))
+        return neural_acc * (0.1 / v_in) if v_in > 0.1 else neural_acc
+    raise ValueError(f'Unknown intra_neural_mode: {mode}')
+
+
+def _cap_vol_gross(w: np.ndarray, cov: np.ndarray, max_vol: float, max_gross: float = 3.0) -> tuple[np.ndarray, float]:
+    """Scale weights down only if natural volatility or gross leverage exceeds caps."""
+    w = np.asarray(w, dtype=float)
+    if not np.any(w):
+        return w.copy(), 0.0
+    v_nat = float(np.sqrt(max(float(w @ cov @ w), 1e-12)))
+    eff_vol = min(v_nat, float(max_vol))
+    out = w * (float(max_vol) / v_nat) if v_nat > float(max_vol) else w.copy()
+    g_nat = float(np.abs(out).sum())
+    if g_nat > float(max_gross):
+        out = out * (float(max_gross) / g_nat)
+    return out, eff_vol
+
+
+def _combine_sleeves(
+    slv_neural: np.ndarray,
+    slv_fac: np.ndarray,
+    cov: np.ndarray,
+    nf: float,
+    has_both: bool,
+    tvol: float,
+    eff_tvol: float,
+    sleeve_combine_mode: str,
+    intra_neural_mode: str,
+) -> tuple[np.ndarray, float]:
+    """Combine neural and factor sleeves while optionally preserving intra- and inter-sleeve disagreement cancellation."""
+    if not has_both:
+        raw = nf * slv_neural + (1.0 - nf) * slv_fac
+        if intra_neural_mode == 'no_reinflate':
+            return _cap_vol_gross(raw * (eff_tvol / 0.1), cov, eff_tvol, max_gross=3.0)
+        return ie.scale(raw, cov, eff_tvol, max_gross=3.0), eff_tvol
+    if sleeve_combine_mode == 'canonical':
+        raw = nf * slv_neural + (1.0 - nf) * slv_fac
+        if intra_neural_mode == 'no_reinflate':
+            return _cap_vol_gross(raw * (eff_tvol / 0.1), cov, eff_tvol, max_gross=3.0)
+        return ie.scale(raw, cov, eff_tvol, max_gross=3.0), eff_tvol
+    if sleeve_combine_mode == 'no_reinflate':
+        if intra_neural_mode == 'no_reinflate':
+            w_n, _ = _cap_vol_gross(slv_neural * (tvol / 0.1), cov, tvol, max_gross=3.0)
+        else:
+            w_n = ie.scale(slv_neural, cov, tvol, max_gross=3.0)
+        w_f = ie.scale(slv_fac, cov, tvol, max_gross=3.0)
+        return _cap_vol_gross(nf * w_n + (1.0 - nf) * w_f, cov, tvol, max_gross=3.0)
+    if sleeve_combine_mode == 'conviction_gate':
+        denom = float(np.sqrt(max(float((slv_neural @ cov @ slv_neural) * (slv_fac @ cov @ slv_fac)), 1e-12)))
+        rho_nf = float((slv_neural @ cov @ slv_fac) / denom)
+        eff_out = tvol * float(np.clip(1.0 + 0.5 * min(rho_nf, 0.0), 0.5, 1.0))
+        raw = nf * slv_neural + (1.0 - nf) * slv_fac
+        if intra_neural_mode == 'no_reinflate':
+            return _cap_vol_gross(raw * (eff_out / 0.1), cov, eff_out, max_gross=3.0)
+        return ie.scale(raw, cov, eff_out, max_gross=3.0), eff_out
+    raise ValueError(f'Unknown sleeve_combine_mode: {sleeve_combine_mode}')
+
+
 def replay_with_risk_controls(
     market, data, scores, spec, start, end, cost_multiplier=1, initial_capital=10000.0, *,
     cov_halflife=None, cov_shrink=0.0, diag_shrink=0.0, vol_halflife=None,
@@ -173,6 +239,7 @@ def replay_with_risk_controls(
     corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
     net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
     sleeve_combine_mode: str = 'canonical',
+    intra_neural_mode: str = 'canonical',
     dynamic_neural_weights: dict[str, np.ndarray] | None = None,
 ):
     """Canonical next-open replay augmented with strictly causal risk controls."""
@@ -181,6 +248,7 @@ def replay_with_risk_controls(
         and corr_trigger is None
         and net_neutral_mode is None
         and sleeve_combine_mode == 'canonical'
+        and intra_neural_mode == 'canonical'
         and dynamic_neural_weights is None
     ):
         return ie.replay(
@@ -276,7 +344,7 @@ def replay_with_risk_controls(
             if sum(eff_nw.values()) <= 0.0:
                 eff_nw = dict(spec['neural_weights'])
             eff_spec = {**spec, 'neural_weights': eff_nw}
-            if sleeve_combine_mode == 'canonical':
+            if sleeve_combine_mode == 'canonical' and intra_neural_mode == 'canonical':
                 target = ie.target_weights(j, c, scores, eff_spec, len(symbols), target_vol=tvol)
             else:
                 target = np.zeros(len(symbols))
@@ -285,38 +353,22 @@ def replay_with_risk_controls(
                     cov = c['cov']
                     weights = eff_nw
                     neural = np.zeros(len(ix))
+                    w_sum = 0.0
                     for nm, wt in weights.items():
                         if wt > 0.0:
                             neural += float(wt) * ie.scale(ie.rank_portfolio(scores[nm][j], c), cov, 0.1)
-                    if weights:
-                        neural = ie.scale(neural / sum(weights.values()), cov, 0.1)
+                            w_sum += float(wt)
+                    if w_sum > 0.0:
+                        neural = _scale_intra_neural(neural / w_sum, cov, intra_neural_mode)
                     factor = np.zeros(len(ix))
                     if spec['factor_key'] is not None:
                         factor = ie.scale(ie.rank_portfolio(scores[spec['factor_key']][j], c), cov, 0.1)
                     frac = float(spec['neural_fraction'])
                     has_both = bool(weights) and (spec['factor_key'] is not None) and (0.0 < frac < 1.0)
-                    if not has_both:
-                        w_sub = ie.scale(frac * neural + (1.0 - frac) * factor, cov, tvol, max_gross=3.0)
-                    elif sleeve_combine_mode == 'no_reinflate':
-                        w_sub = (
-                            frac * ie.scale(neural, cov, tvol, max_gross=3.0)
-                            + (1.0 - frac) * ie.scale(factor, cov, tvol, max_gross=3.0)
-                        )
-                        v_nat = float(np.sqrt(max(float(w_sub @ cov @ w_sub), 1e-12)))
-                        eff_tvol = min(v_nat, tvol)
-                        if v_nat > tvol:
-                            w_sub = w_sub * (tvol / v_nat)
-                        g_nat = float(np.abs(w_sub).sum())
-                        if g_nat > 3.0:
-                            w_sub = w_sub * (3.0 / g_nat)
-                    elif sleeve_combine_mode == 'conviction_gate':
-                        denom = float(np.sqrt(max(float((neural @ cov @ neural) * (factor @ cov @ factor)), 1e-12)))
-                        rho_nf = float((neural @ cov @ factor) / denom)
-                        damp = float(np.clip(1.0 + 0.5 * min(rho_nf, 0.0), 0.5, 1.0))
-                        eff_tvol = tvol * damp
-                        w_sub = ie.scale(frac * neural + (1.0 - frac) * factor, cov, eff_tvol, max_gross=3.0)
-                    else:
-                        raise ValueError(f'Unknown sleeve_combine_mode: {sleeve_combine_mode}')
+                    w_sub, eff_tvol = _combine_sleeves(
+                        neural, factor, cov, frac, has_both,
+                        tvol, eff_tvol, sleeve_combine_mode, intra_neural_mode,
+                    )
                     target[ix] = w_sub
 
             if len(c['idx']) >= 2 and alpha_neut > 0.0:
@@ -369,6 +421,7 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                              corr_trigger: float | None = None, corr_tvol_min: float = 0.032, corr_slope: float = 0.12,
                              net_neutral_mode: str | None = None, bear_ma_days: int = 50, bear_tvol: float = 0.030,
                              sleeve_combine_mode: str = 'canonical',
+                             intra_neural_mode: str = 'canonical',
                              dynamic_neural_weights: dict[str, np.ndarray] | None = None) -> dict:
     """Run all 4 canonical M windows x {1x, 2x} cost with strict C0 audit & continuous return vectors."""
     summary = {}
@@ -395,6 +448,7 @@ def evaluate_score_grid_on_m(exec_market, exec_data, scores_map: dict[str, np.nd
                 bear_ma_days=bear_ma_days,
                 bear_tvol=bear_tvol,
                 sleeve_combine_mode=sleeve_combine_mode,
+                intra_neural_mode=intra_neural_mode,
                 dynamic_neural_weights=dynamic_neural_weights,
             )
             saved = saved_decisions.get((label, cost)) if require_e_parity else None
@@ -757,13 +811,7 @@ def replay_dual_universe(
                         w_tot += eff_w
                 if w_tot > 0.0:
                     neural_acc /= w_tot
-                if intra_neural_mode == 'no_reinflate':
-                    v_in = float(np.sqrt(max(float(neural_acc @ cov @ neural_acc), 1e-12)))
-                    slv_neural = neural_acc * (0.1 / v_in) if v_in > 0.1 else neural_acc
-                elif intra_neural_mode == 'canonical':
-                    slv_neural = ie.scale(neural_acc, cov, 0.1)
-                else:
-                    raise ValueError(f'Unknown intra_neural_mode: {intra_neural_mode}')
+                slv_neural = _scale_intra_neural(neural_acc, cov, intra_neural_mode)
 
                 if broad_struct_weight > 0.0:
                     slv_fac = _rank_sub(struct_broad_scores[j], np.ones(n_syms, dtype=bool), cov, ix, vol)
@@ -771,27 +819,10 @@ def replay_dual_universe(
                     slv_fac = np.zeros(len(ix))
                 nf = float(neural_fraction)
                 has_both = (broad_struct_weight > 0.0) and (0.0 < nf < 1.0)
-                if not has_both or sleeve_combine_mode == 'canonical':
-                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, eff_tvol, max_gross=3.0)
-                elif sleeve_combine_mode == 'no_reinflate':
-                    w_sub = (
-                        nf * ie.scale(slv_neural, cov, tvol, max_gross=3.0)
-                        + (1.0 - nf) * ie.scale(slv_fac, cov, tvol, max_gross=3.0)
-                    )
-                    v_nat = float(np.sqrt(max(float(w_sub @ cov @ w_sub), 1e-12)))
-                    eff_tvol = min(v_nat, tvol)
-                    if v_nat > tvol:
-                        w_sub = w_sub * (tvol / v_nat)
-                    g_nat = float(np.abs(w_sub).sum())
-                    if g_nat > 3.0:
-                        w_sub = w_sub * (3.0 / g_nat)
-                elif sleeve_combine_mode == 'conviction_gate':
-                    denom = float(np.sqrt(max(float((slv_neural @ cov @ slv_neural) * (slv_fac @ cov @ slv_fac)), 1e-12)))
-                    rho_nf = float((slv_neural @ cov @ slv_fac) / denom)
-                    eff_tvol = tvol * float(np.clip(1.0 + 0.5 * min(rho_nf, 0.0), 0.5, 1.0))
-                    w_sub = ie.scale(nf * slv_neural + (1.0 - nf) * slv_fac, cov, eff_tvol, max_gross=3.0)
-                else:
-                    raise ValueError(f'Unknown sleeve_combine_mode: {sleeve_combine_mode}')
+                w_sub, eff_tvol = _combine_sleeves(
+                    slv_neural, slv_fac, cov, nf, has_both,
+                    tvol, eff_tvol, sleeve_combine_mode, intra_neural_mode,
+                )
 
                 if alpha_neut > 0.0:
                     pos, neg = w_sub > 0, w_sub < 0

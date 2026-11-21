@@ -596,3 +596,94 @@ def test_gen17_orthogonal_prune_causality():
         rep_mut.decisions.loc[mask, w_cols].to_numpy(float),
         rtol=0, atol=1e-12,
     )
+
+
+def test_gen18_dual_no_reinflate_causality():
+    """Verify dual no-reinflate (intra_neural + outer sleeve) obeys C0 caps, variance damping, and causality."""
+    from institutional_signals import structured_carry_momentum_scores
+    from roles.rsi_20261115.causal_data import load_execution_market, map_panel_to_exec, protocol_metadata
+    from roles.rsi_20261115.evaluators import replay_dual_universe, replay_with_risk_controls
+    from roles.rsi_20261115.models_rsi import causal_walkforward_ridge_panel
+
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    cache = build_or_load_cache(forward=False)
+    mkt16, data16 = load_execution_market(td_syms, ROOT / 'data', '2026-09-01')
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+
+    w16_08 = np.load(ROOT / 'roles/rsi_20261115/runs/scores/width16_g08.npy', allow_pickle=False)
+    _, ridge_08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+    struct_16 = structured_carry_momentum_scores(mkt16)
+    struct_60 = structured_carry_momentum_scores(mkt60)
+
+    n_wts = {'w16': 0.55, 'w16_s': 0.25, 'ridge': 0.20}
+    n_emas = {'w16': 0.45, 'w16_s': 0.25, 'ridge': 0.25}
+    w16_16 = map_panel_to_exec(cache['timestamps'], td_syms, mkt16, w16_08)
+    ridge_16 = map_panel_to_exec(cache['timestamps'], td_syms, mkt16, ridge_08)
+    sc_16 = {'w16': w16_16, 'w16_s': w16_16, 'ridge': ridge_16, 'struct': struct_16}
+    spec_16 = {'neural_weights': n_wts, 'factor_key': 'struct', 'neural_fraction': 0.60}
+
+    rep16_canon = replay_with_risk_controls(
+        mkt16, data16, sc_16, spec_16, '2024-01-01', '2024-03-01',
+        cov_halflife=25, cov_shrink=0.25, band=0.007, score_ema_alphas=n_emas,
+        sleeve_combine_mode='canonical', intra_neural_mode='canonical',
+    )
+    rep16_dnr = replay_with_risk_controls(
+        mkt16, data16, sc_16, spec_16, '2024-01-01', '2024-03-01',
+        cov_halflife=25, cov_shrink=0.25, band=0.007, score_ema_alphas=n_emas,
+        sleeve_combine_mode='no_reinflate', intra_neural_mode='no_reinflate',
+    )
+    assert rep16_dnr.decisions['ex_ante_vol'].max() <= 0.05 + 1e-6
+    assert rep16_dnr.decisions['gross'].max() <= 3.0 + 1e-6
+    assert rep16_dnr.decisions['net'].abs().max() <= 0.5 + 1e-6
+    assert float(rep16_dnr.decisions['ex_ante_vol'].mean()) < float(rep16_canon.decisions['ex_ante_vol'].mean())
+
+    w16_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, w16_08)
+    ridge_60 = map_panel_to_exec(cache['timestamps'], tr_syms, mkt60, ridge_08)
+    n_dict_60 = {'w16': w16_60, 'w16_s': w16_60, 'ridge': ridge_60}
+    rep60_ref = replay_dual_universe(
+        mkt60, data60, n_dict_60, struct_60, td_syms, '2024-01-01', '2024-03-01',
+        cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='no_reinflate', intra_neural_mode='no_reinflate',
+        non_tier1_slippage=0.0009, neural_weights=n_wts, neural_ema_alphas=n_emas,
+        dd_trigger=-0.015, corr_trigger=0.72,
+    )
+    cut_ts = pd.Timestamp('2024-02-01 00:00:00')
+    cut_16 = int(mkt16.index.searchsorted(cut_ts))
+    cut_60 = int(mkt60.index.searchsorted(cut_ts))
+    orig16, orig60 = mkt16.close.copy(), mkt60.close.copy()
+    try:
+        mkt16.close[cut_16 + 1:] *= 0.35
+        mkt60.close[cut_60 + 1:] *= 0.35
+        rep16_mut = replay_with_risk_controls(
+            mkt16, data16, sc_16, spec_16, '2024-01-01', '2024-03-01',
+            cov_halflife=25, cov_shrink=0.25, band=0.007, score_ema_alphas=n_emas,
+            sleeve_combine_mode='no_reinflate', intra_neural_mode='no_reinflate',
+        )
+        rep60_mut = replay_dual_universe(
+            mkt60, data60, n_dict_60, struct_60, td_syms, '2024-01-01', '2024-03-01',
+            cost_multiplier=1, min_dqv=20e6, net_neutral_mode='dollar_neutral',
+            sleeve_combine_mode='no_reinflate', intra_neural_mode='no_reinflate',
+            non_tier1_slippage=0.0009, neural_weights=n_wts, neural_ema_alphas=n_emas,
+            dd_trigger=-0.015, corr_trigger=0.72,
+        )
+    finally:
+        mkt16.close[:] = orig16
+        mkt60.close[:] = orig60
+
+    w16_cols = [f'w_{s}' for s in mkt16.symbols]
+    m16 = pd.to_datetime(rep16_dnr.decisions['signal_time']) <= cut_ts
+    np.testing.assert_allclose(
+        rep16_dnr.decisions.loc[m16, w16_cols].to_numpy(float),
+        rep16_mut.decisions.loc[m16, w16_cols].to_numpy(float),
+        rtol=0, atol=1e-12,
+    )
+    w60_cols = [f'w_{s}' for s in mkt60.symbols]
+    m60 = pd.to_datetime(rep60_ref.decisions['signal_time']) <= cut_ts
+    np.testing.assert_allclose(
+        rep60_ref.decisions.loc[m60, w60_cols].to_numpy(float),
+        rep60_mut.decisions.loc[m60, w60_cols].to_numpy(float),
+        rtol=0, atol=1e-12,
+    )
+
