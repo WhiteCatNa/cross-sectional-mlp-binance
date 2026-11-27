@@ -454,6 +454,74 @@ class CausalTimeMixer(nn.Module):
         return ((y0 + y1 + y2) / 3.0).reshape(b, n, -1)
 
 
+class CausalCrossTimeMixer(nn.Module):
+    """Gen 19 GPU Architecture: Multi-Scale Causal TimeMixer + Zero-Init Cross-Asset Attention.
+
+    Combines TimeMixer's low-turnover 3-scale PDM decomposition (21d / 63d:3 / 63d:9) with a
+    zero-initialized residual CrossCoinAttnBlock so optimization starts strictly from the strong
+    TimeMixer anchor and adds cross-sectional relative-value interactions only when justified.
+    Strictly causal along time (left-padded avg_pool1d) and permutation-equivariant across assets.
+    """
+
+    def __init__(self, n_channels: int, seq_len: int = 63, d_model: int = 32, heads: int = 4,
+                 dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.seq_len = seq_len
+        self.n_channels = n_channels
+        self.d_model = d_model
+        self.l0 = min(21, seq_len)
+        self.l1 = max(1, seq_len // 3)
+        self.l2 = max(1, seq_len // 9)
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.proj0 = nn.Linear(n_channels, d_model)
+        self.proj1 = nn.Linear(n_channels, d_model)
+        self.proj2 = nn.Linear(n_channels, d_model)
+        self.s0_to_s1 = nn.Linear(self.l0, self.l1)
+        self.s1_to_s2 = nn.Linear(self.l1, self.l2)
+        self.t2_to_t1 = nn.Linear(self.l2, self.l1)
+        self.t1_to_t0 = nn.Linear(self.l1, self.l0)
+        self.tpool0 = nn.Linear(self.l0, 1)
+        self.tpool1 = nn.Linear(self.l1, 1)
+        self.tpool2 = nn.Linear(self.l2, 1)
+        self.scale_gate = nn.Linear(d_model * 3, 3)
+        self.cross_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.cross_alpha = nn.Parameter(torch.zeros(1))
+        self.final_norm = nn.LayerNorm(d_model)
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(d_model, horizon))
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        xn = self.in_norm(x).reshape(b * n, seq_l, c)
+        x0 = xn[:, -self.l0:, :]
+        x_t = xn.transpose(1, 2)
+        x1 = F_.avg_pool1d(x_t[:, :, -self.l1 * 3:], kernel_size=3, stride=3).transpose(1, 2)
+        x2 = F_.avg_pool1d(x_t[:, :, -self.l2 * 9:], kernel_size=9, stride=9).transpose(1, 2)
+
+        h0 = self.proj0(x0).transpose(1, 2)
+        h1 = self.proj1(x1).transpose(1, 2)
+        h2 = self.proj2(x2).transpose(1, 2)
+
+        t0, s0 = CausalTimeMixer._causal_decomp(h0, k=5)
+        t1, s1 = CausalTimeMixer._causal_decomp(h1, k=5)
+        t2, s2 = CausalTimeMixer._causal_decomp(h2, k=3)
+
+        s1_m = s1 + F_.gelu(self.s0_to_s1(s0))
+        s2_m = s2 + F_.gelu(self.s1_to_s2(s1_m))
+        t1_m = t1 + F_.gelu(self.t2_to_t1(t2))
+        t0_m = t0 + F_.gelu(self.t1_to_t0(t1_m))
+
+        p0 = self.tpool0(t0_m + s0).squeeze(-1)  # [BN, D]
+        p1 = self.tpool1(t1_m + s1_m).squeeze(-1)
+        p2 = self.tpool2(t2 + s2_m).squeeze(-1)
+
+        w = torch.softmax(self.scale_gate(torch.cat([p0, p1, p2], dim=-1)), dim=-1)
+        h_asset = (w[:, 0:1] * p0 + w[:, 1:2] * p1 + w[:, 2:3] * p2).reshape(b, n, self.d_model)
+        cross_delta = self.cross_attn(h_asset, mask) - h_asset
+        h_final = self.final_norm(h_asset + torch.tanh(self.cross_alpha) * cross_delta)
+        return self.head(h_final)
+
+
 class CausalMambaStock(nn.Module):
     """MambaStock / StockMamba-Lite (2024-2026 SOTA): Selective State-Space Model (S6) for Crypto Ranking.
 
