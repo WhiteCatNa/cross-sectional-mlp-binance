@@ -29,6 +29,7 @@ from roles.rsi_20261115.evaluators import (
 from roles.rsi_20261115.knowledge_base import KnowledgeBase
 from roles.rsi_20261115.models_rsi import (
     CausalCrossTFT,
+    CausalCrossTimeMixer,
     CausalDualScaleITransformer,
     CausalMambaStock,
     CausalSmoothCrossMamba,
@@ -2282,6 +2283,18 @@ def run_gen17(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     verify_generation_seal(gen_id)
 
     w16_g10, w16_g08 = _load_scores('width16')
+    if not (RUNS_DIR / 'scores' / 'gen14_timemixer_g08.npy').is_file():
+        tm_out = train_grid_walkforward(
+            lambda nf: CausalTimeMixer(nf, seq_len=63, d_model=32, dropout=0.25),
+            cache, is_sequence=True, feature_key='F24_v2', seq_len=63,
+            weight_decay=3e-3, rank_weight=0.20, cost_weight=120.0,
+            exec_loss_weight=0.30, preferred_device='auto',
+            save_dir=RUNS_DIR / 'gen14_timemixer',
+        )
+        _save_scores('gen14_timemixer', tm_out['scores_eq'], tm_out['scores_gamma'])
+    if not (RUNS_DIR / 'scores' / 'gen14_ridge_g08.npy').is_file():
+        r10, r08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+        _save_scores('gen14_ridge', r10, r08)
     tm_g10, tm_g08 = _load_scores('gen14_timemixer')
     ridge_g10, ridge_g08 = _load_scores('gen14_ridge')
     m12_g10, m12_g08 = _load_scores('gen12_mambastock_26')
@@ -2601,6 +2614,18 @@ def run_gen18(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
     verify_generation_seal(gen_id)
 
     w16_g10, w16_g08 = _load_scores('width16')
+    if not (RUNS_DIR / 'scores' / 'gen14_timemixer_g08.npy').is_file():
+        tm_out = train_grid_walkforward(
+            lambda nf: CausalTimeMixer(nf, seq_len=63, d_model=32, dropout=0.25),
+            cache, is_sequence=True, feature_key='F24_v2', seq_len=63,
+            weight_decay=3e-3, rank_weight=0.20, cost_weight=120.0,
+            exec_loss_weight=0.30, preferred_device='auto',
+            save_dir=RUNS_DIR / 'gen14_timemixer',
+        )
+        _save_scores('gen14_timemixer', tm_out['scores_eq'], tm_out['scores_gamma'])
+    if not (RUNS_DIR / 'scores' / 'gen14_ridge_g08.npy').is_file():
+        r10, r08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+        _save_scores('gen14_ridge', r10, r08)
     tm_g10, tm_g08 = _load_scores('gen14_timemixer')
     ridge_g10, ridge_g08 = _load_scores('gen14_ridge')
     base = harness.ensure_baseline(w16_g10, w16_g08)
@@ -2695,6 +2720,183 @@ def run_gen18(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase) -> dict
             f"DU50M_A={a_du50['exec_1x_sharpe']}(minSub={a_du50['exec_min_subwindow']}), "
             f"DU50M_B={b_du50['exec_1x_sharpe']}(minSub={b_du50['exec_min_subwindow']}), "
             f"best_DU50={rep_sum['exec_1x_sharpe']}/2x={rep_sum['exec_2x_sharpe']}(MDD={rep_sum['exec_1x_mdd']}, p_vs_g11={rep_sum['bootstrap_p_vs_g11']})."
+        ),
+    })
+    return out
+
+
+def run_gen19(cache: dict, harness: ExecutionHarness, kb: KnowledgeBase, *, force: bool = False) -> dict:
+    """Gen 19 (Colab T4 GPU): CausalCrossTimeMixer (3-Scale PDM + Zero-Init CrossCoinAttn + Exec/Smooth Loss)."""
+    from institutional_signals import structured_carry_momentum_scores
+
+    gen_id = 'gen19_gpu_cross_timemixer_rsi'
+    variants = {
+        'A_80w16_20ctm': {
+            'neural_weights': {'w16': 0.55, 'w16_s': 0.25, 'ctm': 0.20},
+            'neural_ema_alphas': {'w16': 0.45, 'w16_s': 0.25, 'ctm': 0.40},
+        },
+        'B_75w16_15ctm_10ridge': {
+            'neural_weights': {'w16': 0.50, 'w16_s': 0.25, 'ctm': 0.15, 'ridge': 0.10},
+            'neural_ema_alphas': {'w16': 0.45, 'w16_s': 0.25, 'ctm': 0.40, 'ridge': 0.25},
+        },
+        'C_70w16_15ctm_15ridge': {
+            'neural_weights': {'w16': 0.45, 'w16_s': 0.25, 'ctm': 0.15, 'ridge': 0.15},
+            'neural_ema_alphas': {'w16': 0.45, 'w16_s': 0.25, 'ctm': 0.40, 'ridge': 0.25},
+        },
+    }
+    spec = {
+        'architecture': 'CausalCrossTimeMixer(d_model=32, heads=4, dropout=0.25, seq_len=63, feature=F24_v2)',
+        'training': {
+            'lr': 1.2e-3, 'weight_decay': 1.5e-3, 'max_epochs': 35,
+            'rank_weight': 0.25, 'cost_weight': 120.0, 'exec_loss_weight': 0.35, 'smooth_weight': 0.10,
+            'horizon_gamma': 0.80,
+        },
+        'variants': variants,
+        'intra_neural_mode': 'no_reinflate',
+    }
+    register_generation(
+        gen_id, 19,
+        'GPU-trained CausalCrossTimeMixer (multi-scale PDM + zero-init CrossCoinAttn + exec/smooth loss) blended with w16 + EMA(Ridge) under Dual No-Reinflate.',
+        spec, cache['cache_identity'],
+    )
+    verify_generation_seal(gen_id)
+
+    save_dir = RUNS_DIR / 'gen19_cross_timemixer'
+    train_out = train_grid_walkforward(
+        lambda nc: CausalCrossTimeMixer(nc, seq_len=63, d_model=32, heads=4, dropout=0.25),
+        cache,
+        is_sequence=True,
+        feature_key='F24_v2',
+        seq_len=63,
+        lr=1.2e-3,
+        weight_decay=1.5e-3,
+        max_epochs=35,
+        rank_weight=0.25,
+        cost_weight=120.0,
+        horizon_gamma=0.80,
+        preferred_device='auto',
+        exec_loss_weight=0.35,
+        smooth_weight=0.10,
+        save_dir=save_dir,
+        force_retrain=force,
+        verbose=True,
+    )
+    ctm_g10 = train_out['scores_eq']
+    ctm_g08 = train_out['scores_gamma']
+    _save_scores('gen19_cross_timemixer', ctm_g10, ctm_g08)
+
+    w16_g10, w16_g08 = _load_scores('width16')
+    if not (RUNS_DIR / 'scores' / 'gen14_ridge_g08.npy').is_file():
+        r10, r08 = causal_walkforward_ridge_panel(cache, feature_key='X_sm72', alpha=300.0)
+        _save_scores('gen14_ridge', r10, r08)
+    ridge_g10, ridge_g08 = _load_scores('gen14_ridge')
+    base = harness.ensure_baseline(w16_g10, w16_g08)
+    bn = base['neural_base']['continuous_series'][1]
+    bi8 = base['iter8_base']['continuous_series'][1]
+
+    # Standalone signal health & PureNeural evaluation
+    health = signal_health_report(ctm_g08, cache, ref_scores=w16_g08, name='gen19_cross_timemixer')
+    m_hl = health['regimes']['M_all']
+    solo_pn = evaluate_score_grid_on_m(
+        harness.exec_market, harness.exec_data,
+        {'ctm': harness.to_exec(ctm_g10), 'struct': harness.struct_exec},
+        {'neural_weights': {'ctm': 1.0}, 'factor_key': None, 'neural_fraction': 1.0},
+        harness.canon, harness.saved_decisions, band=0.005,
+    )
+
+    sc_16 = {
+        'w16': harness.to_exec(w16_g08),
+        'w16_s': harness.to_exec(w16_g08),
+        'ctm': harness.to_exec(ctm_g08),
+        'ridge': harness.to_exec(ridge_g08),
+        'struct': harness.struct_exec,
+    }
+    proto = protocol_metadata()
+    tr_syms = list(proto['training_symbols'])
+    td_syms = list(proto['trading_symbols'])
+    mkt60, data60 = load_execution_market(tr_syms, ROOT / 'data', '2026-09-01')
+    struct_60 = structured_carry_momentum_scores(mkt60)
+    ts = cache['timestamps']
+    w16_60 = map_panel_to_exec(ts, tr_syms, mkt60, w16_g08)
+    n_dict_60 = {
+        'w16': w16_60,
+        'w16_s': w16_60,
+        'ctm': map_panel_to_exec(ts, tr_syms, mkt60, ctm_g08),
+        'ridge': map_panel_to_exec(ts, tr_syms, mkt60, ridge_g08),
+    }
+
+    g11_dn_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=20e6, neural_fraction=0.60, net_neutral_mode='dollar_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+    g11_cont_ref = evaluate_dual_universe_on_m(
+        mkt60, data60, w16_60, struct_60, td_syms, harness.canon,
+        min_dqv=50e6, neural_fraction=0.60, net_neutral_mode='cont_trend_neutral',
+        sleeve_combine_mode='conviction_gate', non_tier1_slippage=0.0009,
+    )['continuous_series'][1]
+
+    res_variants = {}
+    for vname, vcfg in variants.items():
+        res_variants[vname] = _eval_wave2_portfolio_suite(
+            harness, sc_16, n_dict_60, mkt60, data60, struct_60, td_syms,
+            vcfg['neural_weights'], vcfg['neural_ema_alphas'],
+            bn, bi8, g11_dn_ref, g11_cont_ref,
+            intra_neural_mode='no_reinflate',
+        )
+
+    best_vname = max(
+        res_variants,
+        key=lambda k: max(
+            res_variants[k]['dual_universe']['du50m_cont_cg']['exec_1x_sharpe'],
+            res_variants[k]['dual_universe']['du50m_cont_nr']['exec_1x_sharpe'],
+        ),
+    )
+    best_v = res_variants[best_vname]
+    du50_best_key = (
+        'du50m_cont_nr'
+        if best_v['dual_universe']['du50m_cont_nr']['exec_1x_sharpe'] >= best_v['dual_universe']['du50m_cont_cg']['exec_1x_sharpe']
+        else 'du50m_cont_cg'
+    )
+    rep_sum = best_v['dual_universe'][du50_best_key]
+
+    champ_n = float(kb.data['champion'].get('m_neural_cost1_sharpe') or 1.8175)
+    champ_e = float(kb.data['champion'].get('m_exec_cost1_sharpe') or 2.6571)
+    best_16_key = max(['16c_unhedged_vhl15', '16c_cont_cg', '16c_dualma_nr_dd'], key=lambda m: best_v[m]['exec_1x_sharpe'])
+    dec = _promote_decision(best_v[best_16_key], champ_n, champ_e)
+    if dec == 'DISCARD' and (
+        solo_pn['metrics']['continuous__cost1']['sharpe'] > 1.5968
+        or best_v['16c_pn_dualma_dd']['continuous__cost1']['sharpe'] > 1.9881
+        or best_v['16c_cont_cg']['exec_1x_sharpe'] > 2.406
+        or best_v['dual_universe']['du20m_dn_cg']['exec_1x_sharpe'] > 2.0843
+        or rep_sum['exec_1x_sharpe'] > 2.43
+    ):
+        dec = 'KEEP_INSIGHT'
+
+    out = {
+        'solo_pn': solo_pn['metrics'],
+        'signal_health': health,
+        'train_seconds': round(float(train_out['seconds']), 2),
+        'device': str(train_out.get('device', 'auto')),
+        'variants': res_variants,
+        'best_variant': best_vname,
+        'best_du50_key': du50_best_key,
+        'decision': dec,
+    }
+    atomic_json_write(RUNS_DIR / f'{gen_id}.json', out)
+    kb.record_generation({
+        'gen_num': 19,
+        'gen_id': gen_id,
+        'decision': dec,
+        'hypothesis': 'GPU-trained CausalCrossTimeMixer (3-scale PDM + zero-init CrossCoinAttn + exec/smooth loss) improves standalone & portfolio-space Sharpe/MDD.',
+        'summary': rep_sum,
+        'finding': (
+            f"CTM SoloPN 1x={solo_pn['metrics']['continuous__cost1']['sharpe']}/2x={solo_pn['metrics']['continuous__cost2']['sharpe']}"
+            f"(TO={solo_pn['metrics']['continuous__cost1']['turnover_x']}x, corrW16={round(m_hl['corr_with_ref_exec'] or 0.0, 3)}, residIR={round(m_hl['resid_ir_1d_vs_ref'] or 0.0, 2)}, {out['train_seconds']}s on {out['device']}); "
+            f"Best={best_vname}({du50_best_key}): 16c_PN={best_v['16c_pn_dualma_dd']['continuous__cost1']['sharpe']}, "
+            f"16c_U={best_v['16c_unhedged_vhl15']['exec_1x_sharpe']}, 16c_ContCG={best_v['16c_cont_cg']['exec_1x_sharpe']}, "
+            f"DU20M_DN_CG={best_v['dual_universe']['du20m_dn_cg']['exec_1x_sharpe']}(MDD={best_v['dual_universe']['du20m_dn_cg']['exec_1x_mdd']}), "
+            f"DU50M={rep_sum['exec_1x_sharpe']}/2x={rep_sum['exec_2x_sharpe']}(MDD={rep_sum['exec_1x_mdd']}, p_vs_g11={rep_sum['bootstrap_p_vs_g11']})."
         ),
     })
     return out
@@ -2803,8 +3005,8 @@ def run_forward_oos_once() -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description='Closed-loop RSI orchestrator')
-    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 18 sequentially.')
-    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18'], default=[])
+    parser.add_argument('--auto', action='store_true', help='Run Gen 0 through Gen 19 sequentially.')
+    parser.add_argument('--gen', nargs='*', choices=['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18', 'gen19'], default=[])
     parser.add_argument('--force', action='store_true', help='Force retraining even if saved runs exist.')
     parser.add_argument('--diagnose', action='store_true', help='Run automated bottleneck diagnosis across Gen 0-15.')
     parser.add_argument('--forward-oos', action='store_true', help='Run locked one-shot Forward OOS evaluation.')
@@ -2826,7 +3028,7 @@ def main():
     harness = ExecutionHarness(cache)
     kb = KnowledgeBase()
 
-    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18'] if args.auto else args.gen
+    steps = ['gen0', 'gen1', 'gen2', 'gen3', 'gen4', 'gen5', 'gen6', 'gen7', 'gen8', 'gen9', 'gen10', 'gen11', 'gen12', 'gen13', 'gen14', 'gen15', 'gen16', 'gen17', 'gen18', 'gen19'] if args.auto else args.gen
     if 'gen0' in steps:
         print('=== Running Gen 0: Diagnose & Calibrate Baselines ===', flush=True)
         print(json.dumps(run_gen0(cache, harness, kb), indent=2), flush=True)
@@ -2884,6 +3086,9 @@ def main():
     if 'gen18' in steps:
         print('=== Running Gen 18 (Wave 2): Dual No-Reinflate & High-Anchor Ridge Synergy ===', flush=True)
         print(json.dumps(run_gen18(cache, harness, kb), indent=2), flush=True)
+    if 'gen19' in steps:
+        print('=== Running Gen 19 (GPU): CausalCrossTimeMixer + Dual No-Reinflate ===', flush=True)
+        print(json.dumps(run_gen19(cache, harness, kb, force=args.force), indent=2), flush=True)
 
 
 if __name__ == '__main__':
