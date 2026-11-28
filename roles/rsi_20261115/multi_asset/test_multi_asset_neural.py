@@ -1,0 +1,90 @@
+"""Fast CPU unit tests for unified multi-asset odd-symmetric neural architectures & portfolio simulator."""
+import numpy as np
+import pandas as pd
+import torch
+
+from roles.rsi_20261115.multi_asset import unified_120asset_v7_ultimate as v7
+from roles.rsi_20261115.multi_asset import unified_162asset_v6_flagship as v6
+from roles.rsi_20261115.multi_asset import unified_98asset_v4_oddsym as v4
+
+
+def test_v7_universe_deduplication_and_clusters():
+    syms = [s for _, _, _, sl in v7.CLUSTERS for s in sl]
+    assert len(syms) == 120
+    assert len(set(syms)) == 120
+    assert len(v7.CLUSTERS) == 9
+    assert len(v7.ASSET_CLASSES) == 4
+    overlap_etfs = {'SPY', 'QQQ', 'IWM', 'SHY', 'IEF', 'TLT', 'TIP', 'GLD', 'SLV', 'USO', 'DBA'}
+    assert overlap_etfs.isdisjoint(set(syms))
+
+
+def test_v7_architectures_exact_odd_symmetry_and_capacity():
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v7.CLUSTERS) for _ in sl], dtype=torch.long)
+    xo = torch.randn(2, 120, 104)
+    xe = torch.randn(2, 120, 40)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -5:] = False
+
+    mods = [
+        v7.Arch1_CrossClusterTrans(104, 40, 256, 8, 9, 0.30, 5),
+        v7.Arch2_SwiGLUMacroGate(104, 40, 288, 384, 9, 0.30, 5),
+        v7.Arch3_ClusterFactorMixer(104, 40, 256, 9, 0.30, 5),
+    ]
+    total_params = 0
+    with torch.no_grad():
+        for mod in mods:
+            mod.eval()
+            total_params += sum(p.numel() for p in mod.parameters())
+            ts_p, xs_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()))
+            assert err < 1e-5, f'{type(mod).__name__} odd-symmetry err={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all()
+            assert float(ts_p[0, -5:].abs().max()) == 0.0
+            assert float(xs_p[0, -5:].abs().max()) == 0.0
+    assert total_params > 4_500_000
+
+
+def test_v4_and_v6_exact_odd_symmetry():
+    with torch.no_grad():
+        m4 = v4.UnifiedOddSymmetricNetV4(18, 6, 45, 32, 4, 0.0, 4).eval()
+        xo4, xe4 = torch.randn(2, 12, 45, 18), torch.randn(2, 12, 45, 6)
+        mk4 = torch.ones(2, 12, dtype=torch.bool)
+        a4, b4 = m4(xo4, xe4, mk4)
+        c4, d4 = m4(-xo4, xe4, mk4)
+        assert max(float((a4 + c4).abs().max()), float((b4 + d4).abs().max())) < 1e-5
+
+        m6 = v6.FamilyA_CrossTransformer(88, 40, 192, 8, 0.28, 5).eval()
+        xo6, xe6 = torch.randn(2, 16, 88), torch.randn(2, 16, 40)
+        mk6 = torch.ones(2, 16, dtype=torch.bool)
+        a6, b6 = m6(xo6, xe6, mk6)
+        c6, d6 = m6(-xo6, xe6, mk6)
+        assert max(float((a6 + c6).abs().max()), float((b6 + d6).abs().max())) < 1e-5
+
+
+def test_v7_sim_div_rp_and_erb_synthetic():
+    rng = np.random.default_rng(42)
+    T, N = 520, 120
+    dates = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v7.CLUSTERS for s in sl]
+    p_ids = np.array([pid for _, pid, _, sl in v7.CLUSTERS for _ in sl], dtype=np.int64)
+    cl_ids = np.array([k for k, (_, _, _, sl) in enumerate(v7.CLUSTERS) for _ in sl], dtype=np.int64)
+    costs = np.array([cb for _, _, cb, sl in v7.CLUSTERS for _ in sl], dtype=float)
+    ret1 = rng.normal(0.0002, 0.012, size=(T, N))
+    vol_rp = np.full((T, N), 0.012)
+    mask = np.ones((T, N), dtype=bool)
+    mask[:120] = False
+    s_ts = rng.normal(0.0, 0.8, size=(T, N))
+    s_xs = rng.normal(0.0, 0.8, size=(T, N))
+    spy_r = rng.normal(0.0003, 0.010, size=T)
+    d = {
+        'dates': dates, 'symbols': syms, 'cls_ids': p_ids, 'cluster_ids': cl_ids,
+        'cost_bps': costs, 'ret1': ret1, 'vol_rp': vol_rp, 'mask': mask, 'spy_r': spy_r,
+    }
+    for alloc in ('div_rp', 'erb'):
+        res = v7.sim_v7(d, s_ts, s_xs, mode='ts65_xs25_wc10', alloc=alloc, sy=2019)
+        assert np.isfinite(res['cost1']['sharpe'])
+        assert np.isfinite(res['cost2']['sharpe'])
+        assert set(res['class_attr'].keys()) == set(v7.ASSET_CLASSES)
+        assert set(res['cluster_attr'].keys()) == set(v7.CLUSTER_NAMES)
+        assert res['cost1']['mean_gross'] > 0.0
