@@ -23,12 +23,17 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V9_FiLM", "unified_120_v9_results.json", "2_FamB_FiLM_MacroAttn_1.6M", "1.80M"),
     ("V10_Ens3", "unified_120_v10_results.json", "7_Ens3Fam_V10_Master_45_45_10", "6.90M"),
     ("V10_GrandEns", "unified_120_v10_results.json", "10_GrandEns_V8_V9_V10_11M", "11.6M"),
+    ("V11_RegimeMoE", "unified_120_v11_results.json", "3_Fam3_RegimeMoE_FiLM", "3.07M"),
+    ("V11_Ens4", "unified_120_v11_results.json", "6_Ens4Fam_V11_Master_45_45", "11.2M"),
+    ("V11_BetaCap18", "unified_120_v11_results.json", "8_Ens4Fam_V11_BetaCap18", "11.2M"),
+    ("V11_MegaEns", "unified_120_v11_results.json", "9_MegaEns_V8_V11_18M", "18.0M+"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V11_MegaEns_18M", "unified_120_v11_results.json", "9_MegaEns_V8_V11_18M"),
+    ("V11_RegimeMoE_3.1M", "unified_120_v11_results.json", "3_Fam3_RegimeMoE_FiLM"),
     ("V10_GrandEns_11.6M", "unified_120_v10_results.json", "10_GrandEns_V8_V9_V10_11M"),
     ("V9_FiLM_MacroAttn_1.8M", "unified_120_v9_results.json", "2_FamB_FiLM_MacroAttn_1.6M"),
-    ("V10_Fam3_TriStatFiLM_1.9M", "unified_120_v10_results.json", "3_Fam3_TriStatFiLM_2.1M"),
 ]
 
 
@@ -106,6 +111,7 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     cost_monotone = all(r["sharpe_2x"] <= r["sharpe_1x"] + 1e-9 for r in evolution)
     v9 = by_stage["V9_FiLM"]
     grand = by_stage["V10_GrandEns"]
+    v11_mega = by_stage["V11_MegaEns"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -115,6 +121,9 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v10_grand_sharpe_gt_1_10": grand["sharpe_1x"] > 1.10,
         "v10_grand_psr_gt_0_99": (grand["psr_gt0"] or 0.0) > 0.99,
         "v10_grand_alpha_tstat_gt_2": (grand["alpha_tstat_ex_spy"] or 0.0) > 2.0,
+        "v11_mega_sharpe_gt_1_15": v11_mega["sharpe_1x"] > 1.15,
+        "v11_mega_psr_gt_0_999": (v11_mega["psr_gt0"] or 0.0) > 0.999,
+        "v11_mega_alpha_tstat_gt_2_3": (v11_mega["alpha_tstat_ex_spy"] or 0.0) > 2.3,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
