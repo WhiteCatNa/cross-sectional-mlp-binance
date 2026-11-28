@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v11_spatiotemporal as v11
 from roles.rsi_20261115.multi_asset import unified_120asset_v10_grand_flagship as v10
 from roles.rsi_20261115.multi_asset import unified_120asset_v9_macrofactor as v9
 from roles.rsi_20261115.multi_asset import unified_120asset_v8_flagship as v8
@@ -246,5 +247,57 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     md = mar.format_markdown_table(rep)
     assert "V9_FiLM" in md and "V10_GrandEns" in md
+
+
+def test_v11_spatiotemporal_odd_symmetry_and_sim():
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v11.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+    xo_m, xe_m = torch.randn(2, 120, 160), torch.randn(2, 120, 96)
+    xo_q, xe_q = torch.randn(2, 120, 6, 40), torch.randn(2, 120, 6, 24)
+    mods = [
+        v11.Fam1_TemporalFiLM_MacroAttn(),
+        v11.Fam2_TriStat_TempFiLM_Mixer(),
+        v11.Fam3_RegimeMoE_MacroFiLM(),
+        v11.Fam4_HierPillar_CrossAttn(),
+    ]
+    total_params = 0
+    with torch.no_grad():
+        for mod in mods:
+            mod.eval()
+            total_params += sum(p.numel() for p in mod.parameters())
+            ts_p, xs_p, wc_p = mod(xo_m, xe_m, xo_q, xe_q, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo_m, xe_m, -xo_q, xe_q, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+    assert total_params > 9_000_000
+
+    rng = np.random.default_rng(31)
+    T, N = 420, 120
+    dts = pd.bdate_range('2018-06-01', periods=T)
+    syms = [s for _, _, _, sl in v11.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v11.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v11.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v11.CLUSTERS for _ in sl]
+    rets = rng.normal(0.0001, 0.012, (T, N))
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rets, axis=0)), index=dts, columns=syms)
+    high_df = close_df * 1.006
+    low_df = close_df * 0.994
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v11.build_v11_tensors_from_ohlc(close_df, high_df, low_df, spy_s, syms, p_ids, cl_ids, costs)
+    assert d['X_odd'].shape == (T, N, 40) and d['X_even'].shape == (T, N, 24)
+    assert d['MS_odd'].shape == (T, N, 160) and d['MS_even'].shape == (T, N, 96)
+    assert d['Y_wc'].shape == (T, N, 5)
+    assert np.isfinite(d['MS_odd']).all() and np.isfinite(d['MS_even']).all()
+
+    r_std = v11.sim_v11(d, rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), adaptive_er=False)
+    r_adp = v11.sim_v11(d, rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), ema=(0.05, 0.14), adaptive_er=True)
+    for res in (r_std, r_adp):
+        c1 = res['cost1']
+        assert np.isfinite(c1['sharpe'])
+        assert isinstance(c1['boot_sr_ci95'], list) and len(c1['boot_sr_ci95']) == 2
+        assert 0.0 <= c1['psr_gt0'] <= 1.0
+
 
 
