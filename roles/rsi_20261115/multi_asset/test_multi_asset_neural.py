@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v10_grand_flagship as v10
 from roles.rsi_20261115.multi_asset import unified_120asset_v9_macrofactor as v9
 from roles.rsi_20261115.multi_asset import unified_120asset_v8_flagship as v8
 from roles.rsi_20261115.multi_asset import unified_120asset_v7_ultimate as v7
@@ -172,4 +173,48 @@ def test_v9_architectures_exact_odd_symmetry_and_sim():
     assert np.isfinite(res['cost1']['sharpe'])
     assert set(res['cluster_attr'].keys()) == set(v9.CLUSTER_NAMES)
     assert res['cost1']['mean_gross'] > 0.0
+
+
+def test_v10_architectures_exact_odd_symmetry_and_audit():
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v10.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+    xo, xe = torch.randn(2, 120, 128), torch.randn(2, 120, 48)
+    mods = [
+        v10.Fam1_DeepFiLM_MacroAttn(128, 48, 224, 8, 9, 6, 0.33, 4),
+        v10.Fam2_PerceiverMacroNet(128, 48, 240, 8, 9, 6, 0.33, 4),
+        v10.Fam3_TriStat_FiLM_Mixer(128, 48, 224, 9, 0.33, 4),
+    ]
+    total_params = 0
+    with torch.no_grad():
+        for mod in mods:
+            mod.eval()
+            total_params += sum(p.numel() for p in mod.parameters())
+            ts_p, xs_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n = mod(-xo, xe, mk, cl_t)
+            assert max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max())) < 1e-5
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all()
+    assert total_params > 6_500_000
+
+    rng = np.random.default_rng(29)
+    T, N = 400, 120
+    d = {
+        'dates': pd.bdate_range('2018-06-01', periods=T),
+        'symbols': [s for _, _, _, sl in v10.CLUSTERS for s in sl],
+        'cls_ids': np.array([pid for _, pid, _, sl in v10.CLUSTERS for _ in sl], np.int64),
+        'cluster_ids': np.array([k for k, (_, _, _, sl) in enumerate(v10.CLUSTERS) for _ in sl], np.int64),
+        'cost_bps': np.array([cb for _, _, cb, sl in v10.CLUSTERS for _ in sl], float),
+        'ret1': rng.normal(0.0001, 0.012, (T, N)),
+        'vol_rp': np.full((T, N), 0.012),
+        'mask': np.ones((T, N), bool),
+        'spy_r': rng.normal(0.0002, 0.01, T),
+    }
+    d['mask'][:120] = False
+    res = v10.sim_v10(d, rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), ema=(0.05, 0.10), beta_cap=0.20)
+    c1 = res['cost1']
+    assert np.isfinite(c1['sharpe'])
+    assert '2019' in c1['yearly_sharpe']
+    assert isinstance(c1['boot_sr_ci95'], list) and len(c1['boot_sr_ci95']) == 2
+    assert 0.0 <= c1['psr_gt0'] <= 1.0
+    assert np.isfinite(c1['alpha_tstat_ex_spy'])
 
