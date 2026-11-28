@@ -218,3 +218,33 @@ def test_v10_architectures_exact_odd_symmetry_and_audit():
     assert 0.0 <= c1['psr_gt0'] <= 1.0
     assert np.isfinite(c1['alpha_tstat_ex_spy'])
 
+
+def test_multi_asset_report_audit_and_exports(tmp_path):
+    from pathlib import Path
+    import csv
+    import json
+    import roles.rsi_20261115.multi_asset.multi_asset_report as mar
+
+    runs_dir = Path("roles/rsi_20261115/runs")
+    rep = mar.build_flagship_report(runs_dir)
+    assert len(rep["evolution"]) == 9
+    assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
+    assert len(rep["flagship_portfolios"]) == 3
+
+    out_json = tmp_path / "summary.json"
+    out_csv = tmp_path / "portfolio.csv"
+    mar.export_report(rep, out_json, out_csv)
+    assert out_json.exists() and out_csv.exists()
+
+    parsed = json.loads(out_json.read_text(encoding="utf-8"))
+    assert parsed["audit_checks"] == rep["audit_checks"]
+
+    with out_csv.open(encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 60
+    assert {r["side"] for r in rows} == {"LONG", "SHORT"}
+
+    md = mar.format_markdown_table(rep)
+    assert "V9_FiLM" in md and "V10_GrandEns" in md
+
+

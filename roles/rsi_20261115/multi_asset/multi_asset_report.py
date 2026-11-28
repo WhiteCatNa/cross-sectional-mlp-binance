@@ -1,0 +1,182 @@
+"""Reproducible Multi-Asset Evolution Audit & Latest Flagship Portfolio Exporter.
+
+Reads verified OOS benchmark JSON artifacts (V2-V10) under ``roles/rsi_20261115/runs/``,
+runs quantitative integrity audits, summarizes the cross-version progression, and
+exports consolidated JSON summary + flat CSV portfolio snapshots for production review.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
+    ("V2_Struct", "unified_98_v2_results.json", "1_Struct_Global98_RN", "0 (Rule)"),
+    ("V3_Biased", "unified_98_v3_results.json", "3_V3_Neural_MacroTrend_98", "12K"),
+    ("V4_OddSym", "unified_98_v4_results.json", "4_V4_OddSym_Neural_TS65_XS35", "12K"),
+    ("V6_162A", "unified_162_v6_results.json", "4_Ens3Fam_NoCov_TS65", "5.3M"),
+    ("V7_GlobalRN", "unified_120_v7_results.json", "8_Ens3Arch_Global120_RN", "5.35M"),
+    ("V8_ClustMix", "unified_120_v8_results.json", "2_Fam2_ClusterMixer_850K", "1.11M"),
+    ("V9_FiLM", "unified_120_v9_results.json", "2_FamB_FiLM_MacroAttn_1.6M", "1.80M"),
+    ("V10_Ens3", "unified_120_v10_results.json", "7_Ens3Fam_V10_Master_45_45_10", "6.90M"),
+    ("V10_GrandEns", "unified_120_v10_results.json", "10_GrandEns_V8_V9_V10_11M", "11.6M"),
+]
+
+FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V10_GrandEns_11.6M", "unified_120_v10_results.json", "10_GrandEns_V8_V9_V10_11M"),
+    ("V9_FiLM_MacroAttn_1.8M", "unified_120_v9_results.json", "2_FamB_FiLM_MacroAttn_1.6M"),
+    ("V10_Fam3_TriStatFiLM_1.9M", "unified_120_v10_results.json", "3_Fam3_TriStatFiLM_2.1M"),
+]
+
+
+def _load_json_cached(runs_dir: Path, cache: dict[str, dict[str, Any]], file_name: str) -> dict[str, Any]:
+    if file_name not in cache:
+        cache[file_name] = json.loads((runs_dir / file_name).read_text(encoding="utf-8"))
+    return cache[file_name]
+
+
+def _extract_row(stage: str, file_name: str, model_key: str, params_label: str, doc: dict[str, Any]) -> dict[str, Any]:
+    model = doc["models"][model_key]
+    c1 = model["cost1"]
+    c2 = model["cost2"]
+    sub = {k: float(v["sharpe"]) for k, v in c1.get("subwindows", {}).items()}
+    yearly = {k: float(v["sharpe"]) for k, v in c1.get("yearly_sharpe", {}).items()}
+    return {
+        "stage": stage,
+        "source_file": file_name,
+        "model_key": model_key,
+        "params_label": params_label,
+        "n_assets": int(doc.get("n_assets", 0)),
+        "sharpe_1x": float(c1["sharpe"]),
+        "sharpe_2x": float(c2["sharpe"]),
+        "alpha_sharpe_ex_spy": float(c1["alpha_sharpe_ex_spy"]) if c1.get("alpha_sharpe_ex_spy") is not None else None,
+        "alpha_tstat_ex_spy": float(c1["alpha_tstat_ex_spy"]) if c1.get("alpha_tstat_ex_spy") is not None else None,
+        "beta_spy": float(c1["beta_spy"]) if c1.get("beta_spy") is not None else None,
+        "ann_ret_pct": float(c1["ann_ret_pct"]),
+        "tot_ret_pct": float(c1["tot_ret_pct"]),
+        "mdd_pct": float(c1["mdd_pct"]),
+        "calmar": float(c1["calmar"]),
+        "ann_to_x": float(c1["ann_to_x"]),
+        "win_mo_pct": float(c1["win_mo_pct"]),
+        "psr_gt0": float(c1["psr_gt0"]) if c1.get("psr_gt0") is not None else None,
+        "boot_sr_ci95": [float(x) for x in c1["boot_sr_ci95"]] if c1.get("boot_sr_ci95") is not None else None,
+        "subwindows": sub,
+        "yearly_sharpe": yearly,
+        "class_attr": model.get("class_attr", {}),
+        "cluster_attr": model.get("cluster_attr", {}),
+    }
+
+
+def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
+    """Build consolidated evolution metrics, flagship portfolios, and integrity audit checks."""
+    cache: dict[str, dict[str, Any]] = {}
+    evolution: list[dict[str, Any]] = []
+    for stage, file_name, model_key, params_label in EVOLUTION_SPECS:
+        doc = _load_json_cached(runs_dir, cache, file_name)
+        evolution.append(_extract_row(stage, file_name, model_key, params_label, doc))
+
+    by_stage = {row["stage"]: row for row in evolution}
+    flagship_portfolios: dict[str, dict[str, Any]] = {}
+    max_abs_weight = 0.0
+    for label, file_name, model_key in FLAGSHIP_CANDIDATES:
+        doc = _load_json_cached(runs_dir, cache, file_name)
+        model = doc["models"][model_key]
+        longs = list(model.get("top_longs", []))
+        shorts = list(model.get("top_shorts", []))
+        for _, _, w in longs + shorts:
+            max_abs_weight = max(max_abs_weight, abs(float(w)))
+        flagship_portfolios[label] = {
+            "source_file": file_name,
+            "model_key": model_key,
+            "latest_date": model.get("latest_date"),
+            "sharpe_1x": float(model["cost1"]["sharpe"]),
+            "sharpe_2x": float(model["cost2"]["sharpe"]),
+            "alpha_sharpe_ex_spy": float(model["cost1"]["alpha_sharpe_ex_spy"]),
+            "top_longs": longs,
+            "top_shorts": shorts,
+        }
+
+    all_finite = all(
+        math.isfinite(r["sharpe_1x"]) and math.isfinite(r["sharpe_2x"]) and math.isfinite(r["ann_ret_pct"])
+        for r in evolution
+    )
+    cost_monotone = all(r["sharpe_2x"] <= r["sharpe_1x"] + 1e-9 for r in evolution)
+    v9 = by_stage["V9_FiLM"]
+    grand = by_stage["V10_GrandEns"]
+
+    audit_checks = {
+        "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
+        "all_metrics_finite": all_finite,
+        "cost_2x_not_exceed_1x": cost_monotone,
+        "v9_film_sharpe_gt_1_10": v9["sharpe_1x"] > 1.10,
+        "v10_grand_sharpe_gt_1_10": grand["sharpe_1x"] > 1.10,
+        "v10_grand_psr_gt_0_99": (grand["psr_gt0"] or 0.0) > 0.99,
+        "v10_grand_alpha_tstat_gt_2": (grand["alpha_tstat_ex_spy"] or 0.0) > 2.0,
+        "flagship_weights_capped": max_abs_weight <= 0.056,
+    }
+
+    return {
+        "evolution": evolution,
+        "flagship_portfolios": flagship_portfolios,
+        "audit_checks": audit_checks,
+    }
+
+
+def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None:
+    """Write consolidated summary JSON and flat top-holdings CSV for flagship models."""
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    with out_csv.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["model", "as_of_date", "side", "rank", "ticker", "cluster", "weight"])
+        for model_name, pdata in report["flagship_portfolios"].items():
+            as_of = pdata.get("latest_date") or ""
+            for side, key in (("LONG", "top_longs"), ("SHORT", "top_shorts")):
+                for idx, (ticker, cluster, weight) in enumerate(pdata[key], start=1):
+                    writer.writerow([model_name, as_of, side, idx, ticker, cluster, f"{float(weight):+.4f}"])
+
+
+def format_markdown_table(report: dict[str, Any]) -> str:
+    """Format the V2-V10 evolution summary into a Markdown table."""
+    lines = [
+        "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for r in report["evolution"]:
+        asr = f"{r['alpha_sharpe_ex_spy']:+.3f}" if r["alpha_sharpe_ex_spy"] is not None else "N/A"
+        beta = f"{r['beta_spy']:+.3f}" if r["beta_spy"] is not None else "N/A"
+        bear = r["subwindows"].get("2022_Bear")
+        bear_s = f"{bear:+.3f}" if bear is not None else "N/A"
+        lines.append(
+            f"| {r['stage']} | {r['params_label']} | {r['n_assets']} | "
+            f"{r['sharpe_1x']:+.3f} | {r['sharpe_2x']:+.3f} | {asr} | {beta} | "
+            f"{r['ann_ret_pct']:+.2f}% | {r['tot_ret_pct']:+.2f}% | {r['mdd_pct']:.2f}% | "
+            f"{r['calmar']:.3f} | {r['ann_to_x']:.2f}x | {bear_s} |"
+        )
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V10 audit summary & portfolio CSV.")
+    parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
+    parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
+    parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))
+    parser.add_argument("--print-table", action="store_true")
+    args = parser.parse_args()
+
+    report = build_flagship_report(args.runs_dir)
+    export_report(report, args.out_json, args.out_csv)
+    if args.print_table:
+        print(format_markdown_table(report))
+        print("\nAudit checks:", json.dumps(report["audit_checks"]))
+    print(f"Exported summary JSON -> {args.out_json}")
+    print(f"Exported latest portfolio CSV -> {args.out_csv}")
+
+
+if __name__ == "__main__":
+    main()
