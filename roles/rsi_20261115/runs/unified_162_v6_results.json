@@ -1,0 +1,2000 @@
+{
+  "elapsed_sec": 2498.6,
+  "gpu": "NVIDIA L4",
+  "total_params": 1910636,
+  "families": {
+    "FamA": {
+      "params": 1388541,
+      "elapsed_sec": 214.7
+    },
+    "FamB": {
+      "params": 277683,
+      "elapsed_sec": 758.46
+    },
+    "FamC": {
+      "params": 244412,
+      "elapsed_sec": 1501.83
+    }
+  },
+  "n_assets": 168,
+  "class_counts": {
+    "global_futures": 32,
+    "us_equities": 76,
+    "global_etfs": 36,
+    "crypto_majors": 24
+  },
+  "best_model": "4_Ens3Fam_NoCov_TS65",
+  "date_range": [
+    "2014-11-28",
+    "2026-11-27"
+  ],
+  "models": {
+    "0_Struct_162_CovOpt": {
+      "cost1": {
+        "sharpe": -0.2152,
+        "alpha_sharpe_ex_spy": -0.2609,
+        "beta_spy": 0.014,
+        "ann_ret_pct": -1.29,
+        "tot_ret_pct": -9.73,
+        "mdd_pct": -14.42,
+        "calmar": -0.089,
+        "ann_to_x": 23.16,
+        "mean_gross": 2.376,
+        "mean_net": 0.1194,
+        "win_mo_pct": 44.2,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.387,
+            "ret_pct": -6.48
+          },
+          "2022_Bear": {
+            "sharpe": -0.29,
+            "ret_pct": -2.04
+          },
+          "2023_2024": {
+            "sharpe": -0.179,
+            "ret_pct": -1.96
+          },
+          "2025_2026": {
+            "sharpe": 0.077,
+            "ret_pct": 0.5
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.3971,
+        "alpha_sharpe_ex_spy": -0.4432,
+        "beta_spy": 0.015,
+        "ann_ret_pct": -2.25,
+        "tot_ret_pct": -16.45,
+        "mdd_pct": -18.48,
+        "calmar": -0.122,
+        "ann_to_x": 23.16,
+        "mean_gross": 2.376,
+        "mean_net": 0.1194,
+        "win_mo_pct": 44.2,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.565,
+            "ret_pct": -9.14
+          },
+          "2022_Bear": {
+            "sharpe": -0.449,
+            "ret_pct": -3.03
+          },
+          "2023_2024": {
+            "sharpe": -0.384,
+            "ret_pct": -3.91
+          },
+          "2025_2026": {
+            "sharpe": -0.106,
+            "ret_pct": -1.3
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -1.71,
+          "sharpe_contrib": -0.072
+        },
+        "us_equities": {
+          "tot_ret_pct": -12.55,
+          "sharpe_contrib": -0.368
+        },
+        "global_etfs": {
+          "tot_ret_pct": 11.74,
+          "sharpe_contrib": 0.402
+        },
+        "crypto_majors": {
+          "tot_ret_pct": -6.59,
+          "sharpe_contrib": -0.269
+        }
+      },
+      "top_longs": [
+        [
+          "SHY",
+          "global_etfs",
+          0.0975
+        ],
+        [
+          "6J=F",
+          "global_futures",
+          0.0748
+        ],
+        [
+          "USMV",
+          "global_etfs",
+          0.0565
+        ],
+        [
+          "QUAL",
+          "global_etfs",
+          0.0435
+        ],
+        [
+          "XLB",
+          "global_etfs",
+          0.0362
+        ],
+        [
+          "XLF",
+          "global_etfs",
+          0.0326
+        ],
+        [
+          "ZS=F",
+          "global_futures",
+          0.0259
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0256
+        ],
+        [
+          "SPY",
+          "global_etfs",
+          0.0237
+        ],
+        [
+          "XLP",
+          "global_etfs",
+          0.0215
+        ]
+      ],
+      "top_shorts": [
+        [
+          "ZT=F",
+          "global_futures",
+          -0.1013
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0969
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          -0.0864
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0815
+        ],
+        [
+          "6S=F",
+          "global_futures",
+          -0.0813
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0614
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          -0.0575
+        ],
+        [
+          "6A=F",
+          "global_futures",
+          -0.0443
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          -0.0442
+        ],
+        [
+          "LQD",
+          "global_etfs",
+          -0.0394
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "1_FamA_CrossTrans_1.3M": {
+      "cost1": {
+        "sharpe": 0.0759,
+        "alpha_sharpe_ex_spy": -0.068,
+        "beta_spy": 0.042,
+        "ann_ret_pct": 0.25,
+        "tot_ret_pct": 2.02,
+        "mdd_pct": -13.09,
+        "calmar": 0.019,
+        "ann_to_x": 25.69,
+        "mean_gross": 2.357,
+        "mean_net": 0.0171,
+        "win_mo_pct": 52.6,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.399,
+            "ret_pct": -5.95
+          },
+          "2022_Bear": {
+            "sharpe": 2.339,
+            "ret_pct": 12.13
+          },
+          "2023_2024": {
+            "sharpe": -0.084,
+            "ret_pct": -1.1
+          },
+          "2025_2026": {
+            "sharpe": -0.205,
+            "ret_pct": -2.18
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.143,
+        "alpha_sharpe_ex_spy": -0.2901,
+        "beta_spy": 0.042,
+        "ann_ret_pct": -0.83,
+        "tot_ret_pct": -6.38,
+        "mdd_pct": -14.24,
+        "calmar": -0.058,
+        "ann_to_x": 25.69,
+        "mean_gross": 2.357,
+        "mean_net": 0.0171,
+        "win_mo_pct": 50.5,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.601,
+            "ret_pct": -8.66
+          },
+          "2022_Bear": {
+            "sharpe": 2.138,
+            "ret_pct": 11.02
+          },
+          "2023_2024": {
+            "sharpe": -0.329,
+            "ret_pct": -3.54
+          },
+          "2025_2026": {
+            "sharpe": -0.431,
+            "ret_pct": -4.28
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 20.87,
+          "sharpe_contrib": 0.77
+        },
+        "us_equities": {
+          "tot_ret_pct": -24.98,
+          "sharpe_contrib": -0.6
+        },
+        "global_etfs": {
+          "tot_ret_pct": 3.14,
+          "sharpe_contrib": 0.09
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 3.94,
+          "sharpe_contrib": 0.164
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.1006
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.1006
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.1006
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.084
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.056
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0518
+        ],
+        [
+          "YM=F",
+          "global_futures",
+          0.0426
+        ],
+        [
+          "ES=F",
+          "global_futures",
+          0.0362
+        ],
+        [
+          "RTY=F",
+          "global_futures",
+          0.0333
+        ],
+        [
+          "KO",
+          "us_equities",
+          0.0331
+        ]
+      ],
+      "top_shorts": [
+        [
+          "ZN=F",
+          "global_futures",
+          -0.1
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.1
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.1
+        ],
+        [
+          "6J=F",
+          "global_futures",
+          -0.0849
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0633
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0436
+        ],
+        [
+          "XLU",
+          "global_etfs",
+          -0.0343
+        ],
+        [
+          "XLY",
+          "global_etfs",
+          -0.0239
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0202
+        ],
+        [
+          "CC=F",
+          "global_futures",
+          -0.0201
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "2_FamB_TimeMixer_480K": {
+      "cost1": {
+        "sharpe": 0.2454,
+        "alpha_sharpe_ex_spy": 0.0933,
+        "beta_spy": 0.048,
+        "ann_ret_pct": 1.17,
+        "tot_ret_pct": 9.63,
+        "mdd_pct": -12.67,
+        "calmar": 0.093,
+        "ann_to_x": 33.79,
+        "mean_gross": 2.352,
+        "mean_net": 0.1753,
+        "win_mo_pct": 51.6,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.006,
+            "ret_pct": -0.54
+          },
+          "2022_Bear": {
+            "sharpe": 2.116,
+            "ret_pct": 13.51
+          },
+          "2023_2024": {
+            "sharpe": -0.365,
+            "ret_pct": -4.19
+          },
+          "2025_2026": {
+            "sharpe": 0.183,
+            "ret_pct": 1.35
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.0238,
+        "alpha_sharpe_ex_spy": -0.1801,
+        "beta_spy": 0.048,
+        "ann_ret_pct": -0.27,
+        "tot_ret_pct": -2.1,
+        "mdd_pct": -13.55,
+        "calmar": -0.02,
+        "ann_to_x": 33.79,
+        "mean_gross": 2.352,
+        "mean_net": 0.1753,
+        "win_mo_pct": 49.5,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.234,
+            "ret_pct": -4.21
+          },
+          "2022_Bear": {
+            "sharpe": 1.908,
+            "ret_pct": 12.08
+          },
+          "2023_2024": {
+            "sharpe": -0.645,
+            "ret_pct": -7.07
+          },
+          "2025_2026": {
+            "sharpe": -0.204,
+            "ret_pct": -1.87
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 16.27,
+          "sharpe_contrib": 0.631
+        },
+        "us_equities": {
+          "tot_ret_pct": -30.78,
+          "sharpe_contrib": -0.789
+        },
+        "global_etfs": {
+          "tot_ret_pct": 9.18,
+          "sharpe_contrib": 0.259
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 15.63,
+          "sharpe_contrib": 0.615
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.1031
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.1031
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.1021
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.1021
+        ],
+        [
+          "6S=F",
+          "global_futures",
+          0.0652
+        ],
+        [
+          "LQD",
+          "global_etfs",
+          0.0579
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0504
+        ],
+        [
+          "IEF",
+          "global_etfs",
+          0.0414
+        ],
+        [
+          "CT=F",
+          "global_futures",
+          0.0412
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0354
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.1021
+        ],
+        [
+          "ZM=F",
+          "global_futures",
+          -0.0522
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.052
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0429
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0424
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0359
+        ],
+        [
+          "RTX",
+          "us_equities",
+          -0.0312
+        ],
+        [
+          "SB=F",
+          "global_futures",
+          -0.0243
+        ],
+        [
+          "EWJ",
+          "global_etfs",
+          -0.0229
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0211
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "3_FamC_TabM_k16_420K": {
+      "cost1": {
+        "sharpe": 0.2679,
+        "alpha_sharpe_ex_spy": 0.1275,
+        "beta_spy": 0.044,
+        "ann_ret_pct": 1.26,
+        "tot_ret_pct": 10.4,
+        "mdd_pct": -13.94,
+        "calmar": 0.091,
+        "ann_to_x": 26.52,
+        "mean_gross": 2.349,
+        "mean_net": 0.1696,
+        "win_mo_pct": 54.7,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.141,
+            "ret_pct": 1.84
+          },
+          "2022_Bear": {
+            "sharpe": 1.757,
+            "ret_pct": 9.0
+          },
+          "2023_2024": {
+            "sharpe": -0.029,
+            "ret_pct": -0.61
+          },
+          "2025_2026": {
+            "sharpe": 0.031,
+            "ret_pct": 0.07
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": 0.0504,
+        "alpha_sharpe_ex_spy": -0.0931,
+        "beta_spy": 0.044,
+        "ann_ret_pct": 0.13,
+        "tot_ret_pct": 1.01,
+        "mdd_pct": -15.0,
+        "calmar": 0.008,
+        "ann_to_x": 26.52,
+        "mean_gross": 2.349,
+        "mean_net": 0.1696,
+        "win_mo_pct": 53.7,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.07,
+            "ret_pct": -1.53
+          },
+          "2022_Bear": {
+            "sharpe": 1.581,
+            "ret_pct": 8.04
+          },
+          "2023_2024": {
+            "sharpe": -0.272,
+            "ret_pct": -3.2
+          },
+          "2025_2026": {
+            "sharpe": -0.191,
+            "ret_pct": -1.93
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 15.03,
+          "sharpe_contrib": 0.487
+        },
+        "us_equities": {
+          "tot_ret_pct": -25.63,
+          "sharpe_contrib": -0.568
+        },
+        "global_etfs": {
+          "tot_ret_pct": 8.43,
+          "sharpe_contrib": 0.242
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 13.13,
+          "sharpe_contrib": 0.503
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.1027
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.1027
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0802
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.0765
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.071
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          0.0613
+        ],
+        [
+          "ZL=F",
+          "global_futures",
+          0.0558
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0422
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0326
+        ],
+        [
+          "ETH-USD",
+          "crypto_majors",
+          0.031
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.1027
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0555
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0513
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0418
+        ],
+        [
+          "ZW=F",
+          "global_futures",
+          -0.0382
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0311
+        ],
+        [
+          "XLM-USD",
+          "crypto_majors",
+          -0.0299
+        ],
+        [
+          "IBM",
+          "us_equities",
+          -0.0299
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0226
+        ],
+        [
+          "BNB-USD",
+          "crypto_majors",
+          -0.0212
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "4_Ens3Fam_NoCov_TS65": {
+      "cost1": {
+        "sharpe": 0.6137,
+        "alpha_sharpe_ex_spy": 0.0584,
+        "beta_spy": 0.333,
+        "ann_ret_pct": 5.72,
+        "tot_ret_pct": 55.13,
+        "mdd_pct": -17.73,
+        "calmar": 0.323,
+        "ann_to_x": 9.55,
+        "mean_gross": 1.317,
+        "mean_net": 0.5121,
+        "win_mo_pct": 56.8,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.687,
+            "ret_pct": 22.03
+          },
+          "2022_Bear": {
+            "sharpe": 0.417,
+            "ret_pct": 3.5
+          },
+          "2023_2024": {
+            "sharpe": 0.496,
+            "ret_pct": 8.1
+          },
+          "2025_2026": {
+            "sharpe": 0.698,
+            "ret_pct": 13.61
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": 0.5739,
+        "alpha_sharpe_ex_spy": 0.006,
+        "beta_spy": 0.333,
+        "ann_ret_pct": 5.31,
+        "tot_ret_pct": 50.41,
+        "mdd_pct": -17.78,
+        "calmar": 0.299,
+        "ann_to_x": 9.55,
+        "mean_gross": 1.317,
+        "mean_net": 0.5121,
+        "win_mo_pct": 56.8,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.649,
+            "ret_pct": 20.58
+          },
+          "2022_Bear": {
+            "sharpe": 0.376,
+            "ret_pct": 3.11
+          },
+          "2023_2024": {
+            "sharpe": 0.447,
+            "ret_pct": 7.18
+          },
+          "2025_2026": {
+            "sharpe": 0.665,
+            "ret_pct": 12.88
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 10.76,
+          "sharpe_contrib": 0.583
+        },
+        "us_equities": {
+          "tot_ret_pct": 16.67,
+          "sharpe_contrib": 0.551
+        },
+        "global_etfs": {
+          "tot_ret_pct": 20.4,
+          "sharpe_contrib": 0.588
+        },
+        "crypto_majors": {
+          "tot_ret_pct": -0.07,
+          "sharpe_contrib": -0.003
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.0552
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.0491
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.0332
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0331
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.0318
+        ],
+        [
+          "ZL=F",
+          "global_futures",
+          0.0233
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0226
+        ],
+        [
+          "RTY=F",
+          "global_futures",
+          0.0216
+        ],
+        [
+          "YM=F",
+          "global_futures",
+          0.0214
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0191
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.0551
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0439
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0411
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0378
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0325
+        ],
+        [
+          "TLT",
+          "global_etfs",
+          -0.0171
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.014
+        ],
+        [
+          "IEF",
+          "global_etfs",
+          -0.0129
+        ],
+        [
+          "ZM=F",
+          "global_futures",
+          -0.0122
+        ],
+        [
+          "6S=F",
+          "global_futures",
+          -0.011
+        ]
+      ],
+      "latest_date": "2026-11-27",
+      "monthly_rets_1x": {
+        "2019-01": 0.41,
+        "2019-02": 1.32,
+        "2019-03": -0.02,
+        "2019-04": -0.54,
+        "2019-05": -6.56,
+        "2019-06": 5.27,
+        "2019-07": 2.93,
+        "2019-08": -3.36,
+        "2019-09": 0.93,
+        "2019-10": 1.27,
+        "2019-11": 2.46,
+        "2019-12": 2.63,
+        "2020-01": -0.04,
+        "2020-02": -5.58,
+        "2020-03": -5.72,
+        "2020-04": 2.21,
+        "2020-05": 1.2,
+        "2020-06": -0.14,
+        "2020-07": 1.66,
+        "2020-08": -2.27,
+        "2020-09": -0.31,
+        "2020-10": -0.96,
+        "2020-11": 6.82,
+        "2020-12": 1.5,
+        "2021-01": -1.13,
+        "2021-02": 1.14,
+        "2021-03": 2.71,
+        "2021-04": 1.43,
+        "2021-05": 2.42,
+        "2021-06": -0.11,
+        "2021-07": 1.14,
+        "2021-08": 2.36,
+        "2021-09": -3.34,
+        "2021-10": 4.48,
+        "2021-11": -1.39,
+        "2021-12": 6.78,
+        "2022-01": -1.1,
+        "2022-02": -1.24,
+        "2022-03": 3.11,
+        "2022-04": -3.32,
+        "2022-05": -1.57,
+        "2022-06": 0.96,
+        "2022-07": 0.14,
+        "2022-08": 2.51,
+        "2022-09": 4.25,
+        "2022-10": -0.68,
+        "2022-11": -1.23,
+        "2022-12": 1.89,
+        "2023-01": -5.23,
+        "2023-02": -0.5,
+        "2023-03": 0.68,
+        "2023-04": 1.35,
+        "2023-05": -2.53,
+        "2023-06": 3.95,
+        "2023-07": 2.82,
+        "2023-08": -2.49,
+        "2023-09": -3.87,
+        "2023-10": -4.11,
+        "2023-11": 1.04,
+        "2023-12": -0.14,
+        "2024-01": 1.42,
+        "2024-02": -0.08,
+        "2024-03": 4.38,
+        "2024-04": -1.59,
+        "2024-05": 2.47,
+        "2024-06": 1.75,
+        "2024-07": 2.95,
+        "2024-08": 0.13,
+        "2024-09": 1.96,
+        "2024-10": -1.74,
+        "2024-11": 9.27,
+        "2024-12": -2.89,
+        "2025-01": 2.66,
+        "2025-02": 1.34,
+        "2025-03": -3.28,
+        "2025-04": -1.99,
+        "2025-05": 1.66,
+        "2025-06": 1.45,
+        "2025-07": 0.3,
+        "2025-08": 2.66,
+        "2025-09": 3.8,
+        "2025-10": -0.73,
+        "2025-11": -0.14,
+        "2025-12": -0.11,
+        "2026-01": 2.39,
+        "2026-02": -0.73,
+        "2026-03": -2.9,
+        "2026-04": 4.0,
+        "2026-05": 1.73,
+        "2026-06": 2.05,
+        "2026-07": 2.27,
+        "2026-08": 1.43,
+        "2026-09": -6.19,
+        "2026-10": 1.85,
+        "2026-11": -0.05
+      }
+    },
+    "5_Ens3Fam_CovOpt_TS65": {
+      "cost1": {
+        "sharpe": 0.1727,
+        "alpha_sharpe_ex_spy": 0.0262,
+        "beta_spy": 0.044,
+        "ann_ret_pct": 0.74,
+        "tot_ret_pct": 6.02,
+        "mdd_pct": -12.79,
+        "calmar": 0.058,
+        "ann_to_x": 26.41,
+        "mean_gross": 2.353,
+        "mean_net": 0.1134,
+        "win_mo_pct": 51.6,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.185,
+            "ret_pct": -3.07
+          },
+          "2022_Bear": {
+            "sharpe": 2.355,
+            "ret_pct": 13.01
+          },
+          "2023_2024": {
+            "sharpe": -0.219,
+            "ret_pct": -2.54
+          },
+          "2025_2026": {
+            "sharpe": -0.055,
+            "ret_pct": -0.7
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.0513,
+        "alpha_sharpe_ex_spy": -0.2011,
+        "beta_spy": 0.044,
+        "ann_ret_pct": -0.38,
+        "tot_ret_pct": -2.99,
+        "mdd_pct": -14.2,
+        "calmar": -0.027,
+        "ann_to_x": 26.41,
+        "mean_gross": 2.353,
+        "mean_net": 0.1134,
+        "win_mo_pct": 50.5,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.398,
+            "ret_pct": -6.1
+          },
+          "2022_Bear": {
+            "sharpe": 2.166,
+            "ret_pct": 11.89
+          },
+          "2023_2024": {
+            "sharpe": -0.463,
+            "ret_pct": -5.01
+          },
+          "2025_2026": {
+            "sharpe": -0.293,
+            "ret_pct": -2.8
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 15.58,
+          "sharpe_contrib": 0.604
+        },
+        "us_equities": {
+          "tot_ret_pct": -26.68,
+          "sharpe_contrib": -0.637
+        },
+        "global_etfs": {
+          "tot_ret_pct": 9.13,
+          "sharpe_contrib": 0.25
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 8.82,
+          "sharpe_contrib": 0.364
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.0995
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.0979
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.0979
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.0961
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.068
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0411
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          0.0391
+        ],
+        [
+          "LQD",
+          "global_etfs",
+          0.0364
+        ],
+        [
+          "ZL=F",
+          "global_futures",
+          0.0322
+        ],
+        [
+          "CT=F",
+          "global_futures",
+          0.0294
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.0963
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.093
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0917
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0893
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0656
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0416
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0337
+        ],
+        [
+          "ZW=F",
+          "global_futures",
+          -0.0263
+        ],
+        [
+          "ZM=F",
+          "global_futures",
+          -0.0234
+        ],
+        [
+          "IBM",
+          "us_equities",
+          -0.0217
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "6_Ens3Fam_CovOpt_3Sleeve": {
+      "cost1": {
+        "sharpe": 0.299,
+        "alpha_sharpe_ex_spy": 0.1763,
+        "beta_spy": 0.037,
+        "ann_ret_pct": 1.38,
+        "tot_ret_pct": 11.43,
+        "mdd_pct": -11.76,
+        "calmar": 0.117,
+        "ann_to_x": 26.36,
+        "mean_gross": 2.356,
+        "mean_net": 0.1402,
+        "win_mo_pct": 53.7,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.011,
+            "ret_pct": -0.19
+          },
+          "2022_Bear": {
+            "sharpe": 2.331,
+            "ret_pct": 13.28
+          },
+          "2023_2024": {
+            "sharpe": 0.003,
+            "ret_pct": -0.24
+          },
+          "2025_2026": {
+            "sharpe": -0.111,
+            "ret_pct": -1.21
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": 0.0748,
+        "alpha_sharpe_ex_spy": -0.0502,
+        "beta_spy": 0.037,
+        "ann_ret_pct": 0.25,
+        "tot_ret_pct": 1.99,
+        "mdd_pct": -12.55,
+        "calmar": 0.02,
+        "ann_to_x": 26.36,
+        "mean_gross": 2.356,
+        "mean_net": 0.1402,
+        "win_mo_pct": 52.6,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.205,
+            "ret_pct": -3.3
+          },
+          "2022_Bear": {
+            "sharpe": 2.143,
+            "ret_pct": 12.13
+          },
+          "2023_2024": {
+            "sharpe": -0.243,
+            "ret_pct": -2.77
+          },
+          "2025_2026": {
+            "sharpe": -0.345,
+            "ret_pct": -3.27
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 19.43,
+          "sharpe_contrib": 0.709
+        },
+        "us_equities": {
+          "tot_ret_pct": -27.89,
+          "sharpe_contrib": -0.644
+        },
+        "global_etfs": {
+          "tot_ret_pct": 10.12,
+          "sharpe_contrib": 0.285
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 10.15,
+          "sharpe_contrib": 0.4
+        }
+      },
+      "top_longs": [
+        [
+          "SHY",
+          "global_etfs",
+          0.0986
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.0986
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.0986
+        ],
+        [
+          "6A=F",
+          "global_futures",
+          0.0957
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0646
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0401
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          0.0393
+        ],
+        [
+          "ZL=F",
+          "global_futures",
+          0.0351
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0293
+        ],
+        [
+          "YM=F",
+          "global_futures",
+          0.0291
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.0957
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0934
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0932
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0907
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0675
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0434
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0335
+        ],
+        [
+          "ZW=F",
+          "global_futures",
+          -0.0254
+        ],
+        [
+          "ZM=F",
+          "global_futures",
+          -0.0236
+        ],
+        [
+          "SB=F",
+          "global_futures",
+          -0.0201
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "7_Ens3Fam_CovOpt_GlobalRN": {
+      "cost1": {
+        "sharpe": -0.2236,
+        "alpha_sharpe_ex_spy": -0.3067,
+        "beta_spy": 0.023,
+        "ann_ret_pct": -1.17,
+        "tot_ret_pct": -8.87,
+        "mdd_pct": -18.37,
+        "calmar": -0.064,
+        "ann_to_x": 26.41,
+        "mean_gross": 2.358,
+        "mean_net": -0.139,
+        "win_mo_pct": 44.2,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.951,
+            "ret_pct": -12.71
+          },
+          "2022_Bear": {
+            "sharpe": 0.932,
+            "ret_pct": 4.79
+          },
+          "2023_2024": {
+            "sharpe": -0.306,
+            "ret_pct": -3.03
+          },
+          "2025_2026": {
+            "sharpe": 0.321,
+            "ret_pct": 2.73
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.4576,
+        "alpha_sharpe_ex_spy": -0.5419,
+        "beta_spy": 0.023,
+        "ann_ret_pct": -2.27,
+        "tot_ret_pct": -16.55,
+        "mdd_pct": -20.89,
+        "calmar": -0.109,
+        "ann_to_x": 26.41,
+        "mean_gross": 2.358,
+        "mean_net": -0.139,
+        "win_mo_pct": 43.2,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -1.169,
+            "ret_pct": -15.33
+          },
+          "2022_Bear": {
+            "sharpe": 0.732,
+            "ret_pct": 3.71
+          },
+          "2023_2024": {
+            "sharpe": -0.559,
+            "ret_pct": -5.3
+          },
+          "2025_2026": {
+            "sharpe": 0.062,
+            "ret_pct": 0.35
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 2.25,
+          "sharpe_contrib": 0.099
+        },
+        "us_equities": {
+          "tot_ret_pct": -12.42,
+          "sharpe_contrib": -0.333
+        },
+        "global_etfs": {
+          "tot_ret_pct": 2.56,
+          "sharpe_contrib": 0.087
+        },
+        "crypto_majors": {
+          "tot_ret_pct": -0.79,
+          "sharpe_contrib": -0.049
+        }
+      },
+      "top_longs": [
+        [
+          "TIP",
+          "global_etfs",
+          0.0968
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.0968
+        ],
+        [
+          "6A=F",
+          "global_futures",
+          0.0825
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0779
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          0.0653
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.0652
+        ],
+        [
+          "6S=F",
+          "global_futures",
+          0.0457
+        ],
+        [
+          "LIN",
+          "us_equities",
+          0.0422
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.0396
+        ],
+        [
+          "LQD",
+          "global_etfs",
+          0.0383
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.0867
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0505
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0472
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0435
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0407
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0345
+        ],
+        [
+          "XLU",
+          "global_etfs",
+          -0.0323
+        ],
+        [
+          "COST",
+          "us_equities",
+          -0.0286
+        ],
+        [
+          "LMT",
+          "us_equities",
+          -0.0253
+        ],
+        [
+          "XLY",
+          "global_etfs",
+          -0.0251
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "8_Ens3Fam_CovOpt_WithinCl": {
+      "cost1": {
+        "sharpe": 0.2189,
+        "alpha_sharpe_ex_spy": 0.2059,
+        "beta_spy": 0.004,
+        "ann_ret_pct": 0.94,
+        "tot_ret_pct": 7.64,
+        "mdd_pct": -10.92,
+        "calmar": 0.086,
+        "ann_to_x": 27.0,
+        "mean_gross": 2.366,
+        "mean_net": -0.0509,
+        "win_mo_pct": 46.3,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.683,
+            "ret_pct": 10.01
+          },
+          "2022_Bear": {
+            "sharpe": 0.584,
+            "ret_pct": 2.83
+          },
+          "2023_2024": {
+            "sharpe": -0.079,
+            "ret_pct": -0.94
+          },
+          "2025_2026": {
+            "sharpe": -0.421,
+            "ret_pct": -3.94
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.0183,
+        "alpha_sharpe_ex_spy": -0.0313,
+        "beta_spy": 0.004,
+        "ann_ret_pct": -0.2,
+        "tot_ret_pct": -1.58,
+        "mdd_pct": -12.7,
+        "calmar": -0.016,
+        "ann_to_x": 27.0,
+        "mean_gross": 2.366,
+        "mean_net": -0.0509,
+        "win_mo_pct": 46.3,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": 0.469,
+            "ret_pct": 6.64
+          },
+          "2022_Bear": {
+            "sharpe": 0.378,
+            "ret_pct": 1.77
+          },
+          "2023_2024": {
+            "sharpe": -0.341,
+            "ret_pct": -3.32
+          },
+          "2025_2026": {
+            "sharpe": -0.685,
+            "ret_pct": -6.21
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 19.8,
+          "sharpe_contrib": 0.731
+        },
+        "us_equities": {
+          "tot_ret_pct": -23.54,
+          "sharpe_contrib": -0.69
+        },
+        "global_etfs": {
+          "tot_ret_pct": 2.75,
+          "sharpe_contrib": 0.113
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 9.25,
+          "sharpe_contrib": 0.375
+        }
+      },
+      "top_longs": [
+        [
+          "HYG",
+          "global_etfs",
+          0.0967
+        ],
+        [
+          "6A=F",
+          "global_futures",
+          0.0947
+        ],
+        [
+          "6E=F",
+          "global_futures",
+          0.0698
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.0619
+        ],
+        [
+          "TRX-USD",
+          "crypto_majors",
+          0.0503
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0491
+        ],
+        [
+          "ZL=F",
+          "global_futures",
+          0.0434
+        ],
+        [
+          "YM=F",
+          "global_futures",
+          0.0371
+        ],
+        [
+          "RTY=F",
+          "global_futures",
+          0.0348
+        ],
+        [
+          "ES=F",
+          "global_futures",
+          0.0294
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "global_futures",
+          -0.0948
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0519
+        ],
+        [
+          "IEF",
+          "global_etfs",
+          -0.0487
+        ],
+        [
+          "ZT=F",
+          "global_futures",
+          -0.0478
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0474
+        ],
+        [
+          "USMV",
+          "global_etfs",
+          -0.0473
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0445
+        ],
+        [
+          "TLT",
+          "global_etfs",
+          -0.0424
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.0395
+        ],
+        [
+          "XLF",
+          "global_etfs",
+          -0.0389
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    },
+    "9_Hybrid80_Ens3Fam_CovOpt": {
+      "cost1": {
+        "sharpe": 0.2074,
+        "alpha_sharpe_ex_spy": 0.0491,
+        "beta_spy": 0.048,
+        "ann_ret_pct": 0.93,
+        "tot_ret_pct": 7.58,
+        "mdd_pct": -13.0,
+        "calmar": 0.072,
+        "ann_to_x": 25.17,
+        "mean_gross": 2.354,
+        "mean_net": 0.1517,
+        "win_mo_pct": 50.5,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.082,
+            "ret_pct": -1.59
+          },
+          "2022_Bear": {
+            "sharpe": 2.104,
+            "ret_pct": 11.51
+          },
+          "2023_2024": {
+            "sharpe": 0.041,
+            "ret_pct": 0.15
+          },
+          "2025_2026": {
+            "sharpe": -0.207,
+            "ret_pct": -2.12
+          }
+        }
+      },
+      "cost2": {
+        "sharpe": -0.0044,
+        "alpha_sharpe_ex_spy": -0.1664,
+        "beta_spy": 0.048,
+        "ann_ret_pct": -0.15,
+        "tot_ret_pct": -1.2,
+        "mdd_pct": -14.12,
+        "calmar": -0.011,
+        "ann_to_x": 25.17,
+        "mean_gross": 2.354,
+        "mean_net": 0.1517,
+        "win_mo_pct": 46.3,
+        "subwindows": {
+          "2019_2021": {
+            "sharpe": -0.282,
+            "ret_pct": -4.52
+          },
+          "2022_Bear": {
+            "sharpe": 1.925,
+            "ret_pct": 10.46
+          },
+          "2023_2024": {
+            "sharpe": -0.194,
+            "ret_pct": -2.32
+          },
+          "2025_2026": {
+            "sharpe": -0.428,
+            "ret_pct": -4.09
+          }
+        }
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 16.6,
+          "sharpe_contrib": 0.625
+        },
+        "us_equities": {
+          "tot_ret_pct": -19.45,
+          "sharpe_contrib": -0.453
+        },
+        "global_etfs": {
+          "tot_ret_pct": 8.22,
+          "sharpe_contrib": 0.222
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 2.97,
+          "sharpe_contrib": 0.119
+        }
+      },
+      "top_longs": [
+        [
+          "6A=F",
+          "global_futures",
+          0.1009
+        ],
+        [
+          "SHY",
+          "global_etfs",
+          0.1009
+        ],
+        [
+          "TIP",
+          "global_etfs",
+          0.1009
+        ],
+        [
+          "HYG",
+          "global_etfs",
+          0.1009
+        ],
+        [
+          "DBA",
+          "global_etfs",
+          0.0713
+        ],
+        [
+          "KO",
+          "us_equities",
+          0.0406
+        ],
+        [
+          "EWU",
+          "global_etfs",
+          0.04
+        ],
+        [
+          "EWA",
+          "global_etfs",
+          0.0304
+        ],
+        [
+          "CT=F",
+          "global_futures",
+          0.0296
+        ],
+        [
+          "XLB",
+          "global_etfs",
+          0.027
+        ]
+      ],
+      "top_shorts": [
+        [
+          "ZT=F",
+          "global_futures",
+          -0.1009
+        ],
+        [
+          "ZF=F",
+          "global_futures",
+          -0.0965
+        ],
+        [
+          "ZN=F",
+          "global_futures",
+          -0.0867
+        ],
+        [
+          "6J=F",
+          "global_futures",
+          -0.0757
+        ],
+        [
+          "6C=F",
+          "global_futures",
+          -0.0638
+        ],
+        [
+          "ZB=F",
+          "global_futures",
+          -0.0605
+        ],
+        [
+          "KC=F",
+          "global_futures",
+          -0.037
+        ],
+        [
+          "6S=F",
+          "global_futures",
+          -0.0289
+        ],
+        [
+          "ZW=F",
+          "global_futures",
+          -0.0289
+        ],
+        [
+          "ZM=F",
+          "global_futures",
+          -0.0288
+        ]
+      ],
+      "latest_date": "2026-11-27"
+    }
+  }
+}
