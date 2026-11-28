@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v8_flagship as v8
 from roles.rsi_20261115.multi_asset import unified_120asset_v7_ultimate as v7
 from roles.rsi_20261115.multi_asset import unified_162asset_v6_flagship as v6
 from roles.rsi_20261115.multi_asset import unified_98asset_v4_oddsym as v4
@@ -88,3 +89,45 @@ def test_v7_sim_div_rp_and_erb_synthetic():
         assert set(res['class_attr'].keys()) == set(v7.ASSET_CLASSES)
         assert set(res['cluster_attr'].keys()) == set(v7.CLUSTER_NAMES)
         assert res['cost1']['mean_gross'] > 0.0
+
+
+def test_v8_architectures_exact_odd_symmetry_and_sim():
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v8.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+    specs = [
+        (v8.Fam1_SpatioTempTimeMixer(26, 10, 45, 128, 4, 9, 0.32, 4), (2, 120, 45, 26), (2, 120, 45, 10)),
+        (v8.Fam2_ClusterFactorMixer(104, 40, 208, 9, 0.35, 4), (2, 120, 104), (2, 120, 40)),
+        (v8.Fam3_RegCrossClusterTrans(104, 40, 160, 8, 9, 0.35, 4), (2, 120, 104), (2, 120, 40)),
+    ]
+    total_params = 0
+    with torch.no_grad():
+        for mod, s_o, s_e in specs:
+            mod.eval()
+            total_params += sum(p.numel() for p in mod.parameters())
+            xo, xe = torch.randn(*s_o), torch.randn(*s_e)
+            ts_p, xs_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n = mod(-xo, xe, mk, cl_t)
+            assert max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max())) < 1e-5
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all()
+    assert total_params > 2_000_000
+
+    rng = np.random.default_rng(11)
+    T, N = 400, 120
+    d = {
+        'dates': pd.bdate_range('2018-06-01', periods=T),
+        'symbols': [s for _, _, _, sl in v8.CLUSTERS for s in sl],
+        'cls_ids': np.array([pid for _, pid, _, sl in v8.CLUSTERS for _ in sl], np.int64),
+        'cluster_ids': np.array([k for k, (_, _, _, sl) in enumerate(v8.CLUSTERS) for _ in sl], np.int64),
+        'cost_bps': np.array([cb for _, _, cb, sl in v8.CLUSTERS for _ in sl], float),
+        'ret1': rng.normal(0.0001, 0.012, (T, N)),
+        'vol_rp': np.full((T, N), 0.012),
+        'mask': np.ones((T, N), bool),
+        'spy_r': rng.normal(0.0002, 0.01, T),
+    }
+    d['mask'][:120] = False
+    res = v8.sim_v8(d, rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), w_ts_wt=0.50, w_xs_wt=0.50)
+    assert np.isfinite(res['cost1']['sharpe'])
+    assert set(res['cluster_attr'].keys()) == set(v8.CLUSTER_NAMES)
+    assert res['cost1']['mean_gross'] > 0.0
+
