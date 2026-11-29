@@ -27,10 +27,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V11_Ens4", "unified_120_v11_results.json", "6_Ens4Fam_V11_Master_45_45", "11.2M"),
     ("V11_BetaCap18", "unified_120_v11_results.json", "8_Ens4Fam_V11_BetaCap18", "11.2M"),
     ("V11_MegaEns", "unified_120_v11_results.json", "9_MegaEns_V8_V11_18M", "18.0M+"),
+    ("V12_CleanFiLM", "unified_120_v12_results.json", "1_Fam1_CleanFiLM", "2.63M"),
+    ("V12_Ens4", "unified_120_v12_results.json", "7_Ens4Fam_V12_Master_45_45_10", "11.0M"),
+    ("V12_TriStatMoE", "unified_120_v12_results.json", "3_Fam3_TriStat_MoE", "3.06M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
     ("V11_MegaEns_18M", "unified_120_v11_results.json", "9_MegaEns_V8_V11_18M"),
+    ("V12_TriStatMoE_3.1M", "unified_120_v12_results.json", "3_Fam3_TriStat_MoE"),
     ("V11_RegimeMoE_3.1M", "unified_120_v11_results.json", "3_Fam3_RegimeMoE_FiLM"),
     ("V10_GrandEns_11.6M", "unified_120_v10_results.json", "10_GrandEns_V8_V9_V10_11M"),
     ("V9_FiLM_MacroAttn_1.8M", "unified_120_v9_results.json", "2_FamB_FiLM_MacroAttn_1.6M"),
@@ -112,6 +116,7 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v9 = by_stage["V9_FiLM"]
     grand = by_stage["V10_GrandEns"]
     v11_mega = by_stage["V11_MegaEns"]
+    v12_tri = by_stage["V12_TriStatMoE"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -124,6 +129,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v11_mega_sharpe_gt_1_15": v11_mega["sharpe_1x"] > 1.15,
         "v11_mega_psr_gt_0_999": (v11_mega["psr_gt0"] or 0.0) > 0.999,
         "v11_mega_alpha_tstat_gt_2_3": (v11_mega["alpha_tstat_ex_spy"] or 0.0) > 2.3,
+        "v12_tristat_moe_sharpe_gt_1_10": v12_tri["sharpe_1x"] > 1.10,
+        "v12_tristat_moe_alpha_tstat_gt_2_2": (v12_tri["alpha_tstat_ex_spy"] or 0.0) > 2.2,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
