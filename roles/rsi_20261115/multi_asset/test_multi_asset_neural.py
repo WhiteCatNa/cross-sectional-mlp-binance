@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v13_tristat_champion as v13
 from roles.rsi_20261115.multi_asset import unified_120asset_v12_regime_moe_flagship as v12
 from roles.rsi_20261115.multi_asset import unified_120asset_v11_spatiotemporal as v11
 from roles.rsi_20261115.multi_asset import unified_120asset_v10_grand_flagship as v10
@@ -345,6 +346,68 @@ def test_v12_clean_regime_moe_odd_symmetry_and_sim():
         assert np.isfinite(c1['sharpe'])
         assert isinstance(c1['boot_sr_ci95'], list) and len(c1['boot_sr_ci95']) == 2
         assert 0.0 <= c1['psr_gt0'] <= 1.0
+
+
+def test_v13_tristat_champion_odd_symmetry_and_causal_meta():
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v13.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+
+    m1 = v13.Fam1_V9Pure_FiLM_MacroAttn().eval()
+    xo9, xe9 = torch.randn(2, 120, 128), torch.randn(2, 120, 48)
+    with torch.no_grad():
+        tp, xp, wp = m1(xo9, xe9, mk, cl_t)
+        tn, xn, wn = m1(-xo9, xe9, mk, cl_t)
+        assert max(float((tp + tn).abs().max()), float((xp + xn).abs().max()), float((wp + wn).abs().max())) < 1e-5
+    total_params = sum(p.numel() for p in m1.parameters())
+
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+    mods = [
+        v13.Fam2_TriStat_RegimeMoE_Clean(),
+        v13.Fam3_Hybrid_FiLM_TriStat_MoE(),
+        v13.Fam4_HierTriStat_Mixer(),
+    ]
+    with torch.no_grad():
+        for mod in mods:
+            mod.eval()
+            total_params += sum(p.numel() for p in mod.parameters())
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+    assert total_params > 8_500_000
+
+    # Verify _causal_ema_conv strict causality: perturbing future rows changes past rows by 0.0
+    w_a = torch.randn(24, 120)
+    w_b = w_a.clone()
+    w_b[12:] += 5.0
+    sm_a = v13._causal_ema_conv(w_a, alpha=0.20, klen=20)
+    sm_b = v13._causal_ema_conv(w_b, alpha=0.20, klen=20)
+    assert float((sm_a[:12] - sm_b[:12]).abs().max()) == 0.0
+
+    rng = np.random.default_rng(43)
+    T, N = 450, 120
+    dts = pd.bdate_range('2018-05-01', periods=T)
+    syms = [s for _, _, _, sl in v13.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v13.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v13.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v13.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v13.build_v13_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+    assert d['MS_odd'].shape == (T, N, 144) and d['MS_even'].shape == (T, N, 96)
+    assert d['MS_odd_v9'].shape == (T, N, 128) and d['MS_even_v9'].shape == (T, N, 48)
+    assert d['r_5d_risk'].shape == (T, N)
+    assert np.isfinite(d['MS_odd']).all() and np.isfinite(d['MS_odd_v9']).all()
+
+    p1 = (rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)))
+    p2 = (rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)), rng.normal(0, 0.8, (T, N)))
+    bts, bxs, bwc = v13.causal_meta_blend(d, [p1, p2])
+    res = v13.sim_v13(d, bts, bxs, bwc)
+    assert np.isfinite(res['cost1']['sharpe'])
+    assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
 
 
 
