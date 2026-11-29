@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v14_hier_tristat_moe as v14
 from roles.rsi_20261115.multi_asset import unified_120asset_v13_tristat_champion as v13
 from roles.rsi_20261115.multi_asset import unified_120asset_v12_regime_moe_flagship as v12
 from roles.rsi_20261115.multi_asset import unified_120asset_v11_spatiotemporal as v11
@@ -407,6 +408,65 @@ def test_v13_tristat_champion_odd_symmetry_and_causal_meta():
     res = v13.sim_v13(d, bts, bxs, bwc)
     assert np.isfinite(res['cost1']['sharpe'])
     assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v14_hier_tristat_moe_odd_symmetry_and_smoke(monkeypatch):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v14.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v14.Fam1_HierTriStat_RegimeMoE(),
+        v14.Fam2_DualStage_TriStat_MoE(),
+        v14.Fam3_QuadStat_HierMoE(),
+        v14.Fam4_MultiRes_TriStat_MoE6(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 10_000_000 <= total_params <= 15_000_000, f'Unexpected V14 total_params={total_params}'
+
+    # Verify float16 forward pass produces finite outputs (for Colab Tesla T4 AMP safety)
+    with torch.no_grad():
+        xo16, xe16 = xo.half(), xe.half()
+        for mod in mods:
+            m16 = mod.eval().half()
+            a1, a2, a3 = m16(xo16, xe16, mk, cl_t)
+            assert torch.isfinite(a1).all() and torch.isfinite(a2).all() and torch.isfinite(a3).all()
+            mod.float()
+
+    # 1-epoch synthetic CPU smoke run of train_v14_gpu + sim_v14
+    rng = np.random.default_rng(140)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v14.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v14.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v14.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v14.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v14.build_v14_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+    monkeypatch.setattr(v14, 'SEEDS', (101,))
+    s1_ts, s1_xs, s1_wc, _ = v14.train_v14_gpu('Smoke_Fam1', lambda: v14.Fam1_HierTriStat_RegimeMoE(), d, [2020], epochs=1, bsz=32)
+    s4_ts, s4_xs, s4_wc, _ = v14.train_v14_gpu('Smoke_Fam4', lambda: v14.Fam4_MultiRes_TriStat_MoE6(), d, [2020], epochs=1, bsz=32)
+    res = v14.sim_v14(d, 0.5 * (s1_ts + s4_ts), 0.5 * (s1_xs + s4_xs), 0.5 * (s1_wc + s4_wc), sy=2020)
+    assert np.isfinite(res['cost1']['sharpe'])
+    assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
 
 
 
