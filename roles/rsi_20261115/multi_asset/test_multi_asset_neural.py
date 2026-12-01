@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v19_fp32_apex as v19
 from roles.rsi_20261115.multi_asset import unified_120asset_v18_attn_apex as v18
 from roles.rsi_20261115.multi_asset import unified_120asset_v17_hiertri_apex_scaled as v17
 from roles.rsi_20261115.multi_asset import unified_120asset_v16_apex_ensemble as v16
@@ -740,6 +741,79 @@ def test_v18_attn_apex_odd_symmetry_and_smoke(tmp_path):
     s4_ts, s4_xs, s4_wc, _ = v18.train_v18_gpu('Smoke_V18_Fam4', lambda: v18.Fam4_HierCrossAttnMoE(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
     bts, bxs, bwc = v18.causal_meta_blend(d, [(s2_ts, s2_xs, s2_wc), (s3_ts, s3_xs, s3_wc), (s4_ts, s4_xs, s4_wc)], w_ts_wt=0.45, w_xs_wt=0.45, w_wc_wt=0.10, ema=0.05, temp=2.5, sy=2020)
     res = v18.sim_v18(d, bts, bxs, bwc, w_ts_wt=0.45, w_xs_wt=0.45, w_wc_wt=0.10, ema=0.045, sy=2020)
+    assert np.isfinite(res['cost1']['sharpe'])
+    assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v19_fp32_apex_odd_symmetry_and_smoke(tmp_path):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v19.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -5:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v19.Fam1_V16Apex_HierTriMoE_FP32(),
+        v19.Fam2_V17Apex_HierTriAttnMoE_FP32(),
+        v19.Fam3_DeepHierTriAttnMoE_5L(),
+        v19.Fam4_WideSwiHierAttnMoE_Ema10(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+            assert float(ts_p[0, -5:].abs().max()) == 0.0
+            assert float(xs_p[0, -5:].abs().max()) == 0.0
+            assert float(wc_p[0, -5:].abs().max()) == 0.0
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 15_000_000 < total_params < 19_000_000, f'Unexpected V19 total_params={total_params}'
+
+    rng = np.random.default_rng(190)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v19.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v19.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v19.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v19.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v19.build_v19_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+
+    ctx = v19._build_ctx(d, precision='fp32')
+    assert ctx['use_amp'] is False and ctx['amp_dtype'] == torch.float32
+
+    s3_ts, s3_xs, s3_wc, m3 = v19.train_v19_gpu(
+        'Smoke_V19_Fam3_MP', lambda: v19.Fam3_DeepHierTriAttnMoE_5L(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam3_DeepHierTriAttnMoE_5L', tensor_cache=tmp_path / '_d_v19_smoke.pt',
+        precision='fp32',
+    )
+    assert (tmp_path / 'Smoke_V19_Fam3_MP_preds.npz').is_file()
+    assert m3['seed_list'] == [101, 202]
+    r3_ts, r3_xs, r3_wc, _ = v19.train_v19_gpu(
+        'Smoke_V19_Fam3_MP', lambda: v19.Fam3_DeepHierTriAttnMoE_5L(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam3_DeepHierTriAttnMoE_5L', tensor_cache=tmp_path / '_d_v19_smoke.pt',
+        precision='fp32',
+    )
+    assert np.allclose(s3_ts, r3_ts, equal_nan=True)
+
+    s4_ts, s4_xs, s4_wc, _ = v19.train_v19_gpu(
+        'Smoke_V19_Fam4', lambda: v19.Fam4_WideSwiHierAttnMoE_Ema10(), d, [2020],
+        seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32, ema_alpha=0.10, ema_klen=32, precision='fp32',
+    )
+    bts, bxs, bwc = v19.causal_meta_blend(d, [(s3_ts, s3_xs, s3_wc), (s4_ts, s4_xs, s4_wc)], w_ts_wt=0.45, w_xs_wt=0.45, w_wc_wt=0.10, ema=0.05, temp=2.5, sy=2020)
+    res = v19.sim_v19(d, bts, bxs, bwc, w_ts_wt=0.45, w_xs_wt=0.45, w_wc_wt=0.10, ema=(0.04, 0.08), sy=2020)
     assert np.isfinite(res['cost1']['sharpe'])
     assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
 
