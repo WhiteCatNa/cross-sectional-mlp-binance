@@ -33,9 +33,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V13_SuperEns", "unified_120_v13_results.json", "10_SuperEns_V12_V13_20M", "20.0M+"),
     ("V13_HierTriStat", "unified_120_v13_results.json", "4_Fam4_HierTriStat", "2.82M"),
     ("V13_TriStatMoE", "unified_120_v13_results.json", "2_Fam2_TriStatMoE_Clean", "3.06M"),
+    ("V15_HierTriMoE", "unified_120_v15_results.json", "2_Fam2_CleanHier_MoE", "3.35M"),
+    ("V15_CausalMeta", "unified_120_v15_results.json", "13_Ens4Fam_V15_CausalMeta", "13.0M"),
+    ("V15_HierTriMoE_EMA05", "unified_120_v15_results.json", "6_Fam2_EMA05", "3.35M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V15_HierTriMoE_EMA05_3.3M", "unified_120_v15_results.json", "6_Fam2_EMA05"),
+    ("V15_CausalMeta_13M", "unified_120_v15_results.json", "13_Ens4Fam_V15_CausalMeta"),
     ("V13_TriStatMoE_3.1M", "unified_120_v13_results.json", "2_Fam2_TriStatMoE_Clean"),
     ("V13_HierTriStat_2.8M", "unified_120_v13_results.json", "4_Fam4_HierTriStat"),
     ("V11_MegaEns_18M", "unified_120_v11_results.json", "9_MegaEns_V8_V11_18M"),
@@ -123,6 +128,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v11_mega = by_stage["V11_MegaEns"]
     v12_tri = by_stage["V12_TriStatMoE"]
     v13_tri = by_stage["V13_TriStatMoE"]
+    v15_champ = by_stage["V15_HierTriMoE_EMA05"]
+    v15_meta = by_stage["V15_CausalMeta"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -140,6 +147,10 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v13_tristat_moe_sharpe_gt_1_25": v13_tri["sharpe_1x"] > 1.25,
         "v13_tristat_moe_psr_gt_0_9995": (v13_tri["psr_gt0"] or 0.0) > 0.9995,
         "v13_tristat_moe_alpha_tstat_gt_2_8": (v13_tri["alpha_tstat_ex_spy"] or 0.0) > 2.8,
+        "v15_tristat_ema05_sharpe_gt_1_28": v15_champ["sharpe_1x"] > 1.28,
+        "v15_tristat_ema05_2x_sharpe_gt_1_23": v15_champ["sharpe_2x"] > 1.23,
+        "v15_tristat_ema05_psr_gt_0_9995": (v15_champ["psr_gt0"] or 0.0) > 0.9995,
+        "v15_causal_meta_calmar_gt_0_88": v15_meta["calmar"] > 0.88,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 

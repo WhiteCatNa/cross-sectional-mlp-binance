@@ -232,9 +232,9 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     runs_dir = Path("roles/rsi_20261115/runs")
     rep = mar.build_flagship_report(runs_dir)
-    assert len(rep["evolution"]) == 19
+    assert len(rep["evolution"]) == 22
     assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
-    assert len(rep["flagship_portfolios"]) == 7
+    assert len(rep["flagship_portfolios"]) == 9
 
     out_json = tmp_path / "summary.json"
     out_csv = tmp_path / "portfolio.csv"
@@ -246,11 +246,11 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     with out_csv.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 140
+    assert len(rows) == 180
     assert {r["side"] for r in rows} == {"LONG", "SHORT"}
 
     md = mar.format_markdown_table(rep)
-    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md
+    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md
 
 
 def test_v11_spatiotemporal_odd_symmetry_and_sim():
