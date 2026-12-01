@@ -1857,9 +1857,518 @@
           "sharpe_contrib": 0.767
         }
       }
+    },
+    {
+      "stage": "V16_CausalMeta",
+      "source_file": "unified_120_v16_results.json",
+      "model_key": "15_Ens4_V16_CausalMeta_RiskBal_EMA045",
+      "params_label": "12.6M",
+      "n_assets": 120,
+      "sharpe_1x": 1.2373,
+      "sharpe_2x": 1.1847,
+      "alpha_sharpe_ex_spy": 0.973,
+      "alpha_tstat_ex_spy": 2.734,
+      "beta_spy": 0.172,
+      "ann_ret_pct": 10.76,
+      "tot_ret_pct": 124.09,
+      "mdd_pct": -12.64,
+      "calmar": 0.852,
+      "ann_to_x": 11.09,
+      "win_mo_pct": 65.3,
+      "psr_gt0": 0.99972,
+      "boot_sr_ci95": [
+        0.5466,
+        1.9585
+      ],
+      "subwindows": {
+        "2019_2021": 1.1,
+        "2022_Bear": 1.918,
+        "2023_2024": 1.066,
+        "2025_2026": 1.291
+      },
+      "yearly_sharpe": {
+        "2019": 1.001,
+        "2020": 0.246,
+        "2021": 2.44,
+        "2022": 1.918,
+        "2023": -0.274,
+        "2024": 2.456,
+        "2025": 0.873,
+        "2026": 1.775
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -0.32,
+          "sharpe_contrib": -0.01
+        },
+        "us_equities": {
+          "tot_ret_pct": 50.7,
+          "sharpe_contrib": 1.035
+        },
+        "global_etfs": {
+          "tot_ret_pct": 9.77,
+          "sharpe_contrib": 0.335
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 23.44,
+          "sharpe_contrib": 0.665
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -1.35,
+          "sharpe_contrib": -0.125
+        },
+        "metals": {
+          "tot_ret_pct": -1.0,
+          "sharpe_contrib": -0.085
+        },
+        "energy": {
+          "tot_ret_pct": 2.59,
+          "sharpe_contrib": 0.188
+        },
+        "agri": {
+          "tot_ret_pct": -2.1,
+          "sharpe_contrib": -0.14
+        },
+        "rates": {
+          "tot_ret_pct": 0.04,
+          "sharpe_contrib": 0.007
+        },
+        "fx": {
+          "tot_ret_pct": 1.49,
+          "sharpe_contrib": 0.187
+        },
+        "us_eq": {
+          "tot_ret_pct": 50.7,
+          "sharpe_contrib": 1.035
+        },
+        "intl_crd": {
+          "tot_ret_pct": 9.77,
+          "sharpe_contrib": 0.335
+        },
+        "crypto": {
+          "tot_ret_pct": 23.44,
+          "sharpe_contrib": 0.665
+        }
+      }
+    },
+    {
+      "stage": "V16_Ens4_RiskBal",
+      "source_file": "unified_120_v16_results.json",
+      "model_key": "12_Ens4_V16_RiskBal_50_35_15_EMA05",
+      "params_label": "12.6M",
+      "n_assets": 120,
+      "sharpe_1x": 1.257,
+      "sharpe_2x": 1.2017,
+      "alpha_sharpe_ex_spy": 0.9839,
+      "alpha_tstat_ex_spy": 2.764,
+      "beta_spy": 0.183,
+      "ann_ret_pct": 11.02,
+      "tot_ret_pct": 128.21,
+      "mdd_pct": -13.16,
+      "calmar": 0.837,
+      "ann_to_x": 11.76,
+      "win_mo_pct": 67.4,
+      "psr_gt0": 0.99976,
+      "boot_sr_ci95": [
+        0.6,
+        1.9673
+      ],
+      "subwindows": {
+        "2019_2021": 1.113,
+        "2022_Bear": 2.09,
+        "2023_2024": 1.104,
+        "2025_2026": 1.227
+      },
+      "yearly_sharpe": {
+        "2019": 0.984,
+        "2020": 0.214,
+        "2021": 2.584,
+        "2022": 2.09,
+        "2023": -0.148,
+        "2024": 2.443,
+        "2025": 0.758,
+        "2026": 1.75
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 0.54,
+          "sharpe_contrib": 0.018
+        },
+        "us_equities": {
+          "tot_ret_pct": 53.65,
+          "sharpe_contrib": 1.096
+        },
+        "global_etfs": {
+          "tot_ret_pct": 10.76,
+          "sharpe_contrib": 0.372
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 20.5,
+          "sharpe_contrib": 0.605
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -0.83,
+          "sharpe_contrib": -0.077
+        },
+        "metals": {
+          "tot_ret_pct": -1.26,
+          "sharpe_contrib": -0.104
+        },
+        "energy": {
+          "tot_ret_pct": 2.78,
+          "sharpe_contrib": 0.201
+        },
+        "agri": {
+          "tot_ret_pct": -1.68,
+          "sharpe_contrib": -0.113
+        },
+        "rates": {
+          "tot_ret_pct": 0.25,
+          "sharpe_contrib": 0.046
+        },
+        "fx": {
+          "tot_ret_pct": 1.28,
+          "sharpe_contrib": 0.161
+        },
+        "us_eq": {
+          "tot_ret_pct": 53.65,
+          "sharpe_contrib": 1.096
+        },
+        "intl_crd": {
+          "tot_ret_pct": 10.76,
+          "sharpe_contrib": 0.372
+        },
+        "crypto": {
+          "tot_ret_pct": 20.5,
+          "sharpe_contrib": 0.605
+        }
+      }
+    },
+    {
+      "stage": "V16_HierTriMoE_EMA05",
+      "source_file": "unified_120_v16_results.json",
+      "model_key": "6_Fam2_HierTriMoE_EMA05",
+      "params_label": "3.35M",
+      "n_assets": 120,
+      "sharpe_1x": 1.3926,
+      "sharpe_2x": 1.3405,
+      "alpha_sharpe_ex_spy": 1.1058,
+      "alpha_tstat_ex_spy": 3.107,
+      "beta_spy": 0.219,
+      "ann_ret_pct": 12.48,
+      "tot_ret_pct": 153.0,
+      "mdd_pct": -13.69,
+      "calmar": 0.912,
+      "ann_to_x": 11.05,
+      "win_mo_pct": 70.5,
+      "psr_gt0": 0.99994,
+      "boot_sr_ci95": [
+        0.7081,
+        2.1384
+      ],
+      "subwindows": {
+        "2019_2021": 1.148,
+        "2022_Bear": 1.189,
+        "2023_2024": 1.655,
+        "2025_2026": 1.723
+      },
+      "yearly_sharpe": {
+        "2019": 0.963,
+        "2020": 0.138,
+        "2021": 2.82,
+        "2022": 1.189,
+        "2023": 0.511,
+        "2024": 2.861,
+        "2025": 1.308,
+        "2026": 2.223
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -2.06,
+          "sharpe_contrib": -0.063
+        },
+        "us_equities": {
+          "tot_ret_pct": 67.45,
+          "sharpe_contrib": 1.115
+        },
+        "global_etfs": {
+          "tot_ret_pct": 2.55,
+          "sharpe_contrib": 0.108
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 27.9,
+          "sharpe_contrib": 0.809
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -2.94,
+          "sharpe_contrib": -0.271
+        },
+        "metals": {
+          "tot_ret_pct": 0.55,
+          "sharpe_contrib": 0.053
+        },
+        "energy": {
+          "tot_ret_pct": 0.83,
+          "sharpe_contrib": 0.053
+        },
+        "agri": {
+          "tot_ret_pct": -1.55,
+          "sharpe_contrib": -0.097
+        },
+        "rates": {
+          "tot_ret_pct": -1.23,
+          "sharpe_contrib": -0.227
+        },
+        "fx": {
+          "tot_ret_pct": 2.27,
+          "sharpe_contrib": 0.276
+        },
+        "us_eq": {
+          "tot_ret_pct": 67.45,
+          "sharpe_contrib": 1.115
+        },
+        "intl_crd": {
+          "tot_ret_pct": 2.55,
+          "sharpe_contrib": 0.108
+        },
+        "crypto": {
+          "tot_ret_pct": 27.9,
+          "sharpe_contrib": 0.809
+        }
+      }
     }
   ],
   "flagship_portfolios": {
+    "V16_HierTriMoE_EMA05_3.3M": {
+      "source_file": "unified_120_v16_results.json",
+      "model_key": "6_Fam2_HierTriMoE_EMA05",
+      "latest_date": "2026-11-30",
+      "sharpe_1x": 1.3926,
+      "sharpe_2x": 1.3405,
+      "alpha_sharpe_ex_spy": 1.1058,
+      "top_longs": [
+        [
+          "VZ",
+          "us_eq",
+          0.0309
+        ],
+        [
+          "DUK",
+          "us_eq",
+          0.0273
+        ],
+        [
+          "NEE",
+          "us_eq",
+          0.026
+        ],
+        [
+          "SO",
+          "us_eq",
+          0.0254
+        ],
+        [
+          "WMT",
+          "us_eq",
+          0.0244
+        ],
+        [
+          "LIN",
+          "us_eq",
+          0.0243
+        ],
+        [
+          "BAC",
+          "us_eq",
+          0.0224
+        ],
+        [
+          "UNP",
+          "us_eq",
+          0.022
+        ],
+        [
+          "PEP",
+          "us_eq",
+          0.0214
+        ],
+        [
+          "JPM",
+          "us_eq",
+          0.0211
+        ]
+      ],
+      "top_shorts": [
+        [
+          "HYG",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "6A=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6J=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "ZB=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "ZN=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "6B=F",
+          "fx",
+          -0.0511
+        ],
+        [
+          "EWU",
+          "intl_crd",
+          -0.0439
+        ],
+        [
+          "ZT=F",
+          "rates",
+          -0.0423
+        ],
+        [
+          "EFA",
+          "intl_crd",
+          -0.0373
+        ],
+        [
+          "ZF=F",
+          "rates",
+          -0.0336
+        ]
+      ]
+    },
+    "V16_Ens4_RiskBal_12.6M": {
+      "source_file": "unified_120_v16_results.json",
+      "model_key": "12_Ens4_V16_RiskBal_50_35_15_EMA05",
+      "latest_date": "2026-11-30",
+      "sharpe_1x": 1.257,
+      "sharpe_2x": 1.2017,
+      "alpha_sharpe_ex_spy": 0.9839,
+      "top_longs": [
+        [
+          "ZL=F",
+          "agri",
+          0.0275
+        ],
+        [
+          "VZ",
+          "us_eq",
+          0.0238
+        ],
+        [
+          "DUK",
+          "us_eq",
+          0.0231
+        ],
+        [
+          "SO",
+          "us_eq",
+          0.0217
+        ],
+        [
+          "NEE",
+          "us_eq",
+          0.0211
+        ],
+        [
+          "LIN",
+          "us_eq",
+          0.0207
+        ],
+        [
+          "ZC=F",
+          "agri",
+          0.0205
+        ],
+        [
+          "JPM",
+          "us_eq",
+          0.0203
+        ],
+        [
+          "WMT",
+          "us_eq",
+          0.0203
+        ],
+        [
+          "BAC",
+          "us_eq",
+          0.0187
+        ]
+      ],
+      "top_shorts": [
+        [
+          "HYG",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EWU",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "6B=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6J=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "ZB=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "ZN=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "6A=F",
+          "fx",
+          -0.0538
+        ],
+        [
+          "EFA",
+          "intl_crd",
+          -0.0462
+        ],
+        [
+          "EWA",
+          "intl_crd",
+          -0.0394
+        ],
+        [
+          "FXI",
+          "intl_crd",
+          -0.0306
+        ]
+      ]
+    },
     "V15_HierTriMoE_EMA05_3.3M": {
       "source_file": "unified_120_v15_results.json",
       "model_key": "6_Fam2_EMA05",
@@ -2889,6 +3398,11 @@
     "v15_tristat_ema05_2x_sharpe_gt_1_23": true,
     "v15_tristat_ema05_psr_gt_0_9995": true,
     "v15_causal_meta_calmar_gt_0_88": true,
+    "v16_champ_sharpe_gt_1_38": true,
+    "v16_champ_2x_sharpe_gt_1_33": true,
+    "v16_champ_alpha_tstat_gt_3": true,
+    "v16_champ_calmar_gt_0_90": true,
+    "v16_ens4_riskbal_sharpe_gt_1_25": true,
     "flagship_weights_capped": true
   }
 }
