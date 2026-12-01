@@ -36,9 +36,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V15_HierTriMoE", "unified_120_v15_results.json", "2_Fam2_CleanHier_MoE", "3.35M"),
     ("V15_CausalMeta", "unified_120_v15_results.json", "13_Ens4Fam_V15_CausalMeta", "13.0M"),
     ("V15_HierTriMoE_EMA05", "unified_120_v15_results.json", "6_Fam2_EMA05", "3.35M"),
+    ("V16_CausalMeta", "unified_120_v16_results.json", "15_Ens4_V16_CausalMeta_RiskBal_EMA045", "12.6M"),
+    ("V16_Ens4_RiskBal", "unified_120_v16_results.json", "12_Ens4_V16_RiskBal_50_35_15_EMA05", "12.6M"),
+    ("V16_HierTriMoE_EMA05", "unified_120_v16_results.json", "6_Fam2_HierTriMoE_EMA05", "3.35M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V16_HierTriMoE_EMA05_3.3M", "unified_120_v16_results.json", "6_Fam2_HierTriMoE_EMA05"),
+    ("V16_Ens4_RiskBal_12.6M", "unified_120_v16_results.json", "12_Ens4_V16_RiskBal_50_35_15_EMA05"),
     ("V15_HierTriMoE_EMA05_3.3M", "unified_120_v15_results.json", "6_Fam2_EMA05"),
     ("V15_CausalMeta_13M", "unified_120_v15_results.json", "13_Ens4Fam_V15_CausalMeta"),
     ("V13_TriStatMoE_3.1M", "unified_120_v13_results.json", "2_Fam2_TriStatMoE_Clean"),
@@ -130,6 +135,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v13_tri = by_stage["V13_TriStatMoE"]
     v15_champ = by_stage["V15_HierTriMoE_EMA05"]
     v15_meta = by_stage["V15_CausalMeta"]
+    v16_champ = by_stage["V16_HierTriMoE_EMA05"]
+    v16_ens = by_stage["V16_Ens4_RiskBal"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -151,6 +158,11 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v15_tristat_ema05_2x_sharpe_gt_1_23": v15_champ["sharpe_2x"] > 1.23,
         "v15_tristat_ema05_psr_gt_0_9995": (v15_champ["psr_gt0"] or 0.0) > 0.9995,
         "v15_causal_meta_calmar_gt_0_88": v15_meta["calmar"] > 0.88,
+        "v16_champ_sharpe_gt_1_38": v16_champ["sharpe_1x"] > 1.38,
+        "v16_champ_2x_sharpe_gt_1_33": v16_champ["sharpe_2x"] > 1.33,
+        "v16_champ_alpha_tstat_gt_3": (v16_champ["alpha_tstat_ex_spy"] or 0.0) > 3.0,
+        "v16_champ_calmar_gt_0_90": v16_champ["calmar"] > 0.90,
+        "v16_ens4_riskbal_sharpe_gt_1_25": v16_ens["sharpe_1x"] > 1.25,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
