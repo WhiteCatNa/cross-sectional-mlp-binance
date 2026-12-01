@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v16_apex_ensemble as v16
 from roles.rsi_20261115.multi_asset import unified_120asset_v15_tristat_apex as v15
 from roles.rsi_20261115.multi_asset import unified_120asset_v14_hier_tristat_moe as v14
 from roles.rsi_20261115.multi_asset import unified_120asset_v13_tristat_champion as v13
@@ -525,6 +526,68 @@ def test_v15_tristat_apex_odd_symmetry_and_smoke():
     res = v15.sim_v15(d, (s1_ts + s3_ts + s4_ts) / 3.0, (s1_xs + s3_xs + s4_xs) / 3.0, (s1_wc + s3_wc + s4_wc) / 3.0, ema=0.05, sy=2020)
     assert np.isfinite(res['cost1']['sharpe'])
     assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v16_apex_ensemble_odd_symmetry_and_smoke(tmp_path):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v16.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -4:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v16.Fam1_TriStatMoE_10Tok(),
+        v16.Fam2_HierTriStatMoE_14Tok(),
+        v16.Fam3_HierTriStat_SwiGLU_Pure(),
+        v16.Fam4_PreFiLM_HierTriStatMoE(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 10_000_000 <= total_params <= 15_000_000, f'Unexpected V16 total_params={total_params}'
+
+    with torch.no_grad():
+        xo16, xe16 = xo.half(), xe.half()
+        for mod in mods:
+            m16 = mod.eval().half()
+            a1, a2, a3 = m16(xo16, xe16, mk, cl_t)
+            assert torch.isfinite(a1).all() and torch.isfinite(a2).all() and torch.isfinite(a3).all()
+            mod.float()
+
+    rng = np.random.default_rng(160)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v16.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v16.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v16.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v16.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v16.build_v16_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+
+    s2_ts, s2_xs, s2_wc, _ = v16.train_v16_gpu('Smoke_V16_Fam2', lambda: v16.Fam2_HierTriStatMoE_14Tok(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
+    assert (tmp_path / 'Smoke_V16_Fam2_preds.npz').is_file()
+    r2_ts, r2_xs, r2_wc, _ = v16.train_v16_gpu('Smoke_V16_Fam2', lambda: v16.Fam2_HierTriStatMoE_14Tok(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
+    assert np.allclose(s2_ts, r2_ts, equal_nan=True)
+
+    s4_ts, s4_xs, s4_wc, _ = v16.train_v16_gpu('Smoke_V16_Fam4', lambda: v16.Fam4_PreFiLM_HierTriStatMoE(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
+    bts, bxs, bwc = v16.causal_meta_blend(d, [(s2_ts, s2_xs, s2_wc), (s4_ts, s4_xs, s4_wc)], w_ts_wt=0.50, w_xs_wt=0.35, w_wc_wt=0.15, ema=0.045, sy=2020)
+    res = v16.sim_v16(d, bts, bxs, bwc, w_ts_wt=0.50, w_xs_wt=0.35, w_wc_wt=0.15, ema=0.045, sy=2020)
+    assert np.isfinite(res['cost1']['sharpe'])
+    assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
 
 
 
