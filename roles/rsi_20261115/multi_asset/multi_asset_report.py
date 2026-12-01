@@ -42,9 +42,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V17_Ens4_EMA045", "unified_120_v17_results.json", "11_Ens4_V17_EMA045", "16.0M"),
     ("V17_SuperApex42S_Meta", "unified_120_v17_results.json", "22_Ens7_V16V17_SuperApex42S_CausalMeta_EMA05", "25.2M"),
     ("V17_HierTriAttnMoE_EMA05", "unified_120_v17_results.json", "2_FamB_HierTriAttnMoE_EMA05", "4.04M"),
+    ("V18_Fam1_Disjoint", "unified_120_v18_results.json", "1_Fam1_HierTriAttnMoE_EMA05", "4.04M"),
+    ("V18_ApexDuo_RiskBal", "unified_120_v18_results.json", "24_ApexDuo_V16F2_V17FB_RiskBal_EMA05", "7.39M"),
+    ("V18_FamB1_12Seed", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05", "4.04M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V18_FamB1_12Seed_4.0M", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05"),
+    ("V18_ApexDuo_RiskBal_7.4M", "unified_120_v18_results.json", "24_ApexDuo_V16F2_V17FB_RiskBal_EMA05"),
     ("V17_HierTriAttnMoE_4.0M", "unified_120_v17_results.json", "2_FamB_HierTriAttnMoE_EMA05"),
     ("V17_SuperApex42S_Meta_25.2M", "unified_120_v17_results.json", "22_Ens7_V16V17_SuperApex42S_CausalMeta_EMA05"),
     ("V16_HierTriMoE_EMA05_3.3M", "unified_120_v16_results.json", "6_Fam2_HierTriMoE_EMA05"),
@@ -144,6 +149,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v16_ens = by_stage["V16_Ens4_RiskBal"]
     v17_attn = by_stage["V17_HierTriAttnMoE_EMA05"]
     v17_meta = by_stage["V17_SuperApex42S_Meta"]
+    v18_12s = by_stage["V18_FamB1_12Seed"]
+    v18_duo = by_stage["V18_ApexDuo_RiskBal"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -177,6 +184,14 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
             float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v17_attn["class_attr"].values()
         ),
         "v17_superapex42_meta_sharpe_gt_1_25": v17_meta["sharpe_1x"] > 1.25,
+        "v18_12seed_sharpe_gt_1_28": v18_12s["sharpe_1x"] > 1.28,
+        "v18_12seed_2x_sharpe_gt_1_22": v18_12s["sharpe_2x"] > 1.22,
+        "v18_12seed_all_4_pillars_pos": all(
+            float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v18_12s["class_attr"].values()
+        ),
+        "v18_apexduo_rb_bear_gt_2_2": (
+            float(v18_duo["subwindows"]["2022_Bear"]) > 2.2
+        ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
