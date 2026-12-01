@@ -1,5 +1,5 @@
-"""V18 ~16.7M All-Attn HierTriMoE Apex & 48-Seed Cross-Gen Elite Super-Ensemble."""
-import argparse, concurrent.futures, copy, json, math, time, urllib.request
+"""V18 ~17.1M All-Attn HierTriMoE Apex & 48-Seed Cross-Gen Elite Super-Ensemble (Multi-Worker CUDA + TF32)."""
+import argparse, concurrent.futures, copy, json, math, multiprocessing as mp, os, time, urllib.request
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -610,6 +610,69 @@ class Fam4_HierCrossAttnMoE(_BaseHierTri):
         neg = self._core(torch.cat([-xo, xe], -1), mask, cl_ids, rw)
         return self.heads.sym_out(pos, neg, xe)
 
+
+class Ref_V16_Fam2_HierTriMoE(_BaseHierTri):
+    """~3.35M-Param Exact V16 Fam2 (14-Tok HierTriStat + 4x MacroMix + 4-Exp SwiGLU RegimeMoE)."""
+    def __init__(self, mo=144, me=96, d=240, k_cl=9, n_p=4, n_exp=4, ef=300, drop=0.33, nh=4):
+        super().__init__(k_cl, n_p)
+        nf = mo + me
+        self.nm = nn.LayerNorm(nf); self.g1, self.g2 = GRN(nf, d, drop), GRN(d, d, drop)
+        self.p_cl, self.p_pl, self.p_gl = nn.Linear(d * 3, d), nn.Linear(d * 3, d), nn.Linear(d * 3, d)
+        self.mix = nn.ModuleList([_MacroMixBlock(k_cl + n_p + 1, d, drop) for _ in range(4)])
+        self.film = nn.Sequential(nn.Linear(d * 3, d * 2), nn.GELU(), nn.Dropout(drop), nn.Linear(d * 2, d * 2))
+        self.fnm = nn.LayerNorm(d)
+        self.moe = _SwiGLURegimeMoE(d, me, n_exp=n_exp, ef=ef, drop=drop)
+        self.heads = _TriHead(d, me, nh, drop)
+
+    def _core(self, x, mask, cl_ids, rw):
+        h = self.g2(self.g1(self.nm(x)))
+        mf, cm, pm = self._masks(cl_ids, mask, h.dtype)
+        z = _hier_tristat_pool(h, mf, cm, pm, self.p_cl, self.p_pl, self.p_gl)
+        for blk in self.mix: z = blk(z)
+        zb = torch.einsum('bkd,nk->bnd', z[:, :self.k_cl], cm)
+        zp = torch.einsum('bpd,np->bnd', z[:, self.k_cl:self.k_cl + self.n_p], pm)
+        zg = z[:, self.k_cl + self.n_p:].expand_as(h)
+        gam, bet = self.film(torch.cat([zb, zp, zg], -1)).chunk(2, -1)
+        hf = self.moe.apply(self.fnm(h * (1.0 + torch.tanh(gam)) + bet), rw, mf)
+        return self.heads.split_scores(hf)
+
+    def forward(self, xo, xe, mask, cl_ids):
+        rw = self.moe.route(xe)
+        pos = self._core(torch.cat([xo, xe], -1), mask, cl_ids, rw)
+        neg = self._core(torch.cat([-xo, xe], -1), mask, cl_ids, rw)
+        return self.heads.sym_out(pos, neg, xe)
+
+
+MODEL_REGISTRY = {
+    'Fam1_HierTriAttnMoE_14Tok': Fam1_HierTriAttnMoE_14Tok,
+    'Fam2_PureHierAttn4_TokEmb': Fam2_PureHierAttn4_TokEmb,
+    'Fam3_RegimeAttnHierMoE': Fam3_RegimeAttnHierMoE,
+    'Fam4_HierCrossAttnMoE': Fam4_HierCrossAttnMoE,
+    'Ref_V16_Fam2_HierTriMoE': Ref_V16_Fam2_HierTriMoE,
+}
+_WORKER_CTX: dict = {}
+
+
+def _enable_tf32(dev: torch.device) -> None:
+    if dev.type == 'cuda':
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
+        torch.set_float32_matmul_precision('high')
+
+
+def _auto_workers() -> int:
+    if not torch.cuda.is_available():
+        return 1
+    vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+    if vram_gb >= 70.0:
+        return 12
+    if vram_gb >= 35.0:
+        return 8
+    if vram_gb >= 20.0:
+        return 4
+    return 2
+
+
 def _causal_ema_conv(w: torch.Tensor, alpha: float = 0.20, klen: int = 20) -> torch.Tensor:
     """Vectorized strictly causal exponential moving smoother over batch time axis [B, N]."""
     b, n = w.shape
@@ -624,48 +687,39 @@ def _causal_ema_conv(w: torch.Tensor, alpha: float = 0.20, klen: int = 20) -> to
     return F_.conv1d(torch.cat([pad, wt], dim=2), ker).squeeze(1).transpose(0, 1)
 
 
-def train_v18_gpu(
-    name: str, factory, d: dict, yrs: list[int], *,
-    seeds: tuple[int, ...] = SEEDS, ckpt_dir: Path | None = None,
-    epochs: int = 24, lr: float = 7.5e-4, bsz: int = 96,
-    ema_alpha: float = 0.20, ema_klen: int = 20,
-    ss_w: tuple[float, float] = (0.65, 0.35),
-    wj_w: tuple[float, float, float] = (0.45, 0.45, 0.10),
-):
-    if ckpt_dir is not None:
-        ckpt_dir.mkdir(parents=True, exist_ok=True)
-        ckpt_p = ckpt_dir / f'{name}_preds.npz'
-        if ckpt_p.is_file():
-            z = np.load(ckpt_p, allow_pickle=False)
-            meta = json.loads(str(z['meta']))
-            if meta.get('seed_list') == list(seeds) or (meta.get('seed_list') is None and meta.get('seeds') == len(seeds)):
-                print(f'  [{name}] Loaded cached checkpoint ({meta})', flush=True)
-                return z['ts'], z['xs'], z['wc'], meta
-
+def _build_ctx(d: dict) -> dict:
     dev = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    _enable_tf32(dev)
     amp_dtype = torch.bfloat16 if (dev.type == 'cuda' and torch.cuda.get_device_capability(0)[0] >= 8) else torch.float16
     use_amp = (dev.type == 'cuda')
-    dts, m = d['dates'], d['mask']
-    Xo, Xe = d['MS_odd'], d['MS_even']
-    yts, yxs, ywc, rnr, r5d = d['Y_ts'], d['Y_xs'], d['Y_wc'], d['r_next_risk'], d['r_5d_risk']
-    cl_t = torch.as_tensor(d['cluster_ids'], dtype=torch.long, device=dev)
-    cost_t = torch.as_tensor(d['cost_bps'] * 1e-4, dtype=torch.float32, device=dev)
-    hw = torch.tensor([0.10, 0.25, 0.35, 0.30], dtype=torch.float32, device=dev)
-    cl_masks = [torch.as_tensor(d['cluster_ids'] == k, dtype=torch.bool, device=dev) for k in range(len(CLUSTERS))]
-    p_masks = [torch.as_tensor(d['cls_ids'] == pid, dtype=torch.bool, device=dev) for pid in range(len(ASSET_CLASSES))]
-    T, N = m.shape
-    sp_ts, sp_xs, sp_wc = np.full((len(seeds), T, N), np.nan), np.full((len(seeds), T, N), np.nan), np.full((len(seeds), T, N), np.nan)
-    t0 = time.perf_counter()
+    dy = np.asarray(d['dates_year'], np.int32) if 'dates_year' in d else np.asarray(d['dates'].year, np.int32)
+    return {
+        'dev': dev, 'amp_dtype': amp_dtype, 'use_amp': use_amp,
+        'dates_year': dy, 'm': d['mask'], 'Xo': d['MS_odd'], 'Xe': d['MS_even'],
+        'yts': d['Y_ts'], 'yxs': d['Y_xs'], 'ywc': d['Y_wc'],
+        'rnr': d['r_next_risk'], 'r5d': d['r_5d_risk'],
+        'cl_t': torch.as_tensor(d['cluster_ids'], dtype=torch.long, device=dev),
+        'cost_t': torch.as_tensor(d['cost_bps'] * 1e-4, dtype=torch.float32, device=dev),
+        'hw': torch.tensor([0.10, 0.25, 0.35, 0.30], dtype=torch.float32, device=dev),
+        'cl_masks': [torch.as_tensor(d['cluster_ids'] == k, dtype=torch.bool, device=dev) for k in range(len(CLUSTERS))],
+        'p_masks': [torch.as_tensor(d['cls_ids'] == pid, dtype=torch.bool, device=dev) for pid in range(len(ASSET_CLASSES))],
+    }
 
-    with torch.no_grad():
-        chk = factory().to(dev).eval(); n_params = sum(p.numel() for p in chk.parameters())
-        xo_t = torch.randn(2, N, Xo.shape[2], device=dev); xe_t = torch.randn(2, N, Xe.shape[2], device=dev)
-        mk_t = torch.ones(2, N, dtype=torch.bool, device=dev)
-        mk_t[0, -5:] = False
-        a1, a2, a3 = chk(xo_t, xe_t, mk_t, cl_t); b1, b2, b3 = chk(-xo_t, xe_t, mk_t, cl_t)
-        err = max(float((a1 + b1).abs().max()), float((a2 + b2).abs().max()), float((a3 + b3).abs().max()))
-        assert err < 1e-5, f'{name} OddSym failed: {err}'
-        print(f'  [{name}] params={n_params:,} | OddSym err={err:.2e} | seeds={len(seeds)} | amp={amp_dtype}', flush=True)
+
+def _fit_single_fold_seed(ctx: dict, factory, yr: int, sd: int, epochs: int, lr: float, bsz: int, ema_alpha: float, ema_klen: int, ss_w: tuple[float, float], wj_w: tuple[float, float, float]):
+    dev, amp_dtype, use_amp = ctx['dev'], ctx['amp_dtype'], ctx['use_amp']
+    dy, m, Xo, Xe = ctx['dates_year'], ctx['m'], ctx['Xo'], ctx['Xe']
+    yts, yxs, ywc, rnr, r5d = ctx['yts'], ctx['yxs'], ctx['ywc'], ctx['rnr'], ctx['r5d']
+    cl_t, cost_t, hw, cl_masks, p_masks = ctx['cl_t'], ctx['cost_t'], ctx['hw'], ctx['cl_masks'], ctx['p_masks']
+
+    te = np.flatnonzero(dy == yr)
+    if not len(te) or int(te[0]) - PURGE < 380:
+        return None
+    cut = int(te[0]) - PURGE
+    vl = min(180, max(90, int((cut - 120) * 0.18)))
+    tre = cut - vl - PURGE
+    if tre < 180:
+        return None
 
     def blks(rows):
         out = []
@@ -681,6 +735,11 @@ def train_v18_gpu(
                 'rnr': torch.as_tensor(rnr[tg], device=dev), 'r5d': torch.as_tensor(r5d[tg], device=dev),
             })
         return out
+
+    tb, vb = blks(np.arange(120, tre)), blks(np.arange(tre + PURGE, cut))
+    if not tb or not vb:
+        return None
+    te_chunks = [te[i:i + bsz] for i in range(0, len(te), bsz)]
 
     def loss_fn(mod, b):
         xo_i, xe_i = b['xo'], b['xe']
@@ -747,53 +806,153 @@ def train_v18_gpu(
 
         return 0.35 * mse + 0.25 * net_ss(w_ts) + 0.30 * net_ss(w_xs) + 0.15 * net_ss(w_wc) + 0.45 * net_ss(w_j) + smooth
 
-    for yr in yrs:
-        te = np.flatnonzero(dts.year == yr)
-        if not len(te) or int(te[0]) - PURGE < 380: continue
-        cut = int(te[0]) - PURGE; vl = min(180, max(90, int((cut - 120) * 0.18))); tre = cut - vl - PURGE
-        if tre < 180: continue
-        tb, vb = blks(np.arange(120, tre)), blks(np.arange(tre + PURGE, cut))
-        if not tb or not vb: continue
-        te_chunks = [te[i:i + bsz] for i in range(0, len(te), bsz)]
-        for si, sd in enumerate(seeds):
-            torch.manual_seed(sd + yr)
-            if dev.type == 'cuda': torch.cuda.manual_seed_all(sd + yr)
-            rng = np.random.default_rng(sd + yr)
-            mod = factory().to(dev)
-            opt = torch.optim.AdamW(mod.parameters(), lr=lr, weight_decay=3.0e-2)
-            sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs - 3, 1), eta_min=lr * 0.1)
-            scaler = torch.amp.GradScaler('cuda', enabled=(use_amp and amp_dtype == torch.float16))
-            top3, bv, bad = [], 1e9, 0
-            for ep in range(epochs):
-                mod.train()
-                if ep < 3:
-                    for pg in opt.param_groups: pg['lr'] = lr * (ep + 1) / 3.0
-                for bi in rng.permutation(len(tb)):
-                    opt.zero_grad(set_to_none=True)
-                    with torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp): loss = loss_fn(mod, tb[bi])
-                    if scaler.is_enabled():
-                        scaler.scale(loss).backward(); scaler.unscale_(opt); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); scaler.step(opt); scaler.update()
-                    else:
-                        loss.backward(); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); opt.step()
-                if ep >= 2: sch.step()
-                mod.eval()
-                with torch.no_grad(), torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp):
-                    v = sum(float(loss_fn(mod, b).item()) for b in vb) / len(vb)
-                top3.append((v, copy.deepcopy(mod.state_dict())))
-                top3 = sorted(top3, key=lambda x: x[0])[:3]
-                if v < bv - 1e-5: bv, bad = v, 0
-                else:
-                    bad += 1
-                    if bad >= 6: break
-            avg_sd = {k: (sum(sd_i[k] for _, sd_i in top3) / len(top3) if top3[0][1][k].is_floating_point() else top3[0][1][k]) for k in top3[0][1]}
-            mod.load_state_dict(avg_sd); mod.eval()
-            with torch.no_grad(), torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp):
-                for tc in te_chunks:
-                    pt, px, pwo = mod(torch.as_tensor(Xo[tc], device=dev), torch.as_tensor(Xe[tc], device=dev), torch.as_tensor(m[tc], device=dev), cl_t)
-                    sp_ts[si, tc] = (pt.float() * hw).sum(-1).cpu().numpy()
-                    sp_xs[si, tc] = (px.float() * hw).sum(-1).cpu().numpy()
-                    sp_wc[si, tc] = (pwo.float() * hw).sum(-1).cpu().numpy()
-        print(f'  [{name}] fold={yr} tr={tre-120} te={len(te)} t={time.perf_counter()-t0:.1f}s', flush=True)
+    torch.manual_seed(sd + yr)
+    if dev.type == 'cuda': torch.cuda.manual_seed_all(sd + yr)
+    rng = np.random.default_rng(sd + yr)
+    mod = factory().to(dev)
+    opt = torch.optim.AdamW(mod.parameters(), lr=lr, weight_decay=3.0e-2)
+    sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max(epochs - 3, 1), eta_min=lr * 0.1)
+    scaler = torch.amp.GradScaler('cuda', enabled=(use_amp and amp_dtype == torch.float16))
+    top3, bv, bad = [], 1e9, 0
+    for ep in range(epochs):
+        mod.train()
+        if ep < 3:
+            for pg in opt.param_groups: pg['lr'] = lr * (ep + 1) / 3.0
+        for bi in rng.permutation(len(tb)):
+            opt.zero_grad(set_to_none=True)
+            with torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp): loss = loss_fn(mod, tb[bi])
+            if scaler.is_enabled():
+                scaler.scale(loss).backward(); scaler.unscale_(opt); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); scaler.step(opt); scaler.update()
+            else:
+                loss.backward(); nn.utils.clip_grad_norm_(mod.parameters(), 1.0); opt.step()
+        if ep >= 2: sch.step()
+        mod.eval()
+        with torch.no_grad(), torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp):
+            v = sum(float(loss_fn(mod, b).item()) for b in vb) / len(vb)
+        top3.append((v, copy.deepcopy(mod.state_dict())))
+        top3 = sorted(top3, key=lambda x: x[0])[:3]
+        if v < bv - 1e-5: bv, bad = v, 0
+        else:
+            bad += 1
+            if bad >= 6: break
+    avg_sd = {k: (sum(sd_i[k] for _, sd_i in top3) / len(top3) if top3[0][1][k].is_floating_point() else top3[0][1][k]) for k in top3[0][1]}
+    mod.load_state_dict(avg_sd); mod.eval()
+
+    N = m.shape[1]
+    p_ts, p_xs, p_wc = np.full((len(te), N), np.nan), np.full((len(te), N), np.nan), np.full((len(te), N), np.nan)
+    pos = 0
+    with torch.no_grad(), torch.amp.autocast('cuda', dtype=amp_dtype, enabled=use_amp):
+        for tc in te_chunks:
+            pt, px, pwo = mod(torch.as_tensor(Xo[tc], device=dev), torch.as_tensor(Xe[tc], device=dev), torch.as_tensor(m[tc], device=dev), cl_t)
+            k = len(tc)
+            p_ts[pos:pos + k] = (pt.float() * hw).sum(-1).cpu().numpy()
+            p_xs[pos:pos + k] = (px.float() * hw).sum(-1).cpu().numpy()
+            p_wc[pos:pos + k] = (pwo.float() * hw).sum(-1).cpu().numpy()
+            pos += k
+    return te, p_ts, p_xs, p_wc
+
+
+def _worker_init(tensor_file_str: str) -> None:
+    torch.set_num_threads(2)
+    d_light = torch.load(tensor_file_str, map_location='cpu', weights_only=False)
+    _WORKER_CTX.clear()
+    _WORKER_CTX.update(_build_ctx(d_light))
+
+
+def _run_fold_seed_task(task: tuple):
+    model_key, yr, si, sd, epochs, lr, bsz, ema_alpha, ema_klen, ss_w, wj_w = task
+    factory = MODEL_REGISTRY[model_key]
+    res = _fit_single_fold_seed(_WORKER_CTX, factory, yr, sd, epochs, lr, bsz, ema_alpha, ema_klen, ss_w, wj_w)
+    if res is None:
+        return yr, si, None, None, None, None
+    te, p_ts, p_xs, p_wc = res
+    return yr, si, te, p_ts, p_xs, p_wc
+
+
+def train_v18_gpu(
+    name: str, factory, d: dict, yrs: list[int], *,
+    seeds: tuple[int, ...] = SEEDS, ckpt_dir: Path | None = None,
+    epochs: int = 24, lr: float = 7.5e-4, bsz: int = 96,
+    ema_alpha: float = 0.20, ema_klen: int = 20,
+    ss_w: tuple[float, float] = (0.65, 0.35),
+    wj_w: tuple[float, float, float] = (0.45, 0.45, 0.10),
+    workers: int = 1, model_key: str | None = None, tensor_cache: Path | None = None,
+):
+    if ckpt_dir is not None:
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_p = ckpt_dir / f'{name}_preds.npz'
+        if ckpt_p.is_file():
+            z = np.load(ckpt_p, allow_pickle=False)
+            meta = json.loads(str(z['meta']))
+            if meta.get('seed_list') == list(seeds) or (meta.get('seed_list') is None and meta.get('seeds') == len(seeds)):
+                print(f'  [{name}] Loaded cached checkpoint ({meta})', flush=True)
+                return z['ts'], z['xs'], z['wc'], meta
+
+    ctx = _build_ctx(d)
+    dev, amp_dtype = ctx['dev'], ctx['amp_dtype']
+    Xo, Xe, cl_t = ctx['Xo'], ctx['Xe'], ctx['cl_t']
+    T, N = ctx['m'].shape
+    sp_ts, sp_xs, sp_wc = np.full((len(seeds), T, N), np.nan), np.full((len(seeds), T, N), np.nan), np.full((len(seeds), T, N), np.nan)
+    t0 = time.perf_counter()
+
+    with torch.no_grad():
+        chk = factory().to(dev).eval(); n_params = sum(p.numel() for p in chk.parameters())
+        xo_t = torch.randn(2, N, Xo.shape[2], device=dev); xe_t = torch.randn(2, N, Xe.shape[2], device=dev)
+        mk_t = torch.ones(2, N, dtype=torch.bool, device=dev)
+        mk_t[0, -5:] = False
+        a1, a2, a3 = chk(xo_t, xe_t, mk_t, cl_t); b1, b2, b3 = chk(-xo_t, xe_t, mk_t, cl_t)
+        err = max(float((a1 + b1).abs().max()), float((a2 + b2).abs().max()), float((a3 + b3).abs().max()))
+        assert err < 1e-5, f'{name} OddSym failed: {err}'
+        print(f'  [{name}] params={n_params:,} | OddSym err={err:.2e} | seeds={len(seeds)} | workers={workers} | amp={amp_dtype}', flush=True)
+
+    if workers > 1 and model_key is not None:
+        tcache = tensor_cache if tensor_cache is not None else ((ckpt_dir / '_d_tensors.pt') if ckpt_dir is not None else Path('/tmp/_v18_tensors.pt'))
+        tcache.parent.mkdir(parents=True, exist_ok=True)
+        if not tcache.is_file():
+            d_light = {
+                'dates_year': ctx['dates_year'], 'mask': ctx['m'], 'MS_odd': Xo, 'MS_even': Xe,
+                'Y_ts': ctx['yts'], 'Y_xs': ctx['yxs'], 'Y_wc': ctx['ywc'],
+                'r_next_risk': ctx['rnr'], 'r_5d_risk': ctx['r5d'],
+                'cluster_ids': d['cluster_ids'], 'cls_ids': d['cls_ids'], 'cost_bps': d['cost_bps'],
+            }
+            tmp_tc = tcache.with_suffix('.pt.tmp')
+            torch.save(d_light, tmp_tc)
+            os.replace(tmp_tc, tcache)
+        del ctx
+        if dev.type == 'cuda':
+            torch.cuda.empty_cache()
+
+        tasks = [
+            (model_key, int(yr), si, int(sd), epochs, lr, bsz, ema_alpha, ema_klen, ss_w, wj_w)
+            for yr in reversed(yrs)
+            for si, sd in enumerate(seeds)
+        ]
+        done_per_yr = {int(yr): 0 for yr in yrs}
+        with concurrent.futures.ProcessPoolExecutor(
+            max_workers=workers, mp_context=mp.get_context('spawn'),
+            initializer=_worker_init, initargs=(str(tcache),),
+        ) as ex:
+            futs = [ex.submit(_run_fold_seed_task, t) for t in tasks]
+            for fut in concurrent.futures.as_completed(futs):
+                yr, si, te, p_ts, p_xs, p_wc = fut.result()
+                if te is not None:
+                    sp_ts[si, te], sp_xs[si, te], sp_wc[si, te] = p_ts, p_xs, p_wc
+                done_per_yr[yr] += 1
+                if done_per_yr[yr] == len(seeds) and te is not None:
+                    print(f'  [{name}] fold={yr} te={len(te)} seeds={len(seeds)} done t={time.perf_counter()-t0:.1f}s', flush=True)
+    else:
+        for yr in yrs:
+            ran = False
+            te_len = 0
+            for si, sd in enumerate(seeds):
+                res = _fit_single_fold_seed(ctx, factory, yr, sd, epochs, lr, bsz, ema_alpha, ema_klen, ss_w, wj_w)
+                if res is not None:
+                    te, p_ts, p_xs, p_wc = res
+                    sp_ts[si, te], sp_xs[si, te], sp_wc[si, te] = p_ts, p_xs, p_wc
+                    ran, te_len = True, len(te)
+            if ran:
+                print(f'  [{name}] fold={yr} te={te_len} seeds={len(seeds)} done t={time.perf_counter()-t0:.1f}s', flush=True)
+
     m_ts, m_xs, m_wc = np.full((T, N), np.nan), np.full((T, N), np.nan), np.full((T, N), np.nan)
     for sp, ms in ((sp_ts, m_ts), (sp_xs, m_xs), (sp_wc, m_wc)):
         ok = np.isfinite(sp).any(0)
@@ -994,26 +1153,43 @@ def causal_meta_blend(
 def main():
     parser = argparse.ArgumentParser(description='Unified-120 V18 All-Attn HierTriMoE Apex & 48-Seed Cross-Gen Super-Ensemble')
     parser.add_argument('--seeds', type=int, default=0, help='Override number of seeds per family (0=auto: 6)')
+    parser.add_argument('--workers', type=int, default=0, help='Parallel (fold, seed) CUDA workers (0=auto by VRAM)')
+    parser.add_argument('--skip-ref-rebuild', action='store_true', help='Skip auto-rebuilding missing V16_Fam2 / V17_FamB reference checkpoints on fast GPUs')
     args = parser.parse_args()
 
     t0 = time.perf_counter(); od = Path('/content/multi_asset_v18'); od.mkdir(parents=True, exist_ok=True)
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'
+    vram_gb = (torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)) if torch.cuda.is_available() else 0.0
+    is_fast_gpu = torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8
+    amp_dtype = torch.bfloat16 if is_fast_gpu else torch.float16
+    workers = args.workers if args.workers > 0 else _auto_workers()
     n_seeds = args.seeds if args.seeds > 0 else 6
     seeds_base = tuple(101 * (i + 1) for i in range(n_seeds))
     seeds_disjoint = tuple(101 * (6 + i + 1) for i in range(n_seeds))
 
-    print(f'[Unified-120 V18 All-Attn HierTriMoE Apex] torch={torch.__version__} gpu={gpu_name} base={seeds_base} disj={seeds_disjoint}', flush=True)
+    print(f'[Unified-120 V18 All-Attn HierTriMoE Apex] torch={torch.__version__} gpu={gpu_name} vram={vram_gb:.1f}GB workers={workers} amp={amp_dtype} base={seeds_base} disj={seeds_disjoint}', flush=True)
     d = load_u120_v18(od / 'cache')
     cc = {ASSET_CLASSES[c]: int((d['cls_ids'] == c).sum()) for c in range(len(ASSET_CLASSES))}
     clc = {CLUSTER_NAMES[k]: int((d['cluster_ids'] == k).sum()) for k in range(len(CLUSTERS))}
     print(f'Loaded {len(d["symbols"])} assets x {len(d["dates"])} days | v18=144+96 | pillars={cc}', flush=True)
     yrs = list(range(2019, 2027))
 
-    train_kw = dict(ckpt_dir=od, epochs=24, lr=7.5e-4, bsz=96, ema_alpha=0.20, ema_klen=20, ss_w=(0.65, 0.35), wj_w=(0.45, 0.45, 0.10))
-    f1_ts, f1_xs, f1_wc, m1 = train_v18_gpu('Fam1_HierTriAttnMoE_14Tok', lambda: Fam1_HierTriAttnMoE_14Tok(), d, yrs, seeds=seeds_disjoint, **train_kw)
-    f2_ts, f2_xs, f2_wc, m2 = train_v18_gpu('Fam2_PureHierAttn4_TokEmb', lambda: Fam2_PureHierAttn4_TokEmb(), d, yrs, seeds=seeds_base, **train_kw)
-    f3_ts, f3_xs, f3_wc, m3 = train_v18_gpu('Fam3_RegimeAttnHierMoE',    lambda: Fam3_RegimeAttnHierMoE(),    d, yrs, seeds=seeds_base, **train_kw)
-    f4_ts, f4_xs, f4_wc, m4 = train_v18_gpu('Fam4_HierCrossAttnMoE',     lambda: Fam4_HierCrossAttnMoE(),     d, yrs, seeds=seeds_base, **train_kw)
+    tcache = od / '_d_tensors.pt'
+    train_kw = dict(ckpt_dir=od, epochs=24, lr=7.5e-4, bsz=96, ema_alpha=0.20, ema_klen=20, ss_w=(0.65, 0.35), wj_w=(0.45, 0.45, 0.10), workers=workers, tensor_cache=tcache)
+    f1_ts, f1_xs, f1_wc, m1 = train_v18_gpu('Fam1_HierTriAttnMoE_14Tok', lambda: Fam1_HierTriAttnMoE_14Tok(), d, yrs, seeds=seeds_disjoint, model_key='Fam1_HierTriAttnMoE_14Tok', **train_kw)
+    f2_ts, f2_xs, f2_wc, m2 = train_v18_gpu('Fam2_PureHierAttn4_TokEmb', lambda: Fam2_PureHierAttn4_TokEmb(), d, yrs, seeds=seeds_base,     model_key='Fam2_PureHierAttn4_TokEmb', **train_kw)
+    f3_ts, f3_xs, f3_wc, m3 = train_v18_gpu('Fam3_RegimeAttnHierMoE',    lambda: Fam3_RegimeAttnHierMoE(),    d, yrs, seeds=seeds_base,     model_key='Fam3_RegimeAttnHierMoE', **train_kw)
+    f4_ts, f4_xs, f4_wc, m4 = train_v18_gpu('Fam4_HierCrossAttnMoE',     lambda: Fam4_HierCrossAttnMoE(),     d, yrs, seeds=seeds_base,     model_key='Fam4_HierCrossAttnMoE', **train_kw)
+
+    if is_fast_gpu and not args.skip_ref_rebuild:
+        v17_fb_p = Path('/content/multi_asset_v17/FamB_HierTriAttnMoE_14Tok_preds.npz')
+        if not v17_fb_p.is_file():
+            print('  [RefRebuild] Building missing V17_FamB reference on fast Ampere/Hopper GPU...', flush=True)
+            train_v18_gpu('FamB_HierTriAttnMoE_14Tok', lambda: Fam1_HierTriAttnMoE_14Tok(), d, yrs, seeds=seeds_base, ckpt_dir=Path('/content/multi_asset_v17'), epochs=24, lr=7.5e-4, bsz=96, workers=workers, model_key='Fam1_HierTriAttnMoE_14Tok', tensor_cache=tcache)
+        v16_f2_p = Path('/content/multi_asset_v16/Fam2_HierTriStatMoE_14Tok_preds.npz')
+        if not v16_f2_p.is_file():
+            print('  [RefRebuild] Building missing V16_Fam2 reference on fast Ampere/Hopper GPU...', flush=True)
+            train_v18_gpu('Fam2_HierTriStatMoE_14Tok', lambda: Ref_V16_Fam2_HierTriMoE(), d, yrs, seeds=seeds_base, ckpt_dir=Path('/content/multi_asset_v16'), epochs=24, lr=7.5e-4, bsz=96, workers=workers, model_key='Ref_V16_Fam2_HierTriMoE', tensor_cache=tcache)
     np.savez_compressed(
         od / 'v18_preds.npz',
         f1_ts=f1_ts, f1_xs=f1_xs, f1_wc=f1_wc,
