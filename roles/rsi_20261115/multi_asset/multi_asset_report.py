@@ -39,9 +39,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V16_CausalMeta", "unified_120_v16_results.json", "15_Ens4_V16_CausalMeta_RiskBal_EMA045", "12.6M"),
     ("V16_Ens4_RiskBal", "unified_120_v16_results.json", "12_Ens4_V16_RiskBal_50_35_15_EMA05", "12.6M"),
     ("V16_HierTriMoE_EMA05", "unified_120_v16_results.json", "6_Fam2_HierTriMoE_EMA05", "3.35M"),
+    ("V17_Ens4_EMA045", "unified_120_v17_results.json", "11_Ens4_V17_EMA045", "16.0M"),
+    ("V17_SuperApex42S_Meta", "unified_120_v17_results.json", "22_Ens7_V16V17_SuperApex42S_CausalMeta_EMA05", "25.2M"),
+    ("V17_HierTriAttnMoE_EMA05", "unified_120_v17_results.json", "2_FamB_HierTriAttnMoE_EMA05", "4.04M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V17_HierTriAttnMoE_4.0M", "unified_120_v17_results.json", "2_FamB_HierTriAttnMoE_EMA05"),
+    ("V17_SuperApex42S_Meta_25.2M", "unified_120_v17_results.json", "22_Ens7_V16V17_SuperApex42S_CausalMeta_EMA05"),
     ("V16_HierTriMoE_EMA05_3.3M", "unified_120_v16_results.json", "6_Fam2_HierTriMoE_EMA05"),
     ("V16_Ens4_RiskBal_12.6M", "unified_120_v16_results.json", "12_Ens4_V16_RiskBal_50_35_15_EMA05"),
     ("V15_HierTriMoE_EMA05_3.3M", "unified_120_v15_results.json", "6_Fam2_EMA05"),
@@ -137,6 +142,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v15_meta = by_stage["V15_CausalMeta"]
     v16_champ = by_stage["V16_HierTriMoE_EMA05"]
     v16_ens = by_stage["V16_Ens4_RiskBal"]
+    v17_attn = by_stage["V17_HierTriAttnMoE_EMA05"]
+    v17_meta = by_stage["V17_SuperApex42S_Meta"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -163,6 +170,13 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v16_champ_alpha_tstat_gt_3": (v16_champ["alpha_tstat_ex_spy"] or 0.0) > 3.0,
         "v16_champ_calmar_gt_0_90": v16_champ["calmar"] > 0.90,
         "v16_ens4_riskbal_sharpe_gt_1_25": v16_ens["sharpe_1x"] > 1.25,
+        "v17_attnm_sharpe_gt_1_38": v17_attn["sharpe_1x"] > 1.38,
+        "v17_attnm_alpha_tstat_gt_3_1": (v17_attn["alpha_tstat_ex_spy"] or 0.0) > 3.1,
+        "v17_attnm_calmar_gt_0_98": v17_attn["calmar"] > 0.98,
+        "v17_attnm_all_4_pillars_pos": all(
+            float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v17_attn["class_attr"].values()
+        ),
+        "v17_superapex42_meta_sharpe_gt_1_25": v17_meta["sharpe_1x"] > 1.25,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
