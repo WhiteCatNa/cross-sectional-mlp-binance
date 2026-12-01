@@ -675,11 +675,13 @@ def test_v18_attn_apex_odd_symmetry_and_smoke(tmp_path):
         v18.Fam2_PureHierAttn4_TokEmb(),
         v18.Fam3_RegimeAttnHierMoE(),
         v18.Fam4_HierCrossAttnMoE(),
+        v18.Ref_V16_Fam2_HierTriMoE(),
     ]
     total_params = 0
-    for mod in mods:
+    for idx, mod in enumerate(mods):
         mod.eval()
-        total_params += sum(p.numel() for p in mod.parameters())
+        if idx < 4:
+            total_params += sum(p.numel() for p in mod.parameters())
         with torch.no_grad():
             ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
             ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
@@ -713,10 +715,18 @@ def test_v18_attn_apex_odd_symmetry_and_smoke(tmp_path):
     spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
     d = v18.build_v18_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
 
-    s2_ts, s2_xs, s2_wc, m2 = v18.train_v18_gpu('Smoke_V18_Fam2', lambda: v18.Fam2_PureHierAttn4_TokEmb(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
-    assert (tmp_path / 'Smoke_V18_Fam2_preds.npz').is_file()
-    assert m2['seed_list'] == [101]
-    r2_ts, r2_xs, r2_wc, _ = v18.train_v18_gpu('Smoke_V18_Fam2', lambda: v18.Fam2_PureHierAttn4_TokEmb(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
+    s2_ts, s2_xs, s2_wc, m2 = v18.train_v18_gpu(
+        'Smoke_V18_Fam2_MP', lambda: v18.Fam2_PureHierAttn4_TokEmb(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam2_PureHierAttn4_TokEmb', tensor_cache=tmp_path / '_d_smoke.pt',
+    )
+    assert (tmp_path / 'Smoke_V18_Fam2_MP_preds.npz').is_file()
+    assert m2['seed_list'] == [101, 202]
+    r2_ts, r2_xs, r2_wc, _ = v18.train_v18_gpu(
+        'Smoke_V18_Fam2_MP', lambda: v18.Fam2_PureHierAttn4_TokEmb(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam2_PureHierAttn4_TokEmb', tensor_cache=tmp_path / '_d_smoke.pt',
+    )
     assert np.allclose(s2_ts, r2_ts, equal_nan=True)
 
     s3_ts, s3_xs, s3_wc, _ = v18.train_v18_gpu('Smoke_V18_Fam3', lambda: v18.Fam3_RegimeAttnHierMoE(), d, [2020], seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32)
