@@ -45,9 +45,13 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V18_Fam1_Disjoint", "unified_120_v18_results.json", "1_Fam1_HierTriAttnMoE_EMA05", "4.04M"),
     ("V18_ApexDuo_RiskBal", "unified_120_v18_results.json", "24_ApexDuo_V16F2_V17FB_RiskBal_EMA05", "7.39M"),
     ("V18_FamB1_12Seed", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05", "4.04M"),
+    ("V19_ApexQuad32S_FP32", "unified_120_v19_results.json", "24_ApexQuad_FP32_32S_EMA045", "16.3M"),
+    ("V19_Fam1_RB_FP32", "unified_120_v19_results.json", "13_Fam1_RB_EMA05", "3.35M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V19_Fam1_RB_FP32_3.35M", "unified_120_v19_results.json", "13_Fam1_RB_EMA05"),
+    ("V19_ApexQuad32S_FP32_16.3M", "unified_120_v19_results.json", "24_ApexQuad_FP32_32S_EMA045"),
     ("V18_FamB1_12Seed_4.0M", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05"),
     ("V18_ApexDuo_RiskBal_7.4M", "unified_120_v18_results.json", "24_ApexDuo_V16F2_V17FB_RiskBal_EMA05"),
     ("V17_HierTriAttnMoE_4.0M", "unified_120_v17_results.json", "2_FamB_HierTriAttnMoE_EMA05"),
@@ -151,6 +155,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v17_meta = by_stage["V17_SuperApex42S_Meta"]
     v18_12s = by_stage["V18_FamB1_12Seed"]
     v18_duo = by_stage["V18_ApexDuo_RiskBal"]
+    v19_f1 = by_stage["V19_Fam1_RB_FP32"]
+    v19_q32 = by_stage["V19_ApexQuad32S_FP32"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -191,6 +197,17 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         ),
         "v18_apexduo_rb_bear_gt_2_2": (
             float(v18_duo["subwindows"]["2022_Bear"]) > 2.2
+        ),
+        "v19_fam1_rb_sharpe_gt_1_29": v19_f1["sharpe_1x"] > 1.29,
+        "v19_fam1_rb_all_4_pillars_pos": all(
+            float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v19_f1["class_attr"].values()
+        ),
+        "v19_fam1_rb_all_8_years_pos": (
+            len(v19_f1["yearly_sharpe"]) == 8
+            and all(float(v) > 0.0 for v in v19_f1["yearly_sharpe"].values())
+        ),
+        "v19_quad32_all_4_pillars_pos": all(
+            float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v19_q32["class_attr"].values()
         ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
