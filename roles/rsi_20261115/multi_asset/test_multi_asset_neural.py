@@ -237,9 +237,9 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     runs_dir = Path("roles/rsi_20261115/runs")
     rep = mar.build_flagship_report(runs_dir)
-    assert len(rep["evolution"]) == 33
+    assert len(rep["evolution"]) == 36
     assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
-    assert len(rep["flagship_portfolios"]) == 17
+    assert len(rep["flagship_portfolios"]) == 19
 
     out_json = tmp_path / "summary.json"
     out_csv = tmp_path / "portfolio.csv"
@@ -251,11 +251,11 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     with out_csv.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 340
+    assert len(rows) == 380
     assert {r["side"] for r in rows} == {"LONG", "SHORT"}
 
     md = mar.format_markdown_table(rep)
-    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md and "V16_HierTriMoE_EMA05" in md and "V17_HierTriAttnMoE_EMA05" in md and "V18_FamB1_12Seed" in md and "V19_Fam1_RB_FP32" in md
+    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md and "V16_HierTriMoE_EMA05" in md and "V17_HierTriAttnMoE_EMA05" in md and "V18_FamB1_12Seed" in md and "V19_Fam1_RB_FP32" in md and "V20_RegimeGated_EMA045" in md
 
     v17_doc = json.loads((runs_dir / "unified_120_v17_results.json").read_text(encoding="utf-8"))
     assert v17_doc["n_assets"] == 120
@@ -276,6 +276,13 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
     assert len(v19_doc["models"]) == 31
     assert v19_doc["precision"] == "fp32"
     assert v19_doc["best_model"] == "13_Fam1_RB_EMA05"
+
+    v20_doc = json.loads((runs_dir / "unified_120_v20_results.json").read_text(encoding="utf-8"))
+    assert v20_doc["n_assets"] == 120
+    assert v20_doc["total_params"] == 14055912
+    assert len(v20_doc["models"]) == 34
+    assert v20_doc["crossgen_loaded"] == ["V19_Fam1_FP32"]
+    assert v20_doc["best_model"] == "14_Fam2_RegimeGated_EMA045"
 
 
 def test_v11_spatiotemporal_odd_symmetry_and_sim():

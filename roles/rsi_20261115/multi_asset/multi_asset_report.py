@@ -47,9 +47,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V18_FamB1_12Seed", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05", "4.04M"),
     ("V19_ApexQuad32S_FP32", "unified_120_v19_results.json", "24_ApexQuad_FP32_32S_EMA045", "16.3M"),
     ("V19_Fam1_RB_FP32", "unified_120_v19_results.json", "13_Fam1_RB_EMA05", "3.35M"),
+    ("V20_Ens4_32S_EMA045", "unified_120_v20_results.json", "18_V20_Ens4_32S_EMA045", "14.1M"),
+    ("V20_DualScaleIC_EMA045", "unified_120_v20_results.json", "15_Fam3_DualScaleIC_EMA045", "3.84M"),
+    ("V20_RegimeGated_EMA045", "unified_120_v20_results.json", "14_Fam2_RegimeGated_EMA045", "3.52M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V20_RegimeGated_3.52M", "unified_120_v20_results.json", "14_Fam2_RegimeGated_EMA045"),
+    ("V20_DualScaleIC_3.84M", "unified_120_v20_results.json", "15_Fam3_DualScaleIC_EMA045"),
     ("V19_Fam1_RB_FP32_3.35M", "unified_120_v19_results.json", "13_Fam1_RB_EMA05"),
     ("V19_ApexQuad32S_FP32_16.3M", "unified_120_v19_results.json", "24_ApexQuad_FP32_32S_EMA045"),
     ("V18_FamB1_12Seed_4.0M", "unified_120_v18_results.json", "20_FamB1_12Seed_HierTriAttnMoE_EMA05"),
@@ -157,6 +162,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v18_duo = by_stage["V18_ApexDuo_RiskBal"]
     v19_f1 = by_stage["V19_Fam1_RB_FP32"]
     v19_q32 = by_stage["V19_ApexQuad32S_FP32"]
+    v20_rg = by_stage["V20_RegimeGated_EMA045"]
+    v20_ds = by_stage["V20_DualScaleIC_EMA045"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -208,6 +215,15 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         ),
         "v19_quad32_all_4_pillars_pos": all(
             float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v19_q32["class_attr"].values()
+        ),
+        "v20_reggated_sharpe_gt_1_32": v20_rg["sharpe_1x"] > 1.32,
+        "v20_reggated_2x_sharpe_gt_1_28": v20_rg["sharpe_2x"] > 1.28,
+        "v20_reggated_all_8_years_pos": (
+            len(v20_rg["yearly_sharpe"]) == 8
+            and all(float(v) > 0.0 for v in v20_rg["yearly_sharpe"].values())
+        ),
+        "v20_dualscale_all_4_pillars_pos": all(
+            float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v20_ds["class_attr"].values()
         ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
