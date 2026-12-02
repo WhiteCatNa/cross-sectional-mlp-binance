@@ -3852,9 +3852,725 @@
           "sharpe_contrib": 0.754
         }
       }
+    },
+    {
+      "stage": "V23_TokRegDual_CorrAdp",
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "5_Fam1_TokRegDual_Disj8_CorrAdp",
+      "params_label": "4.10M",
+      "n_assets": 120,
+      "sharpe_1x": 1.2349,
+      "sharpe_2x": 1.1605,
+      "alpha_sharpe_ex_spy": 1.0051,
+      "alpha_tstat_ex_spy": 2.824,
+      "beta_spy": 0.118,
+      "ann_ret_pct": 8.81,
+      "tot_ret_pct": 94.72,
+      "mdd_pct": -7.64,
+      "calmar": 1.153,
+      "ann_to_x": 12.55,
+      "win_mo_pct": 64.2,
+      "psr_gt0": 0.99977,
+      "boot_sr_ci95": [
+        0.5027,
+        1.9167
+      ],
+      "subwindows": {
+        "2019_2021": 1.066,
+        "2022_Bear": 2.392,
+        "2023_2024": 1.29,
+        "2025_2026": 0.818
+      },
+      "yearly_sharpe": {
+        "2019": 0.731,
+        "2020": 0.38,
+        "2021": 2.27,
+        "2022": 2.392,
+        "2023": 0.334,
+        "2024": 2.234,
+        "2025": 0.473,
+        "2026": 1.168
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": 0.34,
+          "sharpe_contrib": 0.01
+        },
+        "us_equities": {
+          "tot_ret_pct": 49.33,
+          "sharpe_contrib": 1.01
+        },
+        "global_etfs": {
+          "tot_ret_pct": -2.45,
+          "sharpe_contrib": -0.091
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 21.38,
+          "sharpe_contrib": 0.725
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -5.22,
+          "sharpe_contrib": -0.405
+        },
+        "metals": {
+          "tot_ret_pct": -3.79,
+          "sharpe_contrib": -0.302
+        },
+        "energy": {
+          "tot_ret_pct": 4.98,
+          "sharpe_contrib": 0.318
+        },
+        "agri": {
+          "tot_ret_pct": 1.93,
+          "sharpe_contrib": 0.108
+        },
+        "rates": {
+          "tot_ret_pct": -0.23,
+          "sharpe_contrib": -0.045
+        },
+        "fx": {
+          "tot_ret_pct": 2.67,
+          "sharpe_contrib": 0.326
+        },
+        "us_eq": {
+          "tot_ret_pct": 49.33,
+          "sharpe_contrib": 1.01
+        },
+        "intl_crd": {
+          "tot_ret_pct": -2.45,
+          "sharpe_contrib": -0.091
+        },
+        "crypto": {
+          "tot_ret_pct": 21.38,
+          "sharpe_contrib": 0.725
+        }
+      }
+    },
+    {
+      "stage": "V23_TokRegDual_IC12_PilAdp",
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "10_Fam2_TokRegDual_IC12_PilAdp",
+      "params_label": "4.10M",
+      "n_assets": 120,
+      "sharpe_1x": 1.4065,
+      "sharpe_2x": 1.3597,
+      "alpha_sharpe_ex_spy": 1.1152,
+      "alpha_tstat_ex_spy": 3.133,
+      "beta_spy": 0.24,
+      "ann_ret_pct": 13.19,
+      "tot_ret_pct": 165.87,
+      "mdd_pct": -14.72,
+      "calmar": 0.896,
+      "ann_to_x": 10.09,
+      "win_mo_pct": 68.4,
+      "psr_gt0": 0.99995,
+      "boot_sr_ci95": [
+        0.6709,
+        2.1924
+      ],
+      "subwindows": {
+        "2019_2021": 1.387,
+        "2022_Bear": 1.645,
+        "2023_2024": 1.772,
+        "2025_2026": 1.011
+      },
+      "yearly_sharpe": {
+        "2019": 0.719,
+        "2020": 0.271,
+        "2021": 3.661,
+        "2022": 1.645,
+        "2023": 0.588,
+        "2024": 2.892,
+        "2025": 0.565,
+        "2026": 1.502
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -7.87,
+          "sharpe_contrib": -0.294
+        },
+        "us_equities": {
+          "tot_ret_pct": 72.47,
+          "sharpe_contrib": 1.142
+        },
+        "global_etfs": {
+          "tot_ret_pct": -0.28,
+          "sharpe_contrib": -0.013
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 36.76,
+          "sharpe_contrib": 0.906
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -1.05,
+          "sharpe_contrib": -0.119
+        },
+        "metals": {
+          "tot_ret_pct": -4.42,
+          "sharpe_contrib": -0.415
+        },
+        "energy": {
+          "tot_ret_pct": 0.32,
+          "sharpe_contrib": 0.03
+        },
+        "agri": {
+          "tot_ret_pct": -4.51,
+          "sharpe_contrib": -0.326
+        },
+        "rates": {
+          "tot_ret_pct": -0.37,
+          "sharpe_contrib": -0.08
+        },
+        "fx": {
+          "tot_ret_pct": 2.16,
+          "sharpe_contrib": 0.275
+        },
+        "us_eq": {
+          "tot_ret_pct": 72.47,
+          "sharpe_contrib": 1.142
+        },
+        "intl_crd": {
+          "tot_ret_pct": -0.28,
+          "sharpe_contrib": -0.013
+        },
+        "crypto": {
+          "tot_ret_pct": 36.76,
+          "sharpe_contrib": 0.906
+        }
+      }
+    },
+    {
+      "stage": "V23_Elite15_120S_PilHybVol",
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "39_WtEns_Elite15_120S_PilHyb6040_Vol",
+      "params_label": "16.7M (120S)",
+      "n_assets": 120,
+      "sharpe_1x": 1.4228,
+      "sharpe_2x": 1.3531,
+      "alpha_sharpe_ex_spy": 1.1561,
+      "alpha_tstat_ex_spy": 3.248,
+      "beta_spy": 0.184,
+      "ann_ret_pct": 11.96,
+      "tot_ret_pct": 143.91,
+      "mdd_pct": -11.57,
+      "calmar": 1.034,
+      "ann_to_x": 13.45,
+      "win_mo_pct": 67.4,
+      "psr_gt0": 0.99996,
+      "boot_sr_ci95": [
+        0.6914,
+        2.1798
+      ],
+      "subwindows": {
+        "2019_2021": 1.362,
+        "2022_Bear": 1.969,
+        "2023_2024": 1.675,
+        "2025_2026": 0.99
+      },
+      "yearly_sharpe": {
+        "2019": 0.827,
+        "2020": 0.285,
+        "2021": 3.366,
+        "2022": 1.969,
+        "2023": 0.639,
+        "2024": 2.639,
+        "2025": 0.315,
+        "2026": 1.684
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -2.28,
+          "sharpe_contrib": -0.079
+        },
+        "us_equities": {
+          "tot_ret_pct": 67.06,
+          "sharpe_contrib": 1.104
+        },
+        "global_etfs": {
+          "tot_ret_pct": 0.14,
+          "sharpe_contrib": 0.006
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 26.91,
+          "sharpe_contrib": 0.75
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -2.66,
+          "sharpe_contrib": -0.254
+        },
+        "metals": {
+          "tot_ret_pct": -4.04,
+          "sharpe_contrib": -0.359
+        },
+        "energy": {
+          "tot_ret_pct": 4.15,
+          "sharpe_contrib": 0.344
+        },
+        "agri": {
+          "tot_ret_pct": -1.94,
+          "sharpe_contrib": -0.128
+        },
+        "rates": {
+          "tot_ret_pct": -0.43,
+          "sharpe_contrib": -0.091
+        },
+        "fx": {
+          "tot_ret_pct": 2.64,
+          "sharpe_contrib": 0.35
+        },
+        "us_eq": {
+          "tot_ret_pct": 67.06,
+          "sharpe_contrib": 1.104
+        },
+        "intl_crd": {
+          "tot_ret_pct": 0.14,
+          "sharpe_contrib": 0.006
+        },
+        "crypto": {
+          "tot_ret_pct": 26.91,
+          "sharpe_contrib": 0.75
+        }
+      }
+    },
+    {
+      "stage": "V23_Elite15_120S_PilAdp",
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "36_WtEns_Elite15_120S_PilAdp",
+      "params_label": "16.7M (120S)",
+      "n_assets": 120,
+      "sharpe_1x": 1.4316,
+      "sharpe_2x": 1.3834,
+      "alpha_sharpe_ex_spy": 1.1428,
+      "alpha_tstat_ex_spy": 3.21,
+      "beta_spy": 0.237,
+      "ann_ret_pct": 13.09,
+      "tot_ret_pct": 164.12,
+      "mdd_pct": -14.38,
+      "calmar": 0.911,
+      "ann_to_x": 10.14,
+      "win_mo_pct": 68.4,
+      "psr_gt0": 0.99996,
+      "boot_sr_ci95": [
+        0.7074,
+        2.2297
+      ],
+      "subwindows": {
+        "2019_2021": 1.428,
+        "2022_Bear": 1.543,
+        "2023_2024": 1.782,
+        "2025_2026": 1.103
+      },
+      "yearly_sharpe": {
+        "2019": 0.903,
+        "2020": 0.331,
+        "2021": 3.587,
+        "2022": 1.543,
+        "2023": 0.715,
+        "2024": 2.737,
+        "2025": 0.551,
+        "2026": 1.729
+      },
+      "class_attr": {
+        "global_futures": {
+          "tot_ret_pct": -3.8,
+          "sharpe_contrib": -0.143
+        },
+        "us_equities": {
+          "tot_ret_pct": 69.74,
+          "sharpe_contrib": 1.126
+        },
+        "global_etfs": {
+          "tot_ret_pct": 2.63,
+          "sharpe_contrib": 0.13
+        },
+        "crypto_majors": {
+          "tot_ret_pct": 31.68,
+          "sharpe_contrib": 0.863
+        }
+      },
+      "cluster_attr": {
+        "eq_idx": {
+          "tot_ret_pct": -0.64,
+          "sharpe_contrib": -0.078
+        },
+        "metals": {
+          "tot_ret_pct": -3.6,
+          "sharpe_contrib": -0.361
+        },
+        "energy": {
+          "tot_ret_pct": 2.62,
+          "sharpe_contrib": 0.247
+        },
+        "agri": {
+          "tot_ret_pct": -3.58,
+          "sharpe_contrib": -0.258
+        },
+        "rates": {
+          "tot_ret_pct": -0.71,
+          "sharpe_contrib": -0.145
+        },
+        "fx": {
+          "tot_ret_pct": 2.13,
+          "sharpe_contrib": 0.284
+        },
+        "us_eq": {
+          "tot_ret_pct": 69.74,
+          "sharpe_contrib": 1.126
+        },
+        "intl_crd": {
+          "tot_ret_pct": 2.63,
+          "sharpe_contrib": 0.13
+        },
+        "crypto": {
+          "tot_ret_pct": 31.68,
+          "sharpe_contrib": 0.863
+        }
+      }
     }
   ],
   "flagship_portfolios": {
+    "V23_Elite15_120S_PilAdp": {
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "36_WtEns_Elite15_120S_PilAdp",
+      "latest_date": "2026-11-30",
+      "sharpe_1x": 1.4316,
+      "sharpe_2x": 1.3834,
+      "alpha_sharpe_ex_spy": 1.1428,
+      "top_longs": [
+        [
+          "DUK",
+          "us_eq",
+          0.0449
+        ],
+        [
+          "SO",
+          "us_eq",
+          0.0427
+        ],
+        [
+          "VZ",
+          "us_eq",
+          0.0413
+        ],
+        [
+          "LIN",
+          "us_eq",
+          0.0378
+        ],
+        [
+          "WMT",
+          "us_eq",
+          0.0349
+        ],
+        [
+          "NEE",
+          "us_eq",
+          0.0325
+        ],
+        [
+          "COST",
+          "us_eq",
+          0.0291
+        ],
+        [
+          "BAC",
+          "us_eq",
+          0.0284
+        ],
+        [
+          "JPM",
+          "us_eq",
+          0.0273
+        ],
+        [
+          "PEP",
+          "us_eq",
+          0.0259
+        ]
+      ],
+      "top_shorts": [
+        [
+          "6J=F",
+          "fx",
+          -0.0545
+        ],
+        [
+          "6B=F",
+          "fx",
+          -0.0541
+        ],
+        [
+          "HYG",
+          "intl_crd",
+          -0.0538
+        ],
+        [
+          "6A=F",
+          "fx",
+          -0.053
+        ],
+        [
+          "ZB=F",
+          "rates",
+          -0.0526
+        ],
+        [
+          "LQD",
+          "intl_crd",
+          -0.052
+        ],
+        [
+          "EWA",
+          "intl_crd",
+          -0.0504
+        ],
+        [
+          "EWU",
+          "intl_crd",
+          -0.049
+        ],
+        [
+          "ZN=F",
+          "rates",
+          -0.049
+        ],
+        [
+          "EFA",
+          "intl_crd",
+          -0.0439
+        ]
+      ]
+    },
+    "V23_Elite15_120S_PilHybVol": {
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "39_WtEns_Elite15_120S_PilHyb6040_Vol",
+      "latest_date": "2026-11-30",
+      "sharpe_1x": 1.4228,
+      "sharpe_2x": 1.3531,
+      "alpha_sharpe_ex_spy": 1.1561,
+      "top_longs": [
+        [
+          "DUK",
+          "us_eq",
+          0.0501
+        ],
+        [
+          "SO",
+          "us_eq",
+          0.0481
+        ],
+        [
+          "VZ",
+          "us_eq",
+          0.0453
+        ],
+        [
+          "LIN",
+          "us_eq",
+          0.0424
+        ],
+        [
+          "NEE",
+          "us_eq",
+          0.0378
+        ],
+        [
+          "WMT",
+          "us_eq",
+          0.0373
+        ],
+        [
+          "BAC",
+          "us_eq",
+          0.0324
+        ],
+        [
+          "PEP",
+          "us_eq",
+          0.0281
+        ],
+        [
+          "ZL=F",
+          "agri",
+          0.0276
+        ],
+        [
+          "JPM",
+          "us_eq",
+          0.0258
+        ]
+      ],
+      "top_shorts": [
+        [
+          "HYG",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "LQD",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EWA",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EWU",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "6A=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6B=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6J=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "ZB=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "ZN=F",
+          "rates",
+          -0.055
+        ],
+        [
+          "EFA",
+          "intl_crd",
+          -0.0525
+        ]
+      ]
+    },
+    "V23_TokRegDual_CorrAdp_4.1M": {
+      "source_file": "unified_120_v23_results.json",
+      "model_key": "5_Fam1_TokRegDual_Disj8_CorrAdp",
+      "latest_date": "2026-11-30",
+      "sharpe_1x": 1.2349,
+      "sharpe_2x": 1.1605,
+      "alpha_sharpe_ex_spy": 1.0051,
+      "top_longs": [
+        [
+          "ZL=F",
+          "agri",
+          0.0395
+        ],
+        [
+          "SO",
+          "us_eq",
+          0.0388
+        ],
+        [
+          "DUK",
+          "us_eq",
+          0.0387
+        ],
+        [
+          "NEE",
+          "us_eq",
+          0.0328
+        ],
+        [
+          "VZ",
+          "us_eq",
+          0.0307
+        ],
+        [
+          "BAC",
+          "us_eq",
+          0.0288
+        ],
+        [
+          "LIN",
+          "us_eq",
+          0.0287
+        ],
+        [
+          "6E=F",
+          "fx",
+          0.0285
+        ],
+        [
+          "MSFT",
+          "us_eq",
+          0.0268
+        ],
+        [
+          "GS",
+          "us_eq",
+          0.0268
+        ]
+      ],
+      "top_shorts": [
+        [
+          "HYG",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EWA",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EWU",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "EFA",
+          "intl_crd",
+          -0.055
+        ],
+        [
+          "6A=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6B=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "6J=F",
+          "fx",
+          -0.055
+        ],
+        [
+          "ZN=F",
+          "rates",
+          -0.0546
+        ],
+        [
+          "LQD",
+          "intl_crd",
+          -0.0545
+        ],
+        [
+          "ZB=F",
+          "rates",
+          -0.051
+        ]
+      ]
+    },
     "V22_Core6_48S_CausalMeta": {
       "source_file": "unified_120_v22_results.json",
       "model_key": "26_WtEns_Core6_48S_CausalMeta",
@@ -6596,6 +7312,13 @@
     "v22_core6_meta_calmar_gt_1_01": true,
     "v22_core6_meta_mdd_gt_neg10": true,
     "v22_wtens_elite11_sharpe_gt_1_29": true,
+    "v23_elite15_piladp_sharpe_gt_1_43": true,
+    "v23_elite15_piladp_2x_gt_1_38": true,
+    "v23_elite15_piladp_all_8_years_pos": true,
+    "v23_elite15_pilhyb_asr_gt_1_15": true,
+    "v23_elite15_pilhyb_tstat_gt_3_2": true,
+    "v23_elite15_pilhyb_calmar_gt_1_03": true,
+    "v23_corradp_calmar_gt_1_15": true,
     "flagship_weights_capped": true
   }
 }
