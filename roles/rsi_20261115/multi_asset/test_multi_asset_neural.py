@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v22_portweight_apex as v22
 from roles.rsi_20261115.multi_asset import unified_120asset_v21_regime_gated_apex as v21
 from roles.rsi_20261115.multi_asset import unified_120asset_v20_macro_evo as v20
 from roles.rsi_20261115.multi_asset import unified_120asset_v19_fp32_apex as v19
@@ -982,6 +983,82 @@ def test_v21_regime_gated_apex_odd_symmetry_and_smoke(tmp_path):
     assert np.isfinite(res_std['cost1']['sharpe']) and 0.0 <= res_std['cost1']['psr_gt0'] <= 1.0
     assert np.isfinite(res_88['cost1']['sharpe']) and 0.0 <= res_88['cost1']['psr_gt0'] <= 1.0
     assert np.isfinite(res_adp['cost1']['sharpe']) and 0.0 <= res_adp['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v22_portweight_apex_odd_symmetry_and_smoke(tmp_path):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v22.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -5:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v22.Fam1_TokRegDual_MoE(),
+        v22.Fam2_RegGateDual_Disj8(),
+        v22.Fam3_TokRegMix_Disj8(),
+        v22.Fam4_RegimeGated_RegDrop_MoE(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+            assert float(ts_p[0, -5:].abs().max()) == 0.0
+            assert float(xs_p[0, -5:].abs().max()) == 0.0
+            assert float(wc_p[0, -5:].abs().max()) == 0.0
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 14_000_000 < total_params < 17_000_000, f'Unexpected V22 total_params={total_params}'
+
+    rng = np.random.default_rng(220)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v22.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v22.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v22.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v22.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v22.build_v22_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+
+    s1_ts, s1_xs, s1_wc, m1 = v22.train_v22_gpu(
+        'Smoke_V22_TokRegDual_MP', lambda: v22.Fam1_TokRegDual_MoE(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32, weight_decay=3.5e-2,
+        workers=2, model_key='Fam1_TokRegDual_MoE', tensor_cache=tmp_path / '_d_v22_smoke.pt',
+        precision='fp32',
+    )
+    assert (tmp_path / 'Smoke_V22_TokRegDual_MP_preds.npz').is_file()
+    assert m1['seed_list'] == [101, 202]
+    r1_ts, r1_xs, r1_wc, _ = v22.train_v22_gpu(
+        'Smoke_V22_TokRegDual_MP', lambda: v22.Fam1_TokRegDual_MoE(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam1_TokRegDual_MoE', tensor_cache=tmp_path / '_d_v22_smoke.pt',
+        precision='fp32',
+    )
+    assert np.allclose(s1_ts, r1_ts, equal_nan=True)
+
+    s4_ts, s4_xs, s4_wc, _ = v22.train_v22_gpu(
+        'Smoke_V22_RegDrop', lambda: v22.Fam4_RegimeGated_RegDrop_MoE(), d, [2020],
+        seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32, weight_decay=4.0e-2, precision='fp32',
+    )
+    res_s1, wh_s1 = v22.sim_v22(d, s1_ts, s1_xs, s1_wc, ema=0.045, corr_lam=None, sy=2020, return_weights=True)
+    res_a4, wh_a4 = v22.sim_v22(d, s4_ts, s4_xs, s4_wc, ema=0.045, corr_lam='adaptive', sy=2020, return_weights=True)
+    res_eval = v22.eval_weight_matrix(d, wh_s1, sy=2020)
+    assert abs(res_s1['cost1']['sharpe'] - res_eval['cost1']['sharpe']) < 1e-9
+    res_blend, wh_blend = v22.blend_weight_matrices(d, [wh_s1, wh_a4], [0.60, 0.40], sy=2020, scale_gross=1.15, return_weights=True)
+    assert float(np.abs(wh_blend).max()) <= 0.055 + 1e-9
+    assert float(np.sum(np.abs(wh_blend), axis=1).max()) <= 2.2 + 1e-9
+    res_meta = v22.causal_meta_weight_blend(d, [wh_s1, wh_a4], sy=2020, temp=2.5)
+    assert np.isfinite(res_blend['cost1']['sharpe']) and 0.0 <= res_blend['cost1']['psr_gt0'] <= 1.0
+    assert np.isfinite(res_meta['cost1']['sharpe']) and 0.0 <= res_meta['cost1']['psr_gt0'] <= 1.0
 
 
 
