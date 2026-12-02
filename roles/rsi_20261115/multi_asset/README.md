@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V21)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V22)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -56,6 +56,12 @@
 | **V21_TokRegMix_EMA045** (`7_Fam3`, 8 种子 FP32) | 3.52M | 120 | +1.257 | +1.213 | +0.944 | +0.231 | +11.39% | +134.33% | -14.41% | 0.791 | 9.43x | +1.156 |
 | **V21_RegGateDual_EMA045** (`6_Fam2`, 8 种子 FP32) | 4.10M | 120 | +1.277 | +1.230 | +0.972 | +0.226 | +11.57% | +137.27% | -14.40% | 0.804 | 10.14x | +1.620 |
 | **V21_RegGateDual_CorrAdp** (`18_Fam2`, 自适应协同去相关) | 4.10M | 120 | +1.258 | +1.187 | +1.000 | +0.141 | +9.17% | +99.81% | **-9.31%** | **0.984** | 12.15x | **+2.388** |
+| **V22_WtEns_Elite11_88S** (`31_Hyb7030`, 88 种子权重集成) | 15.2M (88S) | 120 | +1.293 | +1.239 | +0.993 | +0.199 | +10.47% | +119.48% | -11.89% | 0.881 | 10.39x | +1.660 |
+| **V22_TokRegDual_EMA045** (`1_Fam1`, 8 种子 FP32) | 4.10M | 120 | **+1.325** | +1.276 | **+1.030** | +0.219 | +11.93% | +143.37% | -13.71% | 0.870 | 10.27x | +1.615 |
+| **V22_TokRegDual_CorrAdp** (`5_Fam1`, 自适应去相关) | 4.10M | 120 | +1.252 | +1.181 | +0.983 | +0.146 | +8.91% | +96.21% | **-8.88%** | **1.004** | 11.99x | **+2.314** |
+| **V22_Core6_48S_CausalMeta** (`26_WtEns`, 48 种子在线权重元集成) | 22.9M (48S) | 120 | +1.272 | +1.208 | +0.982 | +0.178 | +9.85% | +109.90% | **-9.67%** | **1.018** | 11.79x | +1.825 |
+
+> **V22 关键机制洞察**：受控消融证实**因果组合权重级集成（`WtEns`）彻底消除 `_avg_preds` 稀释**：在 V22 4 家族 32 种子上 `WtEns` 较传统分数平均提升 **`+0.088` SR**（`+1.261` vs `+1.173`），在 V19–V22 11 家族 88 种子超级池上标准版提升 `+0.055` SR（`+1.291` vs `+1.236`）、`CorrAdp` 提升 `+0.146` SR（`+1.211` vs `+1.065`）。新主干 `1_Fam1_TokRegDual_EMA045` 刷新全系列单模型独立 Alpha 新高（**`Ex-SPY aSR +1.030, t = +2.892, 8/8 年 > 0`**），其 `CorrAdp` 版成为首个单模型 `Calmar > 1.0`（`1.004`, `MDD -8.88%`）；`26_WtEns_Core6_48S_CausalMeta` 创全系列历史最高 **`Calmar = 1.018`**（`MDD -9.67%, 8/8 年 > 0`）。
 
 > **V21 关键机制洞察**：单家族 `6_Fam2_RegGateDual_EMA045` 与 `7_Fam3_TokRegMix_EMA045` 均实现 **8/8 年份 OOS 全正收益**；对 `Fam2` 施加压力自适应 `CorrPrecond (0.92..0.72)` 后，`18_Fam2_RegGateDual_CorrAdp` 将全样本 MDD 收窄至 **-9.31%**、Calmar 推升至 **0.984**（`aSR +1.000, t=+2.809, beta_spy=0.141, 2022_Bear +2.388`）。同时发现多家族 `_avg_preds` 在归一化分数阶段提前平均会触发 `rms>=0.35` 阈值和 `reb=5` 死区稀释（V22 将转向**因果组合权重级集成**）。
 
@@ -106,10 +112,10 @@
 ## 8. 快速复现与审计命令
 
 ```bash
-# 在高显存 GPU 上并行复现 V21（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1370.0s）
-PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v21_regime_gated_apex.py --precision fp32
+# 在高显存 GPU 上并行复现 V22（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1358.2s）
+PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v22_portweight_apex.py --precision fp32
 
-# 生成或刷新 V2-V21 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
+# 生成或刷新 V2-V22 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/multi_asset_report.py --print-table
 
 # 运行多资产架构、反对称、防泄漏与审计导出单测

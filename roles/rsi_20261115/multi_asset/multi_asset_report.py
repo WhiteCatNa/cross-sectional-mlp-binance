@@ -53,9 +53,16 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V21_TokRegMix_EMA045", "unified_120_v21_results.json", "7_Fam3_TokRegMix_EMA045", "3.52M"),
     ("V21_RegGateDual_EMA045", "unified_120_v21_results.json", "6_Fam2_RegGateDual_EMA045", "4.10M"),
     ("V21_RegGateDual_CorrAdp", "unified_120_v21_results.json", "18_Fam2_RegGateDual_CorrAdp", "4.10M"),
+    ("V22_WtEns_Elite11_88S", "unified_120_v22_results.json", "31_WtEns_Elite11_88S_Hyb7030", "15.2M (88S)"),
+    ("V22_TokRegDual_EMA045", "unified_120_v22_results.json", "1_Fam1_TokRegDual_EMA045", "4.10M"),
+    ("V22_TokRegDual_CorrAdp", "unified_120_v22_results.json", "5_Fam1_TokRegDual_CorrAdp", "4.10M"),
+    ("V22_Core6_48S_CausalMeta", "unified_120_v22_results.json", "26_WtEns_Core6_48S_CausalMeta", "22.9M (48S)"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V22_Core6_48S_CausalMeta", "unified_120_v22_results.json", "26_WtEns_Core6_48S_CausalMeta"),
+    ("V22_TokRegDual_4.1M", "unified_120_v22_results.json", "1_Fam1_TokRegDual_EMA045"),
+    ("V22_Elite11_88S_Hyb7030", "unified_120_v22_results.json", "31_WtEns_Elite11_88S_Hyb7030"),
     ("V21_RegGateDual_CorrAdp_4.1M", "unified_120_v21_results.json", "18_Fam2_RegGateDual_CorrAdp"),
     ("V21_RegGateDual_EMA045_4.1M", "unified_120_v21_results.json", "6_Fam2_RegGateDual_EMA045"),
     ("V20_RegimeGated_3.52M", "unified_120_v20_results.json", "14_Fam2_RegimeGated_EMA045"),
@@ -171,6 +178,9 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v20_ds = by_stage["V20_DualScaleIC_EMA045"]
     v21_rg = by_stage["V21_RegGateDual_EMA045"]
     v21_adp = by_stage["V21_RegGateDual_CorrAdp"]
+    v22_trd = by_stage["V22_TokRegDual_EMA045"]
+    v22_meta = by_stage["V22_Core6_48S_CausalMeta"]
+    v22_e11 = by_stage["V22_WtEns_Elite11_88S"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -239,6 +249,15 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         ),
         "v21_corradp_calmar_gt_0_98": v21_adp["calmar"] > 0.98,
         "v21_corradp_mdd_gt_neg10": v21_adp["mdd_pct"] > -10.0,
+        "v22_tokregdual_sharpe_gt_1_32": v22_trd["sharpe_1x"] > 1.32,
+        "v22_tokregdual_asr_gt_1_02": (v22_trd["alpha_sharpe_ex_spy"] or 0.0) > 1.02,
+        "v22_tokregdual_all_8_years_pos": (
+            len(v22_trd["yearly_sharpe"]) == 8
+            and all(float(v) > 0.0 for v in v22_trd["yearly_sharpe"].values())
+        ),
+        "v22_core6_meta_calmar_gt_1_01": v22_meta["calmar"] > 1.01,
+        "v22_core6_meta_mdd_gt_neg10": v22_meta["mdd_pct"] > -10.0,
+        "v22_wtens_elite11_sharpe_gt_1_29": v22_e11["sharpe_1x"] > 1.29,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
