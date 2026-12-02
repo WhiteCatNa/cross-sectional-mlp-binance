@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V19)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V20)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -12,10 +12,10 @@
 - **严格因果防泄漏 (`PURGE = 65 > max(HORIZON) = 63`)**：
   - 全程 8 折扩展窗口严格样本外回测（2019-2026），无未来信息泄漏、无静态资产 ID 过拟合。
 - **精确反对称架构 (`err = 0.00e+00`)**：
-  - 所有旗舰网络均强制满足数学反对称投影 $f(x_{\text{odd}}, x_{\text{even}}) = \frac{1}{2}\big(g(x_{\text{odd}}, x_{\text{even}}) - g(-x_{\text{odd}}, x_{\text{even}})\big)$，且 V11–V19 的 4/6 专家 `RegimeMoE` 路由、MHSA 令牌混合与 Pre-Pool FiLM 调制仅在反对称核内对称消去，完整保持 `0.00e+00` 反对称误差。
-- **训练硬件**：V7–V11 在 Colab `NVIDIA L4` (`bfloat16`)、V12–V17 在 Colab `Tesla T4 High-RAM` (`float16`)、V18 (`2217.8s`, `workers=12`, `bfloat16`) 在 Colab `NVIDIA A100-SXM4-80GB High-RAM` 训练；V19 (`1226.1s`, `16.31M`, 32 种子, `workers=12`, 纯 **`FP32+TF32`**) 在 Colab `NVIDIA RTX PRO 6000 Blackwell Server Edition` (`95.0GB`) 并行训练。
+  - 所有旗舰网络均强制满足数学反对称投影 $f(x_{\text{odd}}, x_{\text{even}}) = \frac{1}{2}\big(g(x_{\text{odd}}, x_{\text{even}}) - g(-x_{\text{odd}}, x_{\text{even}})\big)$，且 V11–V20 的 4/6 专家 `RegimeMoE` 路由、MHSA/MacroMix 混合与 Pre-Pool FiLM 调制仅在反对称核内对称消去，完整保持 `0.00e+00` 反对称误差。
+- **训练硬件**：V7–V11 在 Colab `NVIDIA L4` (`bfloat16`)、V12–V17 在 Colab `Tesla T4 High-RAM` (`float16`)、V18 (`2217.8s`, `workers=12`, `bfloat16`) 在 Colab `A100-SXM4-80GB` 训练；V19 (`1226.1s`, `16.31M`) 与 V20 (`1233.3s`, `14.06M`, 32 种子, `workers=12`, 纯 **`FP32+TF32`**) 在 Colab `NVIDIA RTX PRO 6000 Blackwell Server Edition` (`95.0GB`) 并行训练。
 
-## 2. V2 - V19 全代际 OOS 演进结果（严格 65d Purge）
+## 2. V2 - V20 全代际 OOS 演进结果（严格 65d Purge）
 
 | 阶段 | 参数量 | 资产数 | 1x SR | 2x SR | Ex-SPY aSR | Beta | 年化收益 | 累计净收益 | 最大回撤 | Calmar | 年换手率 | 2022 熊市 SR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,8 +50,20 @@
 | **V18_FamB1_12Seed** (`20_FamB1`, 12 种子 A100 bf16) | 4.04M | 120 | +1.285 | +1.230 | +0.998 | +0.201 | +11.37% | +133.99% | -13.63% | 0.834 | 11.87x | +2.131 |
 | V19_ApexQuad32S_FP32 (`24_ApexQuad`, 32 种子) | 16.3M | 120 | +1.219 | +1.168 | +0.897 | +0.225 | +10.58% | +121.15% | -13.51% | 0.783 | 10.60x | +1.419 |
 | **V19_Fam1_RB_FP32** (`13_Fam1_RB`, 8 种子 FP32) | 3.35M | 120 | +1.299 | +1.248 | +1.001 | +0.219 | +11.65% | +138.70% | -14.68% | 0.794 | 10.90x | +1.314 |
+| V20_Ens4_32S_EMA045 (`18_Ens4`, 32 种子 FP32) | 14.1M | 120 | +1.248 | +1.200 | +0.957 | +0.200 | +10.95% | +127.06% | -13.28% | 0.825 | 10.20x | +1.666 |
+| V20_DualScaleIC_EMA045 (`15_DualScaleIC`, 8 种子) | 3.84M | 120 | +1.263 | +1.214 | +0.954 | +0.221 | +11.12% | +129.78% | -15.22% | 0.730 | 10.30x | +1.546 |
+| **V20_RegimeGated_EMA045** (`14_Fam2`, 8 种子 FP32) | 3.52M | 120 | +1.326 | +1.281 | +1.016 | +0.242 | +12.07% | +145.88% | -14.79% | 0.816 | 9.60x | +1.172 |
 
-## 3. V19 纯 `FP32+TF32` 受控消融与 `MacroMix` 绝对胜出 (`RTX PRO 6000`, `1226.1s`, `32 种子`)
+## 3. V20 纯 `MacroMix` 多维进化 (`RTX PRO 6000`, `1233.3s`, `14.06M`)
+
+1. **`14_Fam2_RegimeGated_EMA045`（宏观状态残差门控纯 `MacroMix`）创 V18–V20 新高**：
+   - 将严格偶对称全局宏观均值向量 `xe_gl` 注入 4 层固定语义 `MacroMix` 残差门控，8 种子 (`101..808`) 取得 **`1x SR = +1.3255 / 2x = +1.2812`（`αSR = +1.0161, t = +2.855, PSR = 99.987%, +145.88%, Calmar = 0.816`）** 且 **8/8 自然年严格全正**（`2019 +0.875, 2020 +0.270, 2021 +3.731, 2022 +1.172, 2023 +0.766, 2024 +2.460, 2025 +0.361, 2026 +1.811`），稳定超过 V19 同期 `Fam1` 基线。
+2. **`15_Fam3_DualScaleIC_EMA045` 实现 8/8 年 > 0 与全 4 资产支柱正收益**：
+   - `2 层快分支 + 4 层深分支` 宏观门控融合 + Cosine-IC 混合损失取得 `1x SR = +1.2634 / 2x = +1.2143`（`2022_Bear +1.546` / `RB +1.638`），全 4 大资产支柱正收益（`global_futures +2.84%` / `RB +3.71%`、`us_equities +60.25%`、`global_etfs +0.93%`、`crypto_majors +22.14%`）。
+3. **因果相关性去拥挤消融（`CorrPrecond55` -> 驱动 V21 温和自适应收缩）**：
+   - `corr_lam=0.55` 将 `beta_spy` 压至 **`+0.098`**、`MDD` 腰斩至 **`-7.47% ~ -8.73%`**、`2022_Bear` 冲上 **`+3.222`**（期货 `+7.24%`, 农产品 `+7.99%`），但 45% 相关性求逆在成长市过度反转；V21 将升级为 `RegimeGated` 多尺度/每令牌门控融合 + 温和自适应 `CorrPrecond (0.88 / adaptive)`。
+
+## 4. V19 纯 `FP32+TF32` 受控消融与 `MacroMix` 绝对胜出 (`RTX PRO 6000`, `1226.1s`, `32 种子`)
 
 1. **受控 8 种子 `FP32+TF32` 对照证实：纯 `_MacroMixBlock` 全面碾压注意力 / `LayerScale` 变体**：
    - 相同 8 种子 (`101..808`) 与零 `bfloat16` 噪声条件下，纯 4 层 `MacroMix` 结构 **`Fam1_V16Apex_HierTriMoE_FP32`** 取得 **`1x SR = +1.2994 / 2x = +1.2484`（`13_Fam1_RB_EMA05`, `αSR = +1.0008, t = +2.812, PSR = 99.984%, +138.70%`）**，显著领先 `Fam2_V17Apex` (`+1.064`, `TokenMHA`)、`Fam3_Deep5L` (`+0.994` / `EMA04 +1.065`) 与 `Fam4_WideSwi_Ema10` (`+1.044`) 达 `+0.23..+0.30` 夏普。
@@ -86,13 +98,13 @@
    - `12_Ens4_V16_RiskBal_50_35_15_EMA05`（`12.6M` 4 家族风险均衡集成）达到 **`1x SR +1.2570 / 2x +1.2017`**（`αSR +0.9839, t=+2.764, PSR=99.98%, 2022_Bear +2.090`），且 **全 4 大资产支柱全部严格正收益**（`global_futures +0.54%, us_equities +53.65%, global_etfs +10.76%, crypto_majors +20.50%`）。
    - 全家族全部超越基准：`1_Fam1` `+1.219`、`2_Fam2` `+1.249`（`EMA05 +1.393`）、`3_Fam3` `+1.196`（`EMA05 +1.225`）、`4_Fam4` `+1.027`（`EMA05 +1.055`）。
 
-## 7. 快速复现与审计命令
+## 8. 快速复现与审计命令
 
 ```bash
-# 在高显存 GPU 上并行复现 V19（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1226.1s）
-PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v19_fp32_apex.py --precision fp32
+# 在高显存 GPU 上并行复现 V20（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1233.3s）
+PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v20_macro_evo.py --precision fp32
 
-# 生成或刷新 V2-V19 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
+# 生成或刷新 V2-V20 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/multi_asset_report.py --print-table
 
 # 运行多资产架构、反对称、防泄漏与审计导出单测
