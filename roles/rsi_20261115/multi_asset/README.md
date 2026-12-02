@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V20)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V21)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -53,6 +53,11 @@
 | V20_Ens4_32S_EMA045 (`18_Ens4`, 32 种子 FP32) | 14.1M | 120 | +1.248 | +1.200 | +0.957 | +0.200 | +10.95% | +127.06% | -13.28% | 0.825 | 10.20x | +1.666 |
 | V20_DualScaleIC_EMA045 (`15_DualScaleIC`, 8 种子) | 3.84M | 120 | +1.263 | +1.214 | +0.954 | +0.221 | +11.12% | +129.78% | -15.22% | 0.730 | 10.30x | +1.546 |
 | **V20_RegimeGated_EMA045** (`14_Fam2`, 8 种子 FP32) | 3.52M | 120 | +1.326 | +1.281 | +1.016 | +0.242 | +12.07% | +145.88% | -14.79% | 0.816 | 9.60x | +1.172 |
+| **V21_TokRegMix_EMA045** (`7_Fam3`, 8 种子 FP32) | 3.52M | 120 | +1.257 | +1.213 | +0.944 | +0.231 | +11.39% | +134.33% | -14.41% | 0.791 | 9.43x | +1.156 |
+| **V21_RegGateDual_EMA045** (`6_Fam2`, 8 种子 FP32) | 4.10M | 120 | +1.277 | +1.230 | +0.972 | +0.226 | +11.57% | +137.27% | -14.40% | 0.804 | 10.14x | +1.620 |
+| **V21_RegGateDual_CorrAdp** (`18_Fam2`, 自适应协同去相关) | 4.10M | 120 | +1.258 | +1.187 | +1.000 | +0.141 | +9.17% | +99.81% | **-9.31%** | **0.984** | 12.15x | **+2.388** |
+
+> **V21 关键机制洞察**：单家族 `6_Fam2_RegGateDual_EMA045` 与 `7_Fam3_TokRegMix_EMA045` 均实现 **8/8 年份 OOS 全正收益**；对 `Fam2` 施加压力自适应 `CorrPrecond (0.92..0.72)` 后，`18_Fam2_RegGateDual_CorrAdp` 将全样本 MDD 收窄至 **-9.31%**、Calmar 推升至 **0.984**（`aSR +1.000, t=+2.809, beta_spy=0.141, 2022_Bear +2.388`）。同时发现多家族 `_avg_preds` 在归一化分数阶段提前平均会触发 `rms>=0.35` 阈值和 `reb=5` 死区稀释（V22 将转向**因果组合权重级集成**）。
 
 ## 3. V20 纯 `MacroMix` 多维进化 (`RTX PRO 6000`, `1233.3s`, `14.06M`)
 
@@ -101,10 +106,10 @@
 ## 8. 快速复现与审计命令
 
 ```bash
-# 在高显存 GPU 上并行复现 V20（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1233.3s）
-PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v20_macro_evo.py --precision fp32
+# 在高显存 GPU 上并行复现 V21（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1370.0s）
+PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v21_regime_gated_apex.py --precision fp32
 
-# 生成或刷新 V2-V20 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
+# 生成或刷新 V2-V21 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/multi_asset_report.py --print-table
 
 # 运行多资产架构、反对称、防泄漏与审计导出单测
