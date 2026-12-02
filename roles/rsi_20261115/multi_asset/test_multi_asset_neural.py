@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v20_macro_evo as v20
 from roles.rsi_20261115.multi_asset import unified_120asset_v19_fp32_apex as v19
 from roles.rsi_20261115.multi_asset import unified_120asset_v18_attn_apex as v18
 from roles.rsi_20261115.multi_asset import unified_120asset_v17_hiertri_apex_scaled as v17
@@ -823,6 +824,77 @@ def test_v19_fp32_apex_odd_symmetry_and_smoke(tmp_path):
     res = v19.sim_v19(d, bts, bxs, bwc, w_ts_wt=0.45, w_xs_wt=0.45, w_wc_wt=0.10, ema=(0.04, 0.08), sy=2020)
     assert np.isfinite(res['cost1']['sharpe'])
     assert 0.0 <= res['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v20_macro_evo_odd_symmetry_and_smoke(tmp_path):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v20.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -5:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v20.Fam1_V16Apex_HierTriMoE_Disj(),
+        v20.Fam2_RegimeGatedMacroMix_MoE(),
+        v20.Fam3_DualScaleMacroMix_IC(),
+        v20.Fam4_HierTriMoE_RiskBalIC(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+            assert float(ts_p[0, -5:].abs().max()) == 0.0
+            assert float(xs_p[0, -5:].abs().max()) == 0.0
+            assert float(wc_p[0, -5:].abs().max()) == 0.0
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 13_000_000 < total_params < 17_000_000, f'Unexpected V20 total_params={total_params}'
+
+    rng = np.random.default_rng(200)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v20.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v20.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v20.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v20.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v20.build_v20_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+
+    s3_ts, s3_xs, s3_wc, m3 = v20.train_v20_gpu(
+        'Smoke_V20_Fam3_IC_MP', lambda: v20.Fam3_DualScaleMacroMix_IC(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam3_DualScaleMacroMix_IC', tensor_cache=tmp_path / '_d_v20_smoke.pt',
+        precision='fp32', mse_w=0.20, ic_w=0.25,
+    )
+    assert (tmp_path / 'Smoke_V20_Fam3_IC_MP_preds.npz').is_file()
+    assert m3['seed_list'] == [101, 202]
+    r3_ts, r3_xs, r3_wc, _ = v20.train_v20_gpu(
+        'Smoke_V20_Fam3_IC_MP', lambda: v20.Fam3_DualScaleMacroMix_IC(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam3_DualScaleMacroMix_IC', tensor_cache=tmp_path / '_d_v20_smoke.pt',
+        precision='fp32', mse_w=0.20, ic_w=0.25,
+    )
+    assert np.allclose(s3_ts, r3_ts, equal_nan=True)
+
+    s2_ts, s2_xs, s2_wc, _ = v20.train_v20_gpu(
+        'Smoke_V20_Fam2_RG', lambda: v20.Fam2_RegimeGatedMacroMix_MoE(), d, [2020],
+        seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32, precision='fp32',
+    )
+    bts, bxs, bwc = v20.causal_meta_blend(d, [(s2_ts, s2_xs, s2_wc), (s3_ts, s3_xs, s3_wc)], w_ts_wt=0.50, w_xs_wt=0.35, w_wc_wt=0.15, ema=0.05, temp=2.5, sy=2020)
+    res_std = v20.sim_v20(d, bts, bxs, bwc, w_ts_wt=0.50, w_xs_wt=0.35, w_wc_wt=0.15, ema=0.05, corr_lam=None, sy=2020)
+    res_dc = v20.sim_v20(d, bts, bxs, bwc, w_ts_wt=0.50, w_xs_wt=0.35, w_wc_wt=0.15, ema=0.05, corr_lam=0.55, sy=2020)
+    assert np.isfinite(res_std['cost1']['sharpe']) and 0.0 <= res_std['cost1']['psr_gt0'] <= 1.0
+    assert np.isfinite(res_dc['cost1']['sharpe']) and 0.0 <= res_dc['cost1']['psr_gt0'] <= 1.0
 
 
 
