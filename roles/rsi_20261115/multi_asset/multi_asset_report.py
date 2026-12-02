@@ -50,9 +50,14 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V20_Ens4_32S_EMA045", "unified_120_v20_results.json", "18_V20_Ens4_32S_EMA045", "14.1M"),
     ("V20_DualScaleIC_EMA045", "unified_120_v20_results.json", "15_Fam3_DualScaleIC_EMA045", "3.84M"),
     ("V20_RegimeGated_EMA045", "unified_120_v20_results.json", "14_Fam2_RegimeGated_EMA045", "3.52M"),
+    ("V21_TokRegMix_EMA045", "unified_120_v21_results.json", "7_Fam3_TokRegMix_EMA045", "3.52M"),
+    ("V21_RegGateDual_EMA045", "unified_120_v21_results.json", "6_Fam2_RegGateDual_EMA045", "4.10M"),
+    ("V21_RegGateDual_CorrAdp", "unified_120_v21_results.json", "18_Fam2_RegGateDual_CorrAdp", "4.10M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V21_RegGateDual_CorrAdp_4.1M", "unified_120_v21_results.json", "18_Fam2_RegGateDual_CorrAdp"),
+    ("V21_RegGateDual_EMA045_4.1M", "unified_120_v21_results.json", "6_Fam2_RegGateDual_EMA045"),
     ("V20_RegimeGated_3.52M", "unified_120_v20_results.json", "14_Fam2_RegimeGated_EMA045"),
     ("V20_DualScaleIC_3.84M", "unified_120_v20_results.json", "15_Fam3_DualScaleIC_EMA045"),
     ("V19_Fam1_RB_FP32_3.35M", "unified_120_v19_results.json", "13_Fam1_RB_EMA05"),
@@ -164,6 +169,8 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v19_q32 = by_stage["V19_ApexQuad32S_FP32"]
     v20_rg = by_stage["V20_RegimeGated_EMA045"]
     v20_ds = by_stage["V20_DualScaleIC_EMA045"]
+    v21_rg = by_stage["V21_RegGateDual_EMA045"]
+    v21_adp = by_stage["V21_RegGateDual_CorrAdp"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -225,6 +232,13 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v20_dualscale_all_4_pillars_pos": all(
             float(v.get("tot_ret_pct", 0.0)) > 0.0 for v in v20_ds["class_attr"].values()
         ),
+        "v21_reggatedual_sharpe_gt_1_27": v21_rg["sharpe_1x"] > 1.27,
+        "v21_reggatedual_all_8_years_pos": (
+            len(v21_rg["yearly_sharpe"]) == 8
+            and all(float(v) > 0.0 for v in v21_rg["yearly_sharpe"].values())
+        ),
+        "v21_corradp_calmar_gt_0_98": v21_adp["calmar"] > 0.98,
+        "v21_corradp_mdd_gt_neg10": v21_adp["mdd_pct"] > -10.0,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 

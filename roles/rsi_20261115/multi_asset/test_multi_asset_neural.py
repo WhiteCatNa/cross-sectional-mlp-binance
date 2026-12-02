@@ -238,9 +238,9 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     runs_dir = Path("roles/rsi_20261115/runs")
     rep = mar.build_flagship_report(runs_dir)
-    assert len(rep["evolution"]) == 36
+    assert len(rep["evolution"]) == 39
     assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
-    assert len(rep["flagship_portfolios"]) == 19
+    assert len(rep["flagship_portfolios"]) == 21
 
     out_json = tmp_path / "summary.json"
     out_csv = tmp_path / "portfolio.csv"
@@ -252,11 +252,11 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     with out_csv.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 380
+    assert len(rows) == 420
     assert {r["side"] for r in rows} == {"LONG", "SHORT"}
 
     md = mar.format_markdown_table(rep)
-    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md and "V16_HierTriMoE_EMA05" in md and "V17_HierTriAttnMoE_EMA05" in md and "V18_FamB1_12Seed" in md and "V19_Fam1_RB_FP32" in md and "V20_RegimeGated_EMA045" in md
+    assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md and "V16_HierTriMoE_EMA05" in md and "V17_HierTriAttnMoE_EMA05" in md and "V18_FamB1_12Seed" in md and "V19_Fam1_RB_FP32" in md and "V20_RegimeGated_EMA045" in md and "V21_RegGateDual_CorrAdp" in md
 
     v17_doc = json.loads((runs_dir / "unified_120_v17_results.json").read_text(encoding="utf-8"))
     assert v17_doc["n_assets"] == 120
@@ -284,6 +284,12 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
     assert len(v20_doc["models"]) == 34
     assert v20_doc["crossgen_loaded"] == ["V19_Fam1_FP32"]
     assert v20_doc["best_model"] == "14_Fam2_RegimeGated_EMA045"
+    v21_doc = json.loads((runs_dir / "unified_120_v21_results.json").read_text(encoding="utf-8"))
+    assert v21_doc["n_assets"] == 120
+    assert v21_doc["total_params"] == 15195280
+    assert len(v21_doc["models"]) == 38
+    assert v21_doc["crossgen_loaded"] == ["V19_Fam1", "V20_Fam1", "V20_Fam2", "V20_Fam3"]
+    assert v21_doc["best_model"] == "6_Fam2_RegGateDual_EMA045"
 
 
 def test_v11_spatiotemporal_odd_symmetry_and_sim():
