@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v23_triscale_pillar_apex as v23
 from roles.rsi_20261115.multi_asset import unified_120asset_v22_portweight_apex as v22
 from roles.rsi_20261115.multi_asset import unified_120asset_v21_regime_gated_apex as v21
 from roles.rsi_20261115.multi_asset import unified_120asset_v20_macro_evo as v20
@@ -1065,6 +1066,80 @@ def test_v22_portweight_apex_odd_symmetry_and_smoke(tmp_path):
     assert float(np.sum(np.abs(wh_blend), axis=1).max()) <= 2.2 + 1e-9
     res_meta = v22.causal_meta_weight_blend(d, [wh_s1, wh_a4], sy=2020, temp=2.5)
     assert np.isfinite(res_blend['cost1']['sharpe']) and 0.0 <= res_blend['cost1']['psr_gt0'] <= 1.0
+    assert np.isfinite(res_meta['cost1']['sharpe']) and 0.0 <= res_meta['cost1']['psr_gt0'] <= 1.0
+
+
+def test_v23_triscale_pillar_apex_odd_symmetry_and_smoke(tmp_path):
+    cl_t = torch.tensor([k for k, (_, _, _, sl) in enumerate(v23.CLUSTERS) for _ in sl], dtype=torch.long)
+    mk = torch.ones(2, 120, dtype=torch.bool)
+    mk[0, -5:] = False
+    xo, xe = torch.randn(2, 120, 144), torch.randn(2, 120, 96)
+
+    mods = [
+        v23.Fam1_TokRegDual_Disj8(),
+        v23.Fam2_TokRegDual_IC12(),
+        v23.Fam3_TokRegDual_PillarBal(),
+        v23.Fam4_TokRegTriScale_MoE(),
+    ]
+    total_params = 0
+    for mod in mods:
+        mod.eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            ts_p, xs_p, wc_p = mod(xo, xe, mk, cl_t)
+            ts_n, xs_n, wc_n = mod(-xo, xe, mk, cl_t)
+            err = max(float((ts_p + ts_n).abs().max()), float((xs_p + xs_n).abs().max()), float((wc_p + wc_n).abs().max()))
+            assert err < 1e-5, f'{mod.__class__.__name__} OddSym={err}'
+            assert torch.isfinite(ts_p).all() and torch.isfinite(xs_p).all() and torch.isfinite(wc_p).all()
+            assert float(ts_p[0, -5:].abs().max()) == 0.0
+            assert float(xs_p[0, -5:].abs().max()) == 0.0
+            assert float(wc_p[0, -5:].abs().max()) == 0.0
+        mod.train()
+        mod.zero_grad()
+        t_out, x_out, w_out = mod(xo, xe, mk, cl_t)
+        loss = (t_out.pow(2).mean() + x_out.pow(2).mean() + w_out.pow(2).mean())
+        loss.backward()
+        assert all(torch.isfinite(p.grad).all() for p in mod.parameters() if p.grad is not None)
+    assert 15_000_000 < total_params < 18_000_000, f'Unexpected V23 total_params={total_params}'
+
+    rng = np.random.default_rng(230)
+    T, N = 580, 120
+    dts = pd.bdate_range('2018-01-01', periods=T)
+    syms = [s for _, _, _, sl in v23.CLUSTERS for s in sl]
+    p_ids = [pid for _, pid, _, sl in v23.CLUSTERS for _ in sl]
+    cl_ids = [k for k, (_, _, _, sl) in enumerate(v23.CLUSTERS) for _ in sl]
+    costs = [cb for _, _, cb, sl in v23.CLUSTERS for _ in sl]
+    close_df = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dts, columns=syms)
+    spy_s = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dts)
+    d = v23.build_v23_tensors_from_ohlc(close_df, close_df * 1.006, close_df * 0.994, spy_s, syms, p_ids, cl_ids, costs)
+
+    s3_ts, s3_xs, s3_wc, m3 = v23.train_v23_gpu(
+        'Smoke_V23_PilBal_MP', lambda: v23.Fam3_TokRegDual_PillarBal(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32, ic_w=0.05, pillar_w=0.15,
+        workers=2, model_key='Fam3_TokRegDual_PillarBal', tensor_cache=tmp_path / '_d_v23_smoke.pt',
+        precision='fp32',
+    )
+    assert (tmp_path / 'Smoke_V23_PilBal_MP_preds.npz').is_file()
+    assert m3['seed_list'] == [101, 202]
+    r3_ts, r3_xs, r3_wc, _ = v23.train_v23_gpu(
+        'Smoke_V23_PilBal_MP', lambda: v23.Fam3_TokRegDual_PillarBal(), d, [2020],
+        seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32,
+        workers=2, model_key='Fam3_TokRegDual_PillarBal', tensor_cache=tmp_path / '_d_v23_smoke.pt',
+        precision='fp32',
+    )
+    assert np.allclose(s3_ts, r3_ts, equal_nan=True)
+
+    s4_ts, s4_xs, s4_wc, _ = v23.train_v23_gpu(
+        'Smoke_V23_TriScale', lambda: v23.Fam4_TokRegTriScale_MoE(), d, [2020],
+        seeds=(101,), ckpt_dir=tmp_path, epochs=1, bsz=32, ic_w=0.08, pillar_w=0.10, precision='fp32',
+    )
+    res_std, wh_std = v23.sim_v23(d, s3_ts, s3_xs, s3_wc, ema=0.045, pillar_adapt=False, sy=2020, return_weights=True)
+    res_pa, wh_pa = v23.sim_v23(d, s4_ts, s4_xs, s4_wc, ema=0.045, corr_lam='adaptive', pillar_adapt=True, sy=2020, return_weights=True)
+    res_vt, wh_vt = v23.blend_weight_matrices(d, [wh_std, wh_pa], [0.60, 0.40], sy=2020, vol_retarget=True, return_weights=True)
+    assert float(np.abs(wh_vt).max()) <= 0.055 + 1e-9
+    assert float(np.sum(np.abs(wh_vt), axis=1).max()) <= 2.2 + 1e-9
+    res_meta, wh_meta = v23.causal_meta_weight_blend(d, [wh_std, wh_pa], sy=2020, temp=2.5, vol_retarget=True, return_weights=True)
+    assert np.isfinite(res_vt['cost1']['sharpe']) and 0.0 <= res_vt['cost1']['psr_gt0'] <= 1.0
     assert np.isfinite(res_meta['cost1']['sharpe']) and 0.0 <= res_meta['cost1']['psr_gt0'] <= 1.0
 
 
