@@ -57,9 +57,16 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V22_TokRegDual_EMA045", "unified_120_v22_results.json", "1_Fam1_TokRegDual_EMA045", "4.10M"),
     ("V22_TokRegDual_CorrAdp", "unified_120_v22_results.json", "5_Fam1_TokRegDual_CorrAdp", "4.10M"),
     ("V22_Core6_48S_CausalMeta", "unified_120_v22_results.json", "26_WtEns_Core6_48S_CausalMeta", "22.9M (48S)"),
+    ("V23_TokRegDual_CorrAdp", "unified_120_v23_results.json", "5_Fam1_TokRegDual_Disj8_CorrAdp", "4.10M"),
+    ("V23_TokRegDual_IC12_PilAdp", "unified_120_v23_results.json", "10_Fam2_TokRegDual_IC12_PilAdp", "4.10M"),
+    ("V23_Elite15_120S_PilHybVol", "unified_120_v23_results.json", "39_WtEns_Elite15_120S_PilHyb6040_Vol", "16.7M (120S)"),
+    ("V23_Elite15_120S_PilAdp", "unified_120_v23_results.json", "36_WtEns_Elite15_120S_PilAdp", "16.7M (120S)"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V23_Elite15_120S_PilAdp", "unified_120_v23_results.json", "36_WtEns_Elite15_120S_PilAdp"),
+    ("V23_Elite15_120S_PilHybVol", "unified_120_v23_results.json", "39_WtEns_Elite15_120S_PilHyb6040_Vol"),
+    ("V23_TokRegDual_CorrAdp_4.1M", "unified_120_v23_results.json", "5_Fam1_TokRegDual_Disj8_CorrAdp"),
     ("V22_Core6_48S_CausalMeta", "unified_120_v22_results.json", "26_WtEns_Core6_48S_CausalMeta"),
     ("V22_TokRegDual_4.1M", "unified_120_v22_results.json", "1_Fam1_TokRegDual_EMA045"),
     ("V22_Elite11_88S_Hyb7030", "unified_120_v22_results.json", "31_WtEns_Elite11_88S_Hyb7030"),
@@ -181,6 +188,9 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v22_trd = by_stage["V22_TokRegDual_EMA045"]
     v22_meta = by_stage["V22_Core6_48S_CausalMeta"]
     v22_e11 = by_stage["V22_WtEns_Elite11_88S"]
+    v23_cal = by_stage["V23_TokRegDual_CorrAdp"]
+    v23_hyb = by_stage["V23_Elite15_120S_PilHybVol"]
+    v23_pil = by_stage["V23_Elite15_120S_PilAdp"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -258,6 +268,16 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v22_core6_meta_calmar_gt_1_01": v22_meta["calmar"] > 1.01,
         "v22_core6_meta_mdd_gt_neg10": v22_meta["mdd_pct"] > -10.0,
         "v22_wtens_elite11_sharpe_gt_1_29": v22_e11["sharpe_1x"] > 1.29,
+        "v23_elite15_piladp_sharpe_gt_1_43": v23_pil["sharpe_1x"] > 1.43,
+        "v23_elite15_piladp_2x_gt_1_38": v23_pil["sharpe_2x"] > 1.38,
+        "v23_elite15_piladp_all_8_years_pos": (
+            len(v23_pil["yearly_sharpe"]) == 8
+            and all(float(v) > 0.0 for v in v23_pil["yearly_sharpe"].values())
+        ),
+        "v23_elite15_pilhyb_asr_gt_1_15": (v23_hyb["alpha_sharpe_ex_spy"] or 0.0) > 1.15,
+        "v23_elite15_pilhyb_tstat_gt_3_2": (v23_hyb["alpha_tstat_ex_spy"] or 0.0) > 3.2,
+        "v23_elite15_pilhyb_calmar_gt_1_03": v23_hyb["calmar"] > 1.03,
+        "v23_corradp_calmar_gt_1_15": v23_cal["calmar"] > 1.15 and v23_cal["mdd_pct"] > -8.0,
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
@@ -285,7 +305,7 @@ def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None
 
 
 def format_markdown_table(report: dict[str, Any]) -> str:
-    """Format the V2-V10 evolution summary into a Markdown table."""
+    """Format the V2-V23 evolution summary into a Markdown table."""
     lines = [
         "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -305,7 +325,7 @@ def format_markdown_table(report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V10 audit summary & portfolio CSV.")
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V23 audit summary & portfolio CSV.")
     parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
     parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))

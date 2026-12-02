@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V22)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V23)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -15,7 +15,7 @@
   - 所有旗舰网络均强制满足数学反对称投影 $f(x_{\text{odd}}, x_{\text{even}}) = \frac{1}{2}\big(g(x_{\text{odd}}, x_{\text{even}}) - g(-x_{\text{odd}}, x_{\text{even}})\big)$，且 V11–V20 的 4/6 专家 `RegimeMoE` 路由、MHSA/MacroMix 混合与 Pre-Pool FiLM 调制仅在反对称核内对称消去，完整保持 `0.00e+00` 反对称误差。
 - **训练硬件**：V7–V11 在 Colab `NVIDIA L4` (`bfloat16`)、V12–V17 在 Colab `Tesla T4 High-RAM` (`float16`)、V18 (`2217.8s`, `workers=12`, `bfloat16`) 在 Colab `A100-SXM4-80GB` 训练；V19 (`1226.1s`, `16.31M`) 与 V20 (`1233.3s`, `14.06M`, 32 种子, `workers=12`, 纯 **`FP32+TF32`**) 在 Colab `NVIDIA RTX PRO 6000 Blackwell Server Edition` (`95.0GB`) 并行训练。
 
-## 2. V2 - V20 全代际 OOS 演进结果（严格 65d Purge）
+## 2. V2 - V23 全代际 OOS 演进结果（严格 65d Purge）
 
 | 阶段 | 参数量 | 资产数 | 1x SR | 2x SR | Ex-SPY aSR | Beta | 年化收益 | 累计净收益 | 最大回撤 | Calmar | 年换手率 | 2022 熊市 SR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -60,6 +60,12 @@
 | **V22_TokRegDual_EMA045** (`1_Fam1`, 8 种子 FP32) | 4.10M | 120 | **+1.325** | +1.276 | **+1.030** | +0.219 | +11.93% | +143.37% | -13.71% | 0.870 | 10.27x | +1.615 |
 | **V22_TokRegDual_CorrAdp** (`5_Fam1`, 自适应去相关) | 4.10M | 120 | +1.252 | +1.181 | +0.983 | +0.146 | +8.91% | +96.21% | **-8.88%** | **1.004** | 11.99x | **+2.314** |
 | **V22_Core6_48S_CausalMeta** (`26_WtEns`, 48 种子在线权重元集成) | 22.9M (48S) | 120 | +1.272 | +1.208 | +0.982 | +0.178 | +9.85% | +109.90% | **-9.67%** | **1.018** | 11.79x | +1.825 |
+| V23_TokRegDual_CorrAdp | 4.10M | 120 | +1.235 | +1.161 | +1.005 | +0.118 | +8.81% | +94.72% | -7.64% | 1.153 | 12.55x | +2.392 |
+| V23_TokRegDual_IC12_PilAdp | 4.10M | 120 | +1.407 | +1.360 | +1.115 | +0.240 | +13.19% | +165.87% | -14.72% | 0.896 | 10.09x | +1.645 |
+| V23_Elite15_120S_PilHybVol | 16.7M (120S) | 120 | +1.423 | +1.353 | +1.156 | +0.184 | +11.96% | +143.91% | -11.57% | 1.034 | 13.45x | +1.969 |
+| V23_Elite15_120S_PilAdp | 16.7M (120S) | 120 | +1.432 | +1.383 | +1.143 | +0.237 | +13.09% | +164.12% | -14.38% | 0.911 | 10.14x | +1.543 |
+
+> **V23 关键机制洞察（历史描述性证据）**　相对同家族 EMA045 基线，因果支柱自适应（Causal PillarAdapt）提升了全部四个 V23 模型家族的 1x SR，其中 IC12 提升约 **+0.15**。全期最高 **1x SR +1.432 / 2x SR +1.383** 由 Elite15 120S PilAdp 取得，2019–2026 年 8/8 年份的 Sharpe 为正。PilHybVol 的 **Ex-SPY aSR +1.156（t=+3.248）**，TokRegDual CorrAdp 的 **Calmar 1.153 / MDD -7.64%**。
 
 > **V22 关键机制洞察**：受控消融证实**因果组合权重级集成（`WtEns`）彻底消除 `_avg_preds` 稀释**：在 V22 4 家族 32 种子上 `WtEns` 较传统分数平均提升 **`+0.088` SR**（`+1.261` vs `+1.173`），在 V19–V22 11 家族 88 种子超级池上标准版提升 `+0.055` SR（`+1.291` vs `+1.236`）、`CorrAdp` 提升 `+0.146` SR（`+1.211` vs `+1.065`）。新主干 `1_Fam1_TokRegDual_EMA045` 刷新全系列单模型独立 Alpha 新高（**`Ex-SPY aSR +1.030, t = +2.892, 8/8 年 > 0`**），其 `CorrAdp` 版成为首个单模型 `Calmar > 1.0`（`1.004`, `MDD -8.88%`）；`26_WtEns_Core6_48S_CausalMeta` 创全系列历史最高 **`Calmar = 1.018`**（`MDD -9.67%, 8/8 年 > 0`）。
 
@@ -112,10 +118,10 @@
 ## 8. 快速复现与审计命令
 
 ```bash
-# 在高显存 GPU 上并行复现 V22（RTX PRO 6000 / A100 默认 workers=12, 纯 FP32+TF32, 1358.2s）
-PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v22_portweight_apex.py --precision fp32
+# 在高显存 GPU 上并行复现 V23（RTX PRO 6000，FP32+TF32，1560.3s）
+PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v23_triscale_pillar_apex.py --precision fp32
 
-# 生成或刷新 V2-V22 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
+# 生成或刷新 V2-V23 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/multi_asset_report.py --print-table
 
 # 运行多资产架构、反对称、防泄漏与审计导出单测
