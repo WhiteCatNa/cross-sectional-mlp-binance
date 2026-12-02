@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import torch
 
+from roles.rsi_20261115.multi_asset import unified_120asset_v24_cluster_blockcorr_apex as v24
 from roles.rsi_20261115.multi_asset import unified_120asset_v23_triscale_pillar_apex as v23
 from roles.rsi_20261115.multi_asset import unified_120asset_v22_portweight_apex as v22
 from roles.rsi_20261115.multi_asset import unified_120asset_v21_regime_gated_apex as v21
@@ -1158,3 +1159,98 @@ def test_v23_triscale_pillar_apex_odd_symmetry_and_smoke(tmp_path):
 
 
 
+def test_v24_cluster_blockcorr_apex_odd_symmetry_and_smoke(tmp_path):
+    syms = [sym for _, _, _, members in v24.CLUSTERS for sym in members]
+    p_ids = [pid for _, pid, _, members in v24.CLUSTERS for _ in members]
+    cl_ids = [k for k, (_, _, _, members) in enumerate(v24.CLUSTERS) for _ in members]
+    costs = [cost for _, _, cost, members in v24.CLUSTERS for _ in members]
+    T, N = 580, 120
+    assert v24.PURGE == 65 > max(v24.HORIZONS) == 63
+    cl_t = torch.tensor(cl_ids, dtype=torch.long)
+    mk = torch.ones(2, N, dtype=torch.bool)
+    mk[0, -5:] = False
+    g = torch.Generator().manual_seed(240)
+    xo = torch.randn(2, N, 144, generator=g)
+    xe = torch.randn(2, N, 96, generator=g)
+    total_params = 0
+    for factory in (
+        v24.Fam1_TokRegDual_IC12_Disj8, v24.Fam2_TokRegDual_IC18_RegDrop,
+        v24.Fam3_TokRegDual_IC12_Reb5Match, v24.Fam4_TokRegDual_ClustSkip_IC12,
+    ):
+        mod = factory().eval()
+        total_params += sum(p.numel() for p in mod.parameters())
+        with torch.no_grad():
+            if factory is v24.Fam4_TokRegDual_ClustSkip_IC12:
+                assert mod.cl_skip_gate[-1].weight.abs().max() == 0
+                assert mod.cl_skip_gate[-1].bias.abs().max() == 0
+                assert mod.cl_skip_gate(xe[:, :9]).abs().max() == 0
+                # Exact symmetry must also hold once the gate is active.
+                mod.cl_skip_gate[-1].bias.fill_(0.1)
+            for p, n in zip(mod(xo, xe, mk, cl_t), mod(-xo, xe, mk, cl_t)):
+                err = float((p + n).abs().max())
+                assert err == 0.0, f'{factory.__name__} OddSym={err:.2e}'
+                assert torch.isfinite(p).all() and torch.isfinite(n).all()
+                assert p[0, -5:].abs().max() == n[0, -5:].abs().max() == 0
+        train_outputs = mod.train()(xo, xe, mk, cl_t)
+        assert all(torch.isfinite(out).all() for out in train_outputs)
+        sum(out.square().mean() for out in train_outputs).backward()
+        assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in mod.parameters())
+    assert 15_000_000 < total_params < 18_000_000, f'Unexpected V24 total_params={total_params}'
+
+    rng = np.random.default_rng(240)
+    # Leave at least 126 OOS rows after the first eligible fold begins.
+    dates = pd.bdate_range(end='2019-12-31', periods=445).append(pd.bdate_range('2020-01-01', periods=T - 445))
+    close = pd.DataFrame(100.0 * np.exp(np.cumsum(rng.normal(0.0001, 0.012, (T, N)), axis=0)), index=dates, columns=syms)
+    spy = pd.Series(100.0 * np.exp(np.cumsum(rng.normal(0.0002, 0.01, T))), index=dates)
+    d = v24.build_v24_tensors_from_ohlc(close, close * 1.006, close * 0.994, spy, syms, p_ids, cl_ids, costs)
+
+    factory = v24.Fam4_TokRegDual_ClustSkip_IC12
+    name = 'Smoke_V24_ClustSkip_MP'
+    options = dict(seeds=(101, 202), ckpt_dir=tmp_path, epochs=1, bsz=32, ic_w=0.12,
+                   workers=2, model_key=factory.__name__, tensor_cache=tmp_path / '_d_v24_smoke.pt')
+    ts, xs, wc, meta = v24.train_v24_gpu(name, factory, d, [2020], **options)
+    assert (tmp_path / f'{name}_preds.npz').is_file() and options['tensor_cache'].is_file()
+    assert meta['seed_list'] == [101, 202]
+    assert all(np.isnan(scores[:445]).all() and np.isfinite(scores[445:]).all() for scores in (ts, xs, wc))
+
+    def unexpected_training():
+        raise AssertionError('Cache reload instantiated the model')
+
+    ts_cached, xs_cached, wc_cached, meta_cached = v24.train_v24_gpu(name, unexpected_training, d, [2020], **options)
+    for got, expected in zip((ts_cached, xs_cached, wc_cached), (ts, xs, wc)):
+        np.testing.assert_array_equal(got, expected)
+    assert meta_cached == meta
+
+    standalone = dict(cluster_adapt=True, sy=2020, return_weights=True)
+    res_ca, wh_ca = v24.sim_v24(d, ts, xs, wc, corr_lam=None, **standalone)
+    res_cb, wh_cb = v24.sim_v24(d, ts, xs, wc, corr_lam='block_adaptive', **standalone)
+    assert np.isfinite(wh_ca).all() and np.isfinite(wh_cb).all()
+    assert np.any(wh_ca != wh_cb)
+    wh_unadapted = v24.compute_weights_v24(d, ts, xs, wc, sy=2020)
+    np.testing.assert_array_equal(wh_ca[:445 + 125], wh_unadapted[:445 + 125])
+    assert np.any(wh_ca[445 + 125:] != wh_unadapted[445 + 125:])
+
+    res_vt, wh_vt = v24.blend_weight_matrices(d, [wh_ca, wh_cb], [0.60, 0.40],
+                                            sy=2020, vol_retarget=True, return_weights=True)
+    assert np.abs(wh_vt).max() <= 0.055 + 1e-9
+    assert np.abs(wh_vt).sum(axis=1).max() <= 2.2 + 1e-9
+    res_meta, wh_meta = v24.causal_meta_weight_blend(d, [wh_ca, wh_cb], sy=2020, return_weights=True)
+    assert np.isfinite(wh_meta).all()
+    for res in (res_ca, res_cb, res_vt, res_meta):
+        assert np.isfinite(res['cost1']['sharpe']) and 0 <= res['cost1']['psr_gt0'] <= 1
+
+    # Perturb returns at a volatility-scale update and check the decision's cutoff.
+    cutoff = 445 + 126
+    perturbed = dict(d, ret1=d['ret1'].copy())
+    perturbed['ret1'][cutoff:] *= -1
+    wh_cb_future = v24.compute_weights_v24(perturbed, ts, xs, wc, cluster_adapt=True, corr_lam='block_adaptive', sy=2020)
+    np.testing.assert_array_equal(wh_cb_future[:cutoff], wh_cb[:cutoff])
+    wh_raw = 0.60 * wh_ca + 0.40 * wh_cb
+    wh_vt_future = v24.vol_retarget_weights(perturbed, wh_raw, sy=2020)
+    np.testing.assert_array_equal(wh_vt_future[:cutoff + 1], wh_vt[:cutoff + 1])
+    # The meta sleeve first updates on OOS day index 130.
+    cutoff = 445 + 130
+    perturbed['ret1'] = d['ret1'].copy()
+    perturbed['ret1'][cutoff:] *= -1
+    _, wh_meta_future = v24.causal_meta_weight_blend(perturbed, [wh_ca, wh_cb], sy=2020, return_weights=True)
+    np.testing.assert_array_equal(wh_meta_future[:cutoff + 1], wh_meta[:cutoff + 1])
