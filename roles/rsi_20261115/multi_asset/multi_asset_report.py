@@ -1,6 +1,6 @@
 """Reproducible Multi-Asset Evolution Audit & Latest Flagship Portfolio Exporter.
 
-Reads verified OOS benchmark JSON artifacts (V2-V25) under ``roles/rsi_20261115/runs/``,
+Reads verified OOS benchmark JSON artifacts (V2-V26) under ``roles/rsi_20261115/runs/``,
 runs quantitative integrity audits, summarizes the cross-version progression, and
 exports consolidated JSON summary + flat CSV portfolio snapshots for production review.
 """
@@ -69,9 +69,17 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V25_Fam3_EvenFactorAttn_PilNet", "unified_120_v25_results.json", "Fam3_EvenFactorAttn_HierMix_PilNet", "4.14M"),
     ("V25_32S_PilNet", "unified_120_v25_results.json", "WtEns_V25_32S_PilNet", "16.74M (32S)"),
     ("V25_64S_Warm_PilNet", "unified_120_v25_results.json", "WtEns_AllWarm_64S_PilNet", "33.17M (64S)"),
+    ("V26_32S_PilNet", "unified_120_v26_results.json", "WtEns_V26_32S_PilNet", "16.26M (32S)"),
+    ("V26_32S_PilNet_BlkCorr", "unified_120_v26_results.json", "WtEns_V26_32S_PilNet_BlockCorr", "16.26M (32S)"),
+    ("V26_32S_CausalMeta", "unified_120_v26_results.json", "WtEns_V26_32S_CausalMeta_PilNetBlk", "16.26M (32S)"),
+    ("V26_EvenFactor_ClustSkip_PilNet", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet", "4.01M (8S)"),
+    ("V26_EvenFactor_ClustSkip_BlkCorr", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet_BlockCorr", "4.01M (8S)"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V26_EvenFactor_ClustSkip_BlkCorr_4.0M", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet_BlockCorr"),
+    ("V26_EvenFactor_ClustSkip_PilNet_4.0M", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet"),
+    ("V26_WtEns_32S_PilNet", "unified_120_v26_results.json", "WtEns_V26_32S_PilNet"),
     ("V24_ClustSkip_ClustBlkCorr_4.1M", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustBlockCorr"),
     ("V24_IC18_RegDrop_ClustAdp_4.1M", "unified_120_v24_results.json", "Fam2_TokRegDual_IC18_RegDrop_ClustAdp"),
     ("V24_WtEns_32S_ClustMeta", "unified_120_v24_results.json", "WtEns_V24_32S_ClustMeta"),
@@ -144,7 +152,7 @@ def _extract_row(stage: str, file_name: str, model_key: str, params_label: str, 
 
 
 def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
-    """Build consolidated evolution metrics, flagship portfolios, and integrity audit checks."""
+    """Build V2-V26 evolution metrics, flagship portfolios, and integrity audit checks."""
     cache: dict[str, dict[str, Any]] = {}
     evolution: list[dict[str, Any]] = []
     for stage, file_name, model_key, params_label in EVOLUTION_SPECS:
@@ -206,6 +214,21 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v24_ic18 = by_stage["V24_IC18_RegDrop_ClustAdp"]
     v24_skip = by_stage["V24_ClustSkip_ClustAdp"]
     v24_cbc = by_stage["V24_ClustSkip_ClustBlkCorr"]
+    pilnet32 = by_stage["V26_32S_PilNet"]
+    block32 = by_stage["V26_32S_PilNet_BlkCorr"]
+    meta32 = by_stage["V26_32S_CausalMeta"]
+    pilnet8 = by_stage["V26_EvenFactor_ClustSkip_PilNet"]
+    block8 = by_stage["V26_EvenFactor_ClustSkip_BlkCorr"]
+
+    def positive_years(row):
+        yearly = row["yearly_sharpe"]
+        return len(yearly) == 8 and all(sr > 0 for sr in yearly.values())
+
+    def positive_pillars(row):
+        pillars = row["class_attr"]
+        return pillars.keys() == {"global_futures", "us_equities", "global_etfs", "crypto_majors"} and all(
+            pillar["tot_ret_pct"] > 0 for pillar in pillars.values()
+        )
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -308,6 +331,18 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v24_wtens32_clustmeta_calmar_gt_1_14": (
             v24_meta["sharpe_1x"] > 1.33 and v24_meta["calmar"] > 1.14 and v24_meta["mdd_pct"] > -9.5
         ),
+        "v26_32s_pilnet_sharpe_gt_1_33": pilnet32["sharpe_1x"] > 1.33 and pilnet32["sharpe_2x"] > 1.28,
+        "v26_32s_pilnet_all_8_years_pos": positive_years(pilnet32),
+        "v26_32s_blkcorr_all_4_pillars_pos": positive_pillars(block32) and block32["mdd_pct"] > -9.5,
+        "v26_32s_causalmeta_sharpe_gt_1_35": meta32["sharpe_1x"] > 1.35 and (meta32["alpha_tstat_ex_spy"] or 0) > 3.0,
+        "v26_fam2_pilnet_sharpe_gt_1_42": pilnet8["sharpe_1x"] > 1.42 and pilnet8["sharpe_2x"] > 1.37,
+        "v26_fam2_pilnet_all_4_pillars_pos": positive_pillars(pilnet8) and positive_years(pilnet8),
+        "v26_fam2_blkcorr_asr_gt_1_15": (
+            (block8["alpha_sharpe_ex_spy"] or 0) > 1.15 and block8["calmar"] > 1.31 and block8["mdd_pct"] > -8.0
+        ),
+        "v26_fam2_blkcorr_all_4_pillars_pos": (
+            positive_pillars(block8) and block8["class_attr"]["global_futures"]["tot_ret_pct"] > 4 and positive_years(block8)
+        ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
@@ -335,7 +370,7 @@ def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None
 
 
 def format_markdown_table(report: dict[str, Any]) -> str:
-    """Format the V2-V25 evolution summary into a Markdown table."""
+    """Format the V2-V26 evolution summary into a Markdown table."""
     lines = [
         "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -355,7 +390,7 @@ def format_markdown_table(report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V25 audit summary & portfolio CSV.")
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V26 audit summary & portfolio CSV.")
     parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
     parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))
