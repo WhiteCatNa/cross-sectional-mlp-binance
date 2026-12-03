@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V23)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V24)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -15,7 +15,7 @@
   - 所有旗舰网络均强制满足数学反对称投影 $f(x_{\text{odd}}, x_{\text{even}}) = \frac{1}{2}\big(g(x_{\text{odd}}, x_{\text{even}}) - g(-x_{\text{odd}}, x_{\text{even}})\big)$，且 V11–V20 的 4/6 专家 `RegimeMoE` 路由、MHSA/MacroMix 混合与 Pre-Pool FiLM 调制仅在反对称核内对称消去，完整保持 `0.00e+00` 反对称误差。
 - **训练硬件**：V7–V11 在 Colab `NVIDIA L4` (`bfloat16`)、V12–V17 在 Colab `Tesla T4 High-RAM` (`float16`)、V18 (`2217.8s`, `workers=12`, `bfloat16`) 在 Colab `A100-SXM4-80GB` 训练；V19 (`1226.1s`, `16.31M`) 与 V20 (`1233.3s`, `14.06M`, 32 种子, `workers=12`, 纯 **`FP32+TF32`**) 在 Colab `NVIDIA RTX PRO 6000 Blackwell Server Edition` (`95.0GB`) 并行训练。
 
-## 2. V2 - V23 全代际 OOS 演进结果（严格 65d Purge）
+## 2. V2 - V24 全代际 OOS 演进结果（严格 65d Purge）
 
 | 阶段 | 参数量 | 资产数 | 1x SR | 2x SR | Ex-SPY aSR | Beta | 年化收益 | 累计净收益 | 最大回撤 | Calmar | 年换手率 | 2022 熊市 SR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -64,6 +64,12 @@
 | V23_TokRegDual_IC12_PilAdp | 4.10M | 120 | +1.407 | +1.360 | +1.115 | +0.240 | +13.19% | +165.87% | -14.72% | 0.896 | 10.09x | +1.645 |
 | V23_Elite15_120S_PilHybVol | 16.7M (120S) | 120 | +1.423 | +1.353 | +1.156 | +0.184 | +11.96% | +143.91% | -11.57% | 1.034 | 13.45x | +1.969 |
 | V23_Elite15_120S_PilAdp | 16.7M (120S) | 120 | +1.432 | +1.383 | +1.143 | +0.237 | +13.09% | +164.12% | -14.38% | 0.911 | 10.14x | +1.543 |
+| V24_WtEns_32S_ClustMeta | 16.4M (32S) | 120 | +1.340 | +1.275 | +1.066 | +0.173 | +10.76% | +124.19% | -9.38% | 1.148 | 12.07x | +2.102 |
+| V24_IC18_RegDrop_ClustAdp | 4.10M | 120 | +1.384 | +1.340 | +1.084 | +0.249 | +13.20% | +166.34% | -15.23% | 0.867 | 9.80x | +1.608 |
+| V24_ClustSkip_ClustAdp | 4.12M | 120 | +1.384 | +1.340 | +1.086 | +0.238 | +12.86% | +160.01% | -14.73% | 0.873 | 9.31x | +1.734 |
+| **V24_ClustSkip_ClustBlkCorr** | 4.12M | 120 | +1.361 | +1.295 | **+1.147** | **+0.114** | +10.11% | +113.95% | **-6.99%** | **1.446** | 11.33x | **+2.741** |
+
+> **V24 关键机制洞察（双 T4 并行 Colab CLI `FP32`, `16.43M`, 32 种子, 无跨代 warm checkpoint）**：新增零初始化偶对称簇残差门控 `cl_skip_gate` 的 **`Fam4_TokRegDual_ClustSkip_IC12`** 彻底解决了 MacroMix 中美股 token 覆写期货信号的问题（原始 `EMA045` 即使在去相关前也实现全 4 大支柱正收益，期货 `+2.7%`）；叠加跨支柱 0.25 阻尼 `BlockCorr` 与 9 聚类 `CausalClusterAdapt` 后，**`Fam4_TokRegDual_ClustSkip_IC12_ClustBlockCorr`** 仅凭 8 颗独立种子就创下全系列历史新高的 **`Calmar = 1.446`**（较 V23 纪录 `1.153` 暴涨 **`+25.4%`**）与首个跌破 7% 的 **`MDD = -6.99%`**，同时达成 `Ex-SPY aSR = +1.1472 (t = +3.225)`、`8/8` 年全正、2022 熊市 **`+2.741`**、`global_futures = +5.09%`。单家族 `ClustAdp` 方面，`Fam2_IC18_RegDrop`（`1x +1.3844, 2x +1.3395`）与 `Fam4_ClustSkip`（`1x +1.3838, 2x +1.3402`，较 `PilAdp` 跃升 `+0.0685` SR）双双突破 `+1.38`，32 种子严格因果元融合 `WtEns_V24_32S_ClustMeta` 取得 `1x +1.3399, Calmar 1.148, MDD -9.38%, 8/8 年 > 0`。
 
 > **V23 关键机制洞察（历史描述性证据）**　相对同家族 EMA045 基线，因果支柱自适应（Causal PillarAdapt）提升了全部四个 V23 模型家族的 1x SR，其中 IC12 提升约 **+0.15**。全期最高 **1x SR +1.432 / 2x SR +1.383** 由 Elite15 120S PilAdp 取得，2019–2026 年 8/8 年份的 Sharpe 为正。PilHybVol 的 **Ex-SPY aSR +1.156（t=+3.248）**，TokRegDual CorrAdp 的 **Calmar 1.153 / MDD -7.64%**。
 

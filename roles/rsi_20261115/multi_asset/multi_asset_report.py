@@ -1,6 +1,6 @@
 """Reproducible Multi-Asset Evolution Audit & Latest Flagship Portfolio Exporter.
 
-Reads verified OOS benchmark JSON artifacts (V2-V10) under ``roles/rsi_20261115/runs/``,
+Reads verified OOS benchmark JSON artifacts (V2-V24) under ``roles/rsi_20261115/runs/``,
 runs quantitative integrity audits, summarizes the cross-version progression, and
 exports consolidated JSON summary + flat CSV portfolio snapshots for production review.
 """
@@ -61,9 +61,16 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V23_TokRegDual_IC12_PilAdp", "unified_120_v23_results.json", "10_Fam2_TokRegDual_IC12_PilAdp", "4.10M"),
     ("V23_Elite15_120S_PilHybVol", "unified_120_v23_results.json", "39_WtEns_Elite15_120S_PilHyb6040_Vol", "16.7M (120S)"),
     ("V23_Elite15_120S_PilAdp", "unified_120_v23_results.json", "36_WtEns_Elite15_120S_PilAdp", "16.7M (120S)"),
+    ("V24_WtEns_32S_ClustMeta", "unified_120_v24_results.json", "WtEns_V24_32S_ClustMeta", "16.4M (32S)"),
+    ("V24_IC18_RegDrop_ClustAdp", "unified_120_v24_results.json", "Fam2_TokRegDual_IC18_RegDrop_ClustAdp", "4.10M"),
+    ("V24_ClustSkip_ClustAdp", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustAdp", "4.12M"),
+    ("V24_ClustSkip_ClustBlkCorr", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustBlockCorr", "4.12M"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V24_ClustSkip_ClustBlkCorr_4.1M", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustBlockCorr"),
+    ("V24_IC18_RegDrop_ClustAdp_4.1M", "unified_120_v24_results.json", "Fam2_TokRegDual_IC18_RegDrop_ClustAdp"),
+    ("V24_WtEns_32S_ClustMeta", "unified_120_v24_results.json", "WtEns_V24_32S_ClustMeta"),
     ("V23_Elite15_120S_PilAdp", "unified_120_v23_results.json", "36_WtEns_Elite15_120S_PilAdp"),
     ("V23_Elite15_120S_PilHybVol", "unified_120_v23_results.json", "39_WtEns_Elite15_120S_PilHyb6040_Vol"),
     ("V23_TokRegDual_CorrAdp_4.1M", "unified_120_v23_results.json", "5_Fam1_TokRegDual_Disj8_CorrAdp"),
@@ -191,6 +198,10 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     v23_cal = by_stage["V23_TokRegDual_CorrAdp"]
     v23_hyb = by_stage["V23_Elite15_120S_PilHybVol"]
     v23_pil = by_stage["V23_Elite15_120S_PilAdp"]
+    v24_meta = by_stage["V24_WtEns_32S_ClustMeta"]
+    v24_ic18 = by_stage["V24_IC18_RegDrop_ClustAdp"]
+    v24_skip = by_stage["V24_ClustSkip_ClustAdp"]
+    v24_cbc = by_stage["V24_ClustSkip_ClustBlkCorr"]
 
     audit_checks = {
         "all_evolution_rows_present": len(evolution) == len(EVOLUTION_SPECS),
@@ -278,6 +289,21 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
         "v23_elite15_pilhyb_tstat_gt_3_2": (v23_hyb["alpha_tstat_ex_spy"] or 0.0) > 3.2,
         "v23_elite15_pilhyb_calmar_gt_1_03": v23_hyb["calmar"] > 1.03,
         "v23_corradp_calmar_gt_1_15": v23_cal["calmar"] > 1.15 and v23_cal["mdd_pct"] > -8.0,
+        "v24_clustskip_cbc_calmar_gt_1_44": v24_cbc["calmar"] > 1.44 and v24_cbc["mdd_pct"] > -7.1,
+        "v24_clustskip_cbc_asr_gt_1_14": (
+            (v24_cbc["alpha_sharpe_ex_spy"] or 0.0) > 1.14 and (v24_cbc["alpha_tstat_ex_spy"] or 0.0) > 3.2
+        ),
+        "v24_clustskip_cbc_all_8_years_pos": (
+            len(v24_cbc["yearly_sharpe"]) == 8 and all(v > 0 for v in v24_cbc["yearly_sharpe"].values())
+        ),
+        "v24_clustskip_cbc_futures_pos": v24_cbc["class_attr"]["global_futures"]["tot_ret_pct"] > 4.0,
+        "v24_ic18_clustadp_sharpe_gt_1_38": v24_ic18["sharpe_1x"] > 1.38 and v24_ic18["sharpe_2x"] > 1.33,
+        "v24_clustskip_clustadp_sharpe_gt_1_38": (
+            v24_skip["sharpe_1x"] > 1.38 and v24_skip["sharpe_2x"] > 1.33
+        ),
+        "v24_wtens32_clustmeta_calmar_gt_1_14": (
+            v24_meta["sharpe_1x"] > 1.33 and v24_meta["calmar"] > 1.14 and v24_meta["mdd_pct"] > -9.5
+        ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
     }
 
@@ -305,7 +331,7 @@ def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None
 
 
 def format_markdown_table(report: dict[str, Any]) -> str:
-    """Format the V2-V23 evolution summary into a Markdown table."""
+    """Format the V2-V24 evolution summary into a Markdown table."""
     lines = [
         "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -325,7 +351,7 @@ def format_markdown_table(report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V23 audit summary & portfolio CSV.")
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V24 audit summary & portfolio CSV.")
     parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
     parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))
