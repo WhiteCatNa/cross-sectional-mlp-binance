@@ -1,6 +1,6 @@
 """Reproducible Multi-Asset Evolution Audit & Latest Flagship Portfolio Exporter.
 
-Reads verified OOS benchmark JSON artifacts (V2-V24) under ``roles/rsi_20261115/runs/``,
+Reads verified OOS benchmark JSON artifacts (V2-V25) under ``roles/rsi_20261115/runs/``,
 runs quantitative integrity audits, summarizes the cross-version progression, and
 exports consolidated JSON summary + flat CSV portfolio snapshots for production review.
 """
@@ -65,6 +65,10 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V24_IC18_RegDrop_ClustAdp", "unified_120_v24_results.json", "Fam2_TokRegDual_IC18_RegDrop_ClustAdp", "4.10M"),
     ("V24_ClustSkip_ClustAdp", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustAdp", "4.12M"),
     ("V24_ClustSkip_ClustBlkCorr", "unified_120_v24_results.json", "Fam4_TokRegDual_ClustSkip_IC12_ClustBlockCorr", "4.12M"),
+    ("V25_Fam1_RiskCost_PilNet", "unified_120_v25_results.json", "Fam1_TokRegDual_RiskCost_PilNet", "4.22M"),
+    ("V25_Fam3_EvenFactorAttn_PilNet", "unified_120_v25_results.json", "Fam3_EvenFactorAttn_HierMix_PilNet", "4.14M"),
+    ("V25_32S_PilNet", "unified_120_v25_results.json", "WtEns_V25_32S_PilNet", "16.74M (32S)"),
+    ("V25_64S_Warm_PilNet", "unified_120_v25_results.json", "WtEns_AllWarm_64S_PilNet", "33.17M (64S)"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
@@ -331,7 +335,7 @@ def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None
 
 
 def format_markdown_table(report: dict[str, Any]) -> str:
-    """Format the V2-V24 evolution summary into a Markdown table."""
+    """Format the V2-V25 evolution summary into a Markdown table."""
     lines = [
         "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -351,7 +355,7 @@ def format_markdown_table(report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V24 audit summary & portfolio CSV.")
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V25 audit summary & portfolio CSV.")
     parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
     parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))
