@@ -241,7 +241,7 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     runs_dir = Path("roles/rsi_20261115/runs")
     rep = mar.build_flagship_report(runs_dir)
-    assert len(rep["evolution"]) == 51
+    assert len(rep["evolution"]) == 55
     assert len(rep["audit_checks"]) == 66
     assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
     assert len(rep["flagship_portfolios"]) == 30
@@ -251,7 +251,13 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
         "V24_ClustSkip_ClustAdp",
         "V24_ClustSkip_ClustBlkCorr",
     ]
-    assert [row["stage"] for row in rep["evolution"][-4:]] == v24_stages
+    assert [row["stage"] for row in rep["evolution"][-8:-4]] == v24_stages
+    assert [row["stage"] for row in rep["evolution"][-4:]] == [
+        "V25_Fam1_RiskCost_PilNet",
+        "V25_Fam3_EvenFactorAttn_PilNet",
+        "V25_32S_PilNet",
+        "V25_64S_Warm_PilNet",
+    ]
     assert list(rep["flagship_portfolios"])[:3] == [
         "V24_ClustSkip_ClustBlkCorr_4.1M",
         "V24_IC18_RegDrop_ClustAdp_4.1M",
