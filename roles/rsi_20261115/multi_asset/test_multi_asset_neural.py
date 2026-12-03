@@ -241,24 +241,35 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     runs_dir = Path("roles/rsi_20261115/runs")
     rep = mar.build_flagship_report(runs_dir)
-    assert len(rep["evolution"]) == 55
-    assert len(rep["audit_checks"]) == 66
+    assert len(rep["evolution"]) == 60
+    assert len(rep["audit_checks"]) == 74
     assert all(rep["audit_checks"].values()), f"Audit failures: {rep['audit_checks']}"
-    assert len(rep["flagship_portfolios"]) == 30
+    assert len(rep["flagship_portfolios"]) == 33
     v24_stages = [
         "V24_WtEns_32S_ClustMeta",
         "V24_IC18_RegDrop_ClustAdp",
         "V24_ClustSkip_ClustAdp",
         "V24_ClustSkip_ClustBlkCorr",
     ]
-    assert [row["stage"] for row in rep["evolution"][-8:-4]] == v24_stages
-    assert [row["stage"] for row in rep["evolution"][-4:]] == [
+    assert [row["stage"] for row in rep["evolution"][-13:-9]] == v24_stages
+    assert [row["stage"] for row in rep["evolution"][-9:-5]] == [
         "V25_Fam1_RiskCost_PilNet",
         "V25_Fam3_EvenFactorAttn_PilNet",
         "V25_32S_PilNet",
         "V25_64S_Warm_PilNet",
     ]
-    assert list(rep["flagship_portfolios"])[:3] == [
+    v26_stages = [
+        "V26_32S_PilNet",
+        "V26_32S_PilNet_BlkCorr",
+        "V26_32S_CausalMeta",
+        "V26_EvenFactor_ClustSkip_PilNet",
+        "V26_EvenFactor_ClustSkip_BlkCorr",
+    ]
+    assert [row["stage"] for row in rep["evolution"][-5:]] == v26_stages
+    assert list(rep["flagship_portfolios"])[:6] == [
+        "V26_EvenFactor_ClustSkip_BlkCorr_4.0M",
+        "V26_EvenFactor_ClustSkip_PilNet_4.0M",
+        "V26_WtEns_32S_PilNet",
         "V24_ClustSkip_ClustBlkCorr_4.1M",
         "V24_IC18_RegDrop_ClustAdp_4.1M",
         "V24_WtEns_32S_ClustMeta",
@@ -272,6 +283,16 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
         "v24_clustskip_clustadp_sharpe_gt_1_38",
         "v24_wtens32_clustmeta_calmar_gt_1_14",
     }
+    assert {name for name in rep["audit_checks"] if name.startswith("v26_")} == {
+        "v26_32s_pilnet_sharpe_gt_1_33",
+        "v26_32s_pilnet_all_8_years_pos",
+        "v26_32s_blkcorr_all_4_pillars_pos",
+        "v26_32s_causalmeta_sharpe_gt_1_35",
+        "v26_fam2_pilnet_sharpe_gt_1_42",
+        "v26_fam2_pilnet_all_4_pillars_pos",
+        "v26_fam2_blkcorr_asr_gt_1_15",
+        "v26_fam2_blkcorr_all_4_pillars_pos",
+    }
 
     out_json = tmp_path / "summary.json"
     out_csv = tmp_path / "portfolio.csv"
@@ -283,11 +304,12 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
 
     with out_csv.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 600
+    assert len(rows) == 660
     assert {r["side"] for r in rows} == {"LONG", "SHORT"}
 
     md = mar.format_markdown_table(rep)
     assert all(stage in md for stage in v24_stages)
+    assert all(stage in md for stage in v26_stages)
     assert "V9_FiLM" in md and "V10_GrandEns" in md and "V11_MegaEns" in md and "V12_TriStatMoE" in md and "V13_TriStatMoE" in md and "V15_HierTriMoE_EMA05" in md and "V16_HierTriMoE_EMA05" in md and "V17_HierTriAttnMoE_EMA05" in md and "V18_FamB1_12Seed" in md and "V19_Fam1_RB_FP32" in md and "V20_RegimeGated_EMA045" in md and "V21_RegGateDual_CorrAdp" in md and "V22_TokRegDual_EMA045" in md and "V22_Core6_48S_CausalMeta" in md
     assert "V23_Elite15_120S_PilAdp" in md and "V23_Elite15_120S_PilHybVol" in md
 
@@ -338,6 +360,28 @@ def test_multi_asset_report_audit_and_exports(tmp_path):
     assert len(v23_doc["crossgen_loaded"]) == 11
     assert v23_doc["best_model"] == "36_WtEns_Elite15_120S_PilAdp"
     assert v23_doc["best_calmar_model"] == "5_Fam1_TokRegDual_Disj8_CorrAdp"
+
+
+def test_v26_verified_results_and_primary_dsr():
+    import hashlib
+    import json
+    from pathlib import Path
+
+    artifact = Path(__file__).resolve().parents[1] / "runs" / "unified_120_v26_results.json"
+    payload = artifact.read_bytes()
+    assert hashlib.sha256(payload).hexdigest() == "a9ca1c8835eb474a84c535038b9c886c27a59ce91de0902f13db3a537b9222eb"
+    doc = json.loads(payload)
+    primaries = ["WtEns_V26_32S_PilNet", "WtEns_V26_32S_PilNet_BlockCorr"]
+    assert doc["pre_registered_primaries"] == primaries
+    assert [doc["models"][name]["pre_registered_primary"] for name in primaries] == ["PRIMARY_SR", "PRIMARY_CALMAR"]
+    assert doc["evidence_level"] == "descriptive"
+    assert doc["dsr_evidence_level"] == "statistical sensitivity analysis"
+    assert set(doc["dsr_audit"]) == set(primaries)
+    assert set(primaries) <= set(doc["dsr_trial_universe"])
+    for name, recent in zip(primaries, [75.1, 66.5]):
+        audit = doc["dsr_audit"][name]
+        assert round(100 * audit["full"]["ex_spy"]["n_eff"]["150"]["dsr"], 1) == 98.5
+        assert round(100 * audit["2025_2026"]["ex_spy"]["n_eff"]["150"]["dsr"], 1) == recent
 
 
 def test_v11_spatiotemporal_odd_symmetry_and_sim():
