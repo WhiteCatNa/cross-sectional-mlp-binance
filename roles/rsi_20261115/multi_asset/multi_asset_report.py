@@ -1,6 +1,6 @@
 """Reproducible Multi-Asset Evolution Audit & Latest Flagship Portfolio Exporter.
 
-Reads verified OOS benchmark JSON artifacts (V2-V26) under ``roles/rsi_20261115/runs/``,
+Reads verified OOS benchmark JSON artifacts (V2-V27) under ``roles/rsi_20261115/runs/``,
 runs quantitative integrity audits, summarizes the cross-version progression, and
 exports consolidated JSON summary + flat CSV portfolio snapshots for production review.
 """
@@ -74,9 +74,19 @@ EVOLUTION_SPECS: list[tuple[str, str, str, str]] = [
     ("V26_32S_CausalMeta", "unified_120_v26_results.json", "WtEns_V26_32S_CausalMeta_PilNetBlk", "16.26M (32S)"),
     ("V26_EvenFactor_ClustSkip_PilNet", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet", "4.01M (8S)"),
     ("V26_EvenFactor_ClustSkip_BlkCorr", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet_BlockCorr", "4.01M (8S)"),
+    ("V27_32S_PilNet", "unified_120_v27_results.json", "WtEns_V27_32S_PilNet", "17.17M (32S)"),
+    ("V27_32S_PilNet_BlkCorr", "unified_120_v27_results.json", "WtEns_V27_32S_PilNet_BlockCorr", "17.17M (32S)"),
+    ("V27_32S_PilNet_BlkDiag", "unified_120_v27_results.json", "WtEns_V27_32S_PilNet_BlockDiag", "17.17M (32S)"),
+    ("V27_EvenFactorPool_48S_Meta", "unified_120_v27_results.json", "WtEns_EvenFactorPool_48S_CausalMeta_PilNetBlk", "25.19M (48S)"),
+    ("V27_MultiResEvenFactor_BlkDiag", "unified_120_v27_results.json", "Fam3_MultiResEvenFactor_ClustSkip_PilNet_BlockDiag", "4.42M (8S)"),
+    ("V27_MultiResEvenFactor_ClustBlkCorr", "unified_120_v27_results.json", "Fam3_MultiResEvenFactor_ClustSkip_ClustBlockCorr", "4.42M (8S)"),
 ]
 
 FLAGSHIP_CANDIDATES: list[tuple[str, str, str]] = [
+    ("V27_MultiResEvenFactor_ClustBlkCorr_4.4M", "unified_120_v27_results.json", "Fam3_MultiResEvenFactor_ClustSkip_ClustBlockCorr"),
+    ("V27_MultiResEvenFactor_BlkDiag_4.4M", "unified_120_v27_results.json", "Fam3_MultiResEvenFactor_ClustSkip_PilNet_BlockDiag"),
+    ("V27_EvenFactorPool_48S_CausalMeta", "unified_120_v27_results.json", "WtEns_EvenFactorPool_48S_CausalMeta_PilNetBlk"),
+    ("V27_WtEns_32S_PilNet", "unified_120_v27_results.json", "WtEns_V27_32S_PilNet"),
     ("V26_EvenFactor_ClustSkip_BlkCorr_4.0M", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet_BlockCorr"),
     ("V26_EvenFactor_ClustSkip_PilNet_4.0M", "unified_120_v26_results.json", "Fam2_EvenFactorAttn_ClustSkip_IC18_PilNet"),
     ("V26_WtEns_32S_PilNet", "unified_120_v26_results.json", "WtEns_V26_32S_PilNet"),
@@ -152,7 +162,7 @@ def _extract_row(stage: str, file_name: str, model_key: str, params_label: str, 
 
 
 def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
-    """Build V2-V26 evolution metrics, flagship portfolios, and integrity audit checks."""
+    """Build V2-V27 evolution metrics, flagship portfolios, and integrity audit checks."""
     cache: dict[str, dict[str, Any]] = {}
     evolution: list[dict[str, Any]] = []
     for stage, file_name, model_key, params_label in EVOLUTION_SPECS:
@@ -219,6 +229,12 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
     meta32 = by_stage["V26_32S_CausalMeta"]
     pilnet8 = by_stage["V26_EvenFactor_ClustSkip_PilNet"]
     block8 = by_stage["V26_EvenFactor_ClustSkip_BlkCorr"]
+    v27_pil32 = by_stage["V27_32S_PilNet"]
+    v27_blk32 = by_stage["V27_32S_PilNet_BlkCorr"]
+    v27_diag32 = by_stage["V27_32S_PilNet_BlkDiag"]
+    v27_ef48 = by_stage["V27_EvenFactorPool_48S_Meta"]
+    v27_f3_diag = by_stage["V27_MultiResEvenFactor_BlkDiag"]
+    v27_f3_cbc = by_stage["V27_MultiResEvenFactor_ClustBlkCorr"]
 
     def positive_years(row):
         yearly = row["yearly_sharpe"]
@@ -344,6 +360,46 @@ def build_flagship_report(runs_dir: Path) -> dict[str, Any]:
             positive_pillars(block8) and block8["class_attr"]["global_futures"]["tot_ret_pct"] > 4 and positive_years(block8)
         ),
         "flagship_weights_capped": max_abs_weight <= 0.056,
+        "v27_32s_pilnet_sharpe_gt_1_33": (
+            v27_pil32["sharpe_1x"] > 1.33
+            and v27_pil32["sharpe_2x"] > 1.28
+            and positive_years(v27_pil32)
+        ),
+        "v27_32s_blkcorr_all_4_pillars_pos": (
+            positive_pillars(v27_blk32)
+            and positive_years(v27_blk32)
+            and v27_blk32["calmar"] > 1.05
+            and v27_blk32["mdd_pct"] > -8.5
+        ),
+        "v27_32s_blkdiag_beats_blkcorr": (
+            v27_diag32["sharpe_1x"] > v27_blk32["sharpe_1x"]
+            and (v27_diag32["alpha_sharpe_ex_spy"] or 0) > (v27_blk32["alpha_sharpe_ex_spy"] or 0)
+            and positive_pillars(v27_diag32)
+        ),
+        "v27_efpool48_meta_sharpe_gt_1_36": (
+            v27_ef48["sharpe_1x"] > 1.36
+            and (v27_ef48["alpha_tstat_ex_spy"] or 0) > 3.05
+            and v27_ef48["calmar"] > 1.13
+        ),
+        "v27_efpool48_meta_all_4_pillars_pos": (
+            positive_pillars(v27_ef48)
+            and positive_years(v27_ef48)
+        ),
+        "v27_fam3_blkdiag_asr_gt_1_16": (
+            (v27_f3_diag["alpha_sharpe_ex_spy"] or 0) > 1.16
+            and positive_pillars(v27_f3_diag)
+            and v27_f3_diag["class_attr"]["global_futures"]["tot_ret_pct"] > 10.0
+        ),
+        "v27_fam3_clustblkcorr_asr_gt_1_20": (
+            v27_f3_cbc["sharpe_1x"] > 1.42
+            and (v27_f3_cbc["alpha_sharpe_ex_spy"] or 0) > 1.20
+            and (v27_f3_cbc["alpha_tstat_ex_spy"] or 0) > 3.39
+        ),
+        "v27_fam3_clustblkcorr_calmar_gt_1_42": (
+            v27_f3_cbc["calmar"] > 1.42
+            and v27_f3_cbc["mdd_pct"] > -7.5
+            and positive_years(v27_f3_cbc)
+        ),
     }
 
     return {
@@ -370,7 +426,7 @@ def export_report(report: dict[str, Any], out_json: Path, out_csv: Path) -> None
 
 
 def format_markdown_table(report: dict[str, Any]) -> str:
-    """Format the V2-V26 evolution summary into a Markdown table."""
+    """Format the V2-V27 evolution summary into a Markdown table."""
     lines = [
         "| Stage | Params | Assets | 1x SR | 2x SR | Ex-SPY aSR | Beta | AnnRet | TotRet | MDD | Calmar | TO | 2022 Bear |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -390,7 +446,7 @@ def format_markdown_table(report: dict[str, Any]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V26 audit summary & portfolio CSV.")
+    parser = argparse.ArgumentParser(description="Export consolidated multi-asset V2-V27 audit summary & portfolio CSV.")
     parser.add_argument("--runs-dir", type=Path, default=Path("roles/rsi_20261115/runs"))
     parser.add_argument("--out-json", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_flagship_summary.json"))
     parser.add_argument("--out-csv", type=Path, default=Path("roles/rsi_20261115/runs/multi_asset_latest_portfolio.csv"))
