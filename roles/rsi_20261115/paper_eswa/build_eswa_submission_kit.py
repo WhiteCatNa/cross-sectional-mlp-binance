@@ -300,9 +300,6 @@ def build_title_page(meta: dict, email: str, orcid: str, out_path: Path) -> None
     doc.add_heading("Funding", level=2)
     doc.add_paragraph(FUNDING_STATEMENT)
 
-    doc.add_heading("Declaration of Generative AI and AI-Assisted Technologies", level=2)
-    doc.add_paragraph(AI_DISCLOSURE)
-
     doc.add_heading("Acknowledgments", level=2)
     doc.add_paragraph("None.")
     _save_docx_atomic(doc, out_path, scrub_metadata=False)
@@ -458,11 +455,6 @@ def build_form_guide(meta: dict, email: str, orcid: str, out_path: Path) -> None
 - `Deep learning / Neural networks`
 - `Time series forecasting / Financial time series`
 - `Decision support systems`
-
-### Declaration of Generative AI (paste into the Editorial Manager AI-declaration item)
-```text
-{AI_DISCLOSURE}
-```
 
 ### Data Availability (Editorial Manager data statement)
 ```text

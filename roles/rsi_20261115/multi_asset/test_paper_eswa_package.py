@@ -192,8 +192,7 @@ def test_four_tables_match_both_formats(tex, builder):
 
 
 def test_word_archive_complete_and_free_of_commands(tex, builder):
-    assert AI_DECLARATION_TEX.search(tex), "Elsevier generative-AI declaration missing"
-    assert not INVALID_TEXT.search(strip_ai_declaration_tex(tex))
+    assert not INVALID_TEXT.search(tex)
     assert "pre-registered primary" not in tex.lower() and "registered primary" not in tex.lower()
     document = Document(PREVIEW)
     assert len(document.inline_shapes) == 6

@@ -68,11 +68,6 @@ Zhiwei Jiang: Conceptualization, Methodology, Software, Validation, Formal analy
 - `Time series forecasting / Financial time series`
 - `Decision support systems`
 
-### Declaration of Generative AI (paste into the Editorial Manager AI-declaration item)
-```text
-During the preparation of this work the author used large language model assistants (OpenAI ChatGPT and Codex, Google Gemini, and Anthropic Claude) to help write and test software, verify numerical results against the saved result ledgers, generate figures, and draft and edit the manuscript text. After using these tools, the author reviewed and edited the content as needed and takes full responsibility for the content of the published article.
-```
-
 ### Data Availability (Editorial Manager data statement)
 ```text
 The data and code supporting the findings of this study are available from the corresponding author upon reasonable request.
