@@ -1,0 +1,496 @@
+\documentclass[preprint,12pt,authoryear]{elsarticle}
+\usepackage{amsmath,amssymb,amsthm,booktabs,multirow,graphicx,algorithm,algorithmic,geometry}
+\usepackage{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{remark}{Remark}
+\newcommand{\paperNote}[1]{\par\smallskip\begin{minipage}{\linewidth}\footnotesize #1\end{minipage}}
+\journal{Expert Systems with Applications}
+
+\begin{document}
+\begin{frontmatter}
+\title{Odd-Symmetric Multi-Resolution Latent Factor Networks and Intra-Pillar Correlation Preconditioning for Causal Cross-Asset Portfolio Allocation}
+\author{Zhiwei Jiang\corref{cor}}
+\address{Anhui Railway Construction Engineering Co., Ltd., China}
+% Independent Researcher
+\cortext[cor]{Corresponding author.}
+
+\begin{abstract}
+Learned cross-asset allocators can absorb secular drift, amplify covariance estimation error, and appear robust when overlapping targets or repeated model selection are ignored. We combine an odd-symmetric, multi-resolution latent factor network with stress-adaptive intra-pillar correlation preconditioning. The double-purged walk-forward replay covers 120 futures, equities, exchange-traded funds and cryptocurrencies over 1,991 sessions from 2019 to 2026. An FP32 probe produces sign-flip and zero-input maximum errors of 0.00e+00. Among six classical and tabular benchmarks, the smallest Newey--West ex-SPY alpha p-value is 0.0849. The registered V28 PilNet ensemble achieves 1.3593 Sharpe at base cost and 1.3117 at doubled cost, with ex-SPY alpha Sharpe 1.0540 and alpha p-value 0.0034. The registered ClustBlockDiag ensemble achieves 1.2994 Sharpe, 1.224 Calmar, a maximum drawdown of -7.90\%, eight positive annual folds, and alpha p-value 0.0026. Their full-period ex-SPY deflated Sharpe probabilities at 150 effective trials are 98.8\% and 99.0\%. The exploratory deep dual-resolution family attains Sharpe ratios of 1.4569 and 1.4085 at the two cost levels. The unconstrained neural comparator records higher headline Sharpe in its block variant, while it and LightGBM assign positive equity scores to every eligible observation in 2022. The deep odd model assigns positive scores to 50.64\% of all eligible asset-days that year, and selected odd block variants earn bear-year Sharpe ratios from 1.88 to 2.61. These frozen-universe replays provide historical descriptive evidence, with separate statistical tests and selection sensitivity analyses. Prospective verification remains necessary.
+\end{abstract}
+
+\begin{highlights}
+\item Exact odd-symmetric neural engine achieves 0.00e+00 FP32 sign-flip equivariance.
+\item Dual-resolution latent factor attention reaches +1.4569 1x and +1.4085 2x Sharpe.
+\item Intra-pillar block-diagonal shrinkage lifts Calmar by +0.16 to +0.50 across models.
+\item Unconstrained models show 100\% 2022 equity long bias; odd symmetry hits +2.61 SR.
+\end{highlights}
+
+\begin{keyword}
+Cross-asset portfolio allocation \sep Sign-flip equivariance \sep Odd-symmetric neural networks \sep Latent factor attention \sep Intra-pillar covariance shrinkage \sep Purged walk-forward validation
+\end{keyword}
+\end{frontmatter}
+
+\section{Introduction}
+
+A systematic cross-asset portfolio has to decide what direction to trade, how much risk to allocate to each signal, and whether the evidence for either decision will survive a different market regime. These decisions are easy to conflate in a backtest. A positive mean return can arise from an excellent directional model, a steady allocation to rising equities, or a risk rule that happened to lower exposure during a drawdown. Each mechanism calls for a different response when the environment changes. Diversification in the sense of \citet{markowitz1952} addresses the joint risk of holdings, while the equal-weight challenge documented by \citet{demiguel2009} illustrates the cost of estimating high-dimensional inputs. Neither consideration removes the need to diagnose how a learned score acquires its sign.
+
+The setting studied here combines global futures, US large-cap shares, global equity and credit exchange-traded funds (ETFs), and cryptocurrency majors. Futures offer economically distinct exposures and naturally support both directions in a trend strategy. Equities and ETFs embed shared market exposure, and the crypto group combines high volatility with many assets that have shorter trading histories. Familiar momentum results motivate both following the direction of an instrument's own history and ranking instruments against peers \citep{moskowitz2012,asness2013}. The same ranking or risk scale can carry very different economic meaning across the four pillars. A ranking model can assign a high relative score to the least negative asset in a falling market. A directional model must also address whether the whole cross-section warrants exposure.
+
+Modern representation learning can allow these decisions to share information. \citet{gu2020} illustrate how nonlinear interactions can be useful in empirical asset pricing, while \citet{chen2024} illustrate the role of conditioning information in learned asset-pricing models. \citet{kelly2024} give reasons to take model complexity seriously in financial prediction. For portfolio decision support, the relevant question is which interactions the learner should be free to exploit and which behaviors should be fixed in advance. We focus on four structural problems that arise when the prediction and allocation layers are trained or evaluated together.
+
+First, a model can memorize secular bull drift. Absolute return targets invite the network to use persistent differences in conditional means, including a positive offset associated with a market's identity or usual volatility. Such adjustment may be profitable over a long expansion. It also permits a regime in which increasingly adverse directional evidence barely changes the sign of the score. The useful audit is a counterfactual on the score function itself and an observation of actual score signs in a difficult calendar year. Either audit in isolation leaves an important ambiguity. A model can pass an algebraic check while preferring positive scores because inputs were mostly positive, and a model can reverse historically without any constraint ensuring it reacts to the paired directional input.
+
+Second, cross-asset relationships have hierarchical and time-varying components. A static group such as rates or energy supplies interpretable peers and makes pooling stable when many assets carry substantially the same information. A macro shock can also couple groups that are usually distinct. A purely fixed hierarchy has limited means to represent this interaction, while allowing every asset to route information to every other asset encourages the model to estimate many relationships from the same daily sample. A small set of latent factors can carry variable group structure while retaining a separate path for the fixed hierarchy. The gate that chooses this structure is itself part of the decision model. Restricting it to even information prevents the choice of a separate routing policy solely because the directional evidence changed sign.
+
+Third, cross-pillar covariances can dominate a portfolio solve through estimation error. A dense sample correlation carries economic information about common shocks, but an inverse weights errors in weakly identified directions heavily. Shrinkage improves conditioning \citep{ledoit2004}, and additional block structure can concentrate the degrees of freedom within pillars. This motivates a distinction between using correlations to transform scores into proposed weights and using a covariance estimate to measure aggregate portfolio risk. The two operations have different error costs. A preconditioner can exclude cross-pillar terms from the inverse while a separate volatility calculation continues to recognize those terms.
+
+Fourth, evaluating an allocator requires temporal separation and restraint about repeated comparisons. Annual test windows alone provide insufficient protection when long-horizon labels formed before the test boundary reach into it. A development trail can also create selection bias even if every individual model uses a well-ordered fold. Purging addresses overlap at fold boundaries \citep{lopezdeprado2018}. Deflation and multiple-testing analysis address a different issue, namely how to read a high score among the strategies considered \citep{bailey2014,harvey2016,harvey2020,white2000}. A trustworthy ledger needs to preserve negative runs and distinguish a declared primary from an architecture chosen after examining historical results. The distinction is particularly consequential when models share data, ancestral code and test years.
+
+This study makes four contributions.
+
+\begin{enumerate}
+\item We specify an exact sign-odd score architecture with even-conditioned routing. Its fixed hierarchy and dynamic coarse and fine factor streams are shown in Fig.~\ref{fig:1}. Theorem~\ref{thm:odd} identifies the intervention to which the symmetry applies, and Table~\ref{tab:4} connects the algebra to a finite-precision probe and to archived score signs.
+\item We separate intra-pillar preconditioning from aggregate volatility estimation and compare the allocation rules on saved signal families and ensembles. Fig.~\ref{fig:4} connects drawdown and Calmar to pillar-level attribution. Fig.~\ref{fig:6} summarizes matched allocation comparisons and sensitivity to selection.
+\item We benchmark the allocator against passive, momentum, tabular and unconstrained neural alternatives. Table~\ref{tab:1} and Fig.~\ref{fig:2} distinguish benchmark performance, market-adjusted inference and positive score prevalence. Fig.~\ref{fig:5} examines calendar-year variation and the time-series, cross-sectional and within-class sleeves.
+\item We retain the architectural evolution in Table~\ref{tab:2} and Fig.~\ref{fig:3}, including unfavorable experiments, and audit the registered primary portfolios at several effective trial counts in Table~\ref{tab:3}. The seed replication addresses optimization variability on the same panel. The primary audit and exploratory ladder support different levels of inference.
+\end{enumerate}
+
+\section{Related work}
+
+\subsection{Momentum, diversification and classical benchmarks}
+
+Equity momentum compares securities by past performance \citep{jegadeesh1993}. Momentum subsequently entered the evaluation of fund performance as a distinct source of return \citep{carhart1997}. Multifactor benchmarks such as that of \citet{fama2015} illustrate that an equity-market regression alone leaves many potential exposures in the residual. Our ex-SPY regression therefore answers a narrower question about an intercept conditional on a liquid equity proxy. It helps diagnose one especially important source of common variation in this mixed universe.
+
+Time-series momentum scales and trades an instrument based on its own directional history \citep{moskowitz2012}. Cross-market evidence on value and momentum \citep{asness2013} and long historical evidence on trend following \citep{lemp2014} motivate retaining both own-history and relative signals. A volatility-adjusted trend and a cross-sectional rank can disagree in a broad sell-off. Combining them with a pillar-centered sleeve lets the allocator express those disagreements explicitly. We use illustrative implementations of the benchmark families on the common panel, with one disclosed portfolio construction for each headline comparison and additional variants where the archives support them.
+
+Equal weighting offers a simple counterweight to model complexity \citep{demiguel2009}. Equal risk contributions provide an alternative allocation principle that emphasizes the interactions of exposures \citep{maillard2010}. The archived risk-parity baseline is evaluated as implemented on the panel. Its comparison with the neural allocations bundles direction, leverage and risk management differences. It is therefore informative for benchmarking whole policies, while a comparison between portfolio rules on the same forecasts is more informative about the contribution of preconditioning.
+
+\subsection{Deep learning and financial representation design}
+
+Recurrent predictors have been examined in financial prediction tasks by \citet{fischer2018}. The surveys of \citet{sezer2020} and \citet{ozbayoglu2020} describe a broad set of learning methods for financial time series and financial applications. Portfolio-oriented studies move the learning target closer to the decision. \citet{lim2019} investigate learned momentum trading signals, and \citet{zhang2020} study direct portfolio optimization. \citet{cong2021} formulate investment management around a decision objective using deep reinforcement learning. These works motivate a portfolio proxy in the training objective and a separate test of the implemented allocator, since the feasible trades and timing in a training proxy can differ from those in a replay.
+
+Gated residual transformations and context-dependent selection in the Temporal Fusion Transformer \citep{lim2021} motivate flexible feature processing. \citet{wood2022} examine attention for momentum trading. The architecture here applies shared processing to assets and couples them through group and latent tokens. It addresses cross-asset interaction at a decision date rather than relying on attention over the dates of an asset's input sequence. Varying the resolution of the tokens gives each stream a different representation capacity under the same eligibility mask.
+
+Empirical asset pricing provides a related reason to share nonlinear relationships \citep{gu2020,chen2024}. However, an accurate asset-pricing or return-prediction fit and a robust allocation rule have different criteria. \citet{butler2023} investigate integrating prediction with mean-variance optimization. We train using a differentiable risk-aware proxy and evaluate with an explicit allocation loop. This retains the ability to replay the same archived scores through another portfolio rule, which is necessary for separating an architectural comparison from a risk-allocation comparison.
+
+\subsection{Equivariance, factor routing and conditioning}
+
+\citet{cohen2016} provide an example of building equivariance into neural architectures for known transformation groups. Our operation is a global sign reversal of a designated directional array while the state and mask are held fixed. The sign group has an odd and an even component. Evaluating a shared branch at both members of the orbit isolates the odd component at its output. This gives the method a testable algebraic invariant without requiring every hidden nonlinearity to be odd.
+
+\citet{zaheer2017} motivate aggregation across sets when meaningful summaries are invariant to member order. We pool asset features within predetermined groups and route other summaries through learned latent assignments. Token and channel mixing are related to the decomposition explored by \citet{tolstikhin2021}. The attention idea of separating weights and values \citep{vaswani2017} motivates using even features to determine coefficients and letting each branch convey its own values. Factor pooling and broadcast implement this separation with rectangular assignment matrices. The matrices are deterministic functions of the given conditioning variables. Their columns need not correspond to a named economic factor.
+
+Feature-wise modulation \citep{perez2018} allows the branch representation to respond to static and latent context, and expert gating \citep{shazeer2017} motivates a separate even state-dependent mixture. The empirical comparison additionally includes histogram-based gradient boosting as implemented in LightGBM \citep{ke2017}. Its freedom to place observations in non-symmetric leaves makes it a useful point of comparison for sign prevalence. AdamW \citep{loshchilov2019} separates the optimizer's weight-decay update from the gradient update. In this study it is a training control rather than a mechanism enforcing the symmetry.
+
+\subsection{Risk estimation, inference and selection}
+
+\citet{ledoit2004} derive a well-conditioned covariance estimator by shrinking toward a structured target. The use of shrinkage here is analogous in its purpose, although the identity weight follows a specified stress rule and the structural target retains only within-pillar correlation. Risk estimation and precision-matrix preconditioning are distinguished so that the allocation solve can have a sparse structural prior while the risk report remains sensitive to common moves.
+
+Realized returns of rebalanced portfolios have serial dependence and heteroskedasticity. \citet{lo2002} develop the implications of dependence for Sharpe inference and annualization. We use the archived annualized statistics as point summaries and apply the heteroskedasticity and autocorrelation consistent (HAC) methods of \citet{newey1987} and \citet{ledoit2008} to the uncertainty of the market-adjusted intercept and paired Sharpe differences, respectively. Tests of these two quantities can reach different conclusions because they address different nulls.
+
+\citet{bailey2012} study uncertainty around Sharpe ratios, and \citet{bailey2014} incorporate strategy selection and non-normality in deflated Sharpe analysis. The reality check of \citet{white2000}, superior predictive ability test of \citet{hansen2005}, and work on the multiplicity of candidate findings by \citet{harvey2016,harvey2020} all motivate accounting for the search that led to a result. We report DSR sensitivity and leave claims about data snooping across the entire research history conditional on assumptions about the effective search. The chronological purge motivated by \citet{lopezdeprado2018} is separately applied at both boundaries in a fold.
+
+\section{Methodology}
+
+\subsection{Directional and conditioning information}
+
+Let a row index a decision date and an asset index a series in the frozen universe. We denote the directional array by $X_o$, the conditioning array by $X_e$ and the eligible asset mask by $m$. The arrays have 144 and 96 channels per asset, respectively. The directional block includes normalized momentum at multiple lookbacks, moving-average divergence, centered breakout measures, rolling trend statistics and relative versions of directional features. The even block includes volatility ratios, measures of dispersion, squared trend fit, return autocorrelations, absolute directional magnitudes and anchor correlations. The fixed grouping and validity mask are supplied separately. The feature builder aligns the panel before computing trailing quantities. Exponentially weighted versions of the base features retain past state without drawing on subsequent rows.
+
+For the sign operation analyzed here, we negate the directional array simultaneously for every eligible asset, and we hold $X_e$, membership and $m$ fixed. A rolling correlation of two return series is unchanged when both centered series are negated, and standard deviations are unchanged under individual sign reversal. These properties motivate the assignment of such channels to $X_e$. A market path reversal with changed highs and lows, missingness or composition would require a separate proof for the feature builder. In particular, a conventional peak-to-trough drawdown can change when an entire price chart is reflected. The allocator's realized drawdown state is separate from the score symmetry experiment.
+
+A masked asset can still occupy a physical location in a tensor for batching. Masking determines which observations participate in pooling and which observations receive portfolio weights. It is also held fixed in the mathematical counterfactual. This distinction matters with staggered histories, especially for cryptocurrencies. The dimension of the tensor describes the universe, while the denominator in a cross-sectional average describes the eligible subset on that date. For model fitting, a separate label-validity mask additionally excludes unavailable forward targets.
+
+\subsection{Twin-branch odd projection}
+
+Let $B$ be the shared branch, which can be biased and nonlinear. Let $\mathcal{R}$ denote routing and gating functions of the conditioning tensor and mask, and let $s$ be an even-conditioned, elementwise scale. In inference both branch calls use the same parameters and pairing convention. The score projection is
+% WORD-EQUATION: F(Xₒ, Xₑ) = ½ s(Xₑ) ⊙ [B(Xₒ, Xₑ; ℛ) − B(−Xₒ, Xₑ; ℛ)].
+\[
+F(X_o,X_e)=\tfrac12 s(X_e)\odot
+  \bigl[B(X_o,X_e;\mathcal R)-B(-X_o,X_e;\mathcal R)\bigr].
+\]
+
+\begin{theorem}[Exact score oddness, zero neutral score and gradient parity]
+\label{thm:odd}
+For fixed $X_e$, membership and mask, the deterministic projected score $F$ reverses under negation of $X_o$. $F$ is identically zero at $X_o$ equal to zero for every admissible $X_e$. At inputs where the score map is differentiable, its Jacobian with respect to $X_o$ is even under the same sign operation.
+\end{theorem}
+
+\emph{Proof.} The sign operation exchanges the two branch evaluations in the difference and leaves both the routing and output scale fixed. Thus it multiplies the difference by minus one. At zero directional input, the two evaluations are identical. Differentiating the identity at a differentiable point gives a negative factor from the chain rule on the left and a negative factor from differentiating the right, which cancel. These three statements hold for each score component, including every output horizon. For stochastic layers the pointwise argument holds conditional on shared randomness, and the inference version uses deterministic evaluation. Independent dropout masks during training need not obey the identity in a single stochastic realization.
+
+The zero result excludes an additive score that depends solely on volatility or group identity. It allows the conditional distribution of directional inputs to favor positive scores for sustained periods. If the conditional distribution of $X_o$ is symmetric, the conditional mean score is zero whenever the expectation exists. Historical input distributions need not be symmetric, so unconditional exposure counts alone cannot establish an architectural violation. Likewise the gradient statement pertains to derivatives at paired directional inputs. Sensitivities estimated under distinct market states can differ.
+
+\subsection{Static hierarchy and dual-resolution factors}
+
+The branch begins with layer normalization on concatenated directional and even features followed by two gated residual transformations at width 240. From the asset embeddings it constructs 14 tokens, comprising nine macro clusters, four pillars and a global token. The hierarchical summary combines a masked mean, a standard deviation and a maximum-absolute-magnitude statistic before projection into the working representation. Two TokenRegimeMacroMix blocks process the static tokens with even summaries supplied as context. The output cluster token receives a residual from its original token with a zero-initialized even gate.
+
+% WORD-EQUATION: z(cluster) = z₁:₉ + tanh[g(cluster)(E₁:₉)] ⊙ z⁰₁:₉.
+\[
+z^{\mathrm{cl}}=z_{1:9}+\tanh\bigl(g_{\mathrm{cl}}(E_{1:9})\bigr)\odot z^0_{1:9}.
+\]
+
+The dynamic branch runs coarse and fine factor streams in parallel. The coarse stream has eight factors, two mixing blocks and temperature 1.5. The fine stream has 16 factors, three blocks and temperature 0.9 in the deep family. A learned key projection on normalized $X_e$ controls which assets contribute to each factor. A separate query projection controls the allocation of factors back to an asset. The two softmax axes serve different purposes: pooling normalizes the contributions over assets for each factor, while broadcast normalizes the factor weights for each receiving asset.
+
+% WORD-EQUATION: Pᵢₙ = softmax over assets(mask[K·LN(Xₑ)] ÷ τ), Pₒᵤₜ = softmax over factors(Q·LN(Xₑ) ÷ τ).
+\[
+P_{\mathrm{in}}=\operatorname{softmax}_{n}\bigl(\operatorname{mask}(W_K\operatorname{LN}(X_e))/\tau\bigr),
+\qquad
+P_{\mathrm{out}}=\operatorname{softmax}_{k}\bigl(W_Q\operatorname{LN}(X_e)/\tau\bigr).
+\]
+
+% WORD-EQUATION: E = Pᵢₙᵀ(Xₑ ⊙ m), Z⁰ = Pᵢₙᵀ(H ⊙ m), C = Pₒᵤₜ Z.
+\[
+E=P_{\mathrm{in}}^{\top}(X_e\odot m), \qquad
+Z^0=P_{\mathrm{in}}^{\top}(H\odot m), \qquad C=P_{\mathrm{out}}Z .
+\]
+
+Here $H$ denotes the branch asset embeddings and $Z$ the mixed tokens. Masked logits suppress ineligible members and the corresponding masked embeddings make no contribution to the pooled values. The stream's even context $E$ is built by pooling the conditioning features through the same weights. The fine stream adds a copy of its original token weighted by an even gate with initially zero output. A sigmoid on $X_e$ produces a channel-wise blend of the two broadcast contexts.
+
+% WORD-EQUATION: C(latent) = γ ⊙ C(fine) + (1 − γ) ⊙ C(coarse), γ = sigmoid(gres(Xₑ)).
+\[
+C_{\mathrm{lat}}=\gamma\odot C_{\mathrm{fine}}
+ +(1-\gamma)\odot C_{\mathrm{coarse}},\qquad
+\gamma=\sigma(g_{\mathrm{res}}(X_e)).
+\]
+
+\begin{proposition}[Baseline-preserving skip initialization and equivariant routing]
+\label{prop:routing}
+For a fixed conditioning array and mask, pooling, broadcast and resolution blending commute with negation of their value inputs. At zero gate initialization a gated residual of the stated form leaves the base mixed representation unchanged. The final shared-branch projection has exact odd parity when the same routing is used on both calls.
+\end{proposition}
+
+\emph{Proof.} With the even state fixed, the pooling and broadcast matrices and the blend coefficients are fixed. Multiplication by these matrices, and addition of their gated linear combinations, commute with the negation of the values. A residual gate with zero final affine map has tanh output zero at initialization. Its derivative with respect to the base mixed representation therefore leaves the direct path's gradient unchanged. The gate can receive a gradient through its final affine map, subject to the upstream gradient and original token. Switching the sign of $X_o$ exchanges the complete branches, so Theorem~\ref{thm:odd} applies even if normalization, biased maps and nonlinear mixing within a branch produce hidden states with mixed parity.
+
+Nonlinear token mixing, a maximum-absolute statistic and an additive FiLM shift can produce hidden states with mixed parity. The odd projection acts at the output after both branches have used the same routing. The residual initialization leaves the mixed representation unchanged with respect to the added skip.
+
+At the asset level the static cluster, pillar and global context and the blended latent context are concatenated and transformed to FiLM gains and offsets. The modulated embeddings pass through a four-expert SwiGLU regime mixture with expert expansion width 360. The expert mixture weights depend on even inputs, and the branch head transformation produces time-series (TS), global cross-sectional (XS), and within-class (WC) predictions at horizons 10, 21, 42 and 63. Scale-gated antisymmetrization is applied to the prediction heads before their scores are used for sizing. Figure~\ref{fig:1} follows the two information paths through the complete system.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig1_architecture.pdf}
+\caption{Architecture and decision pipeline. The shared branch processes both signs of the directional features with common even-conditioned routing. Static tri-statistic tokens and learned latent factors modulate each branch. Paired subtraction yields directional scores before portfolio construction.}
+\label{fig:1}
+\end{figure}
+
+\subsection{Risk-aware objective and REGDROP}
+
+Training combines a masked multi-horizon mean squared loss, a cross-sectional information coefficient (IC) term, and portfolio proxies for the individual sleeves and their joint allocation. The IC term uses a centered cosine correlation between predictions and targets over valid rows of the cross-section. The objective can encourage ordinal agreement when a target encodes relative information, but the implemented differentiation is through centered scores and targets, without explicitly ranking predictions inside the IC term. This is pertinent when reproducing a model described informally as rank-aware.
+
+The portfolio proxy builds differentiable positions using smooth score transforms, then applies causal smoothing and terms for turnover and downside. Daily and five-day proxy payoffs receive weights 0.65 and 0.35 in REGDROP. The five-day term averages across rebalance offsets. This reduces dependence of the objective on the arbitrary phase of the first observation in a batch. It does not imply five independent return samples from a single five-day period. A smoothing penalty discourages rapid score changes. The input regularization perturbs features and drops directional channels during training. The evaluation-mode network has these stochastic perturbations disabled.
+
+% WORD-EQUATION: ℒ = 0.35 ℒ(MSE) + w(IC) ℒ(IC) + Σⱼ aⱼ ℛ(wⱼ) + ℒ(smooth).
+\[
+\mathcal L=0.35\mathcal L_{\mathrm{MSE}}+w_{\mathrm{IC}}\mathcal L_{\mathrm{IC}}
+  +\sum_{j\in\{\mathrm{TS,XS,WC,joint}\}}a_j\mathcal R(w_j)
+  +\mathcal L_{\mathrm{smooth}} .
+\]
+
+In the V28 training ledger the joint mix is (0.45, 0.45, 0.10), and the respective TS, XS, WC and joint loss coefficients are (0.25, 0.30, 0.15, 0.45). These coefficients scale losses rather than specifying investment fractions. The IC weight ranges from 0.15 to 0.20 and the AdamW weight decay ranges from 0.038 to 0.045. Fitting uses 24 epochs, 96-row batches and FP32. The deep dual-resolution family's rate is 0.0007. Short contiguous blocks preserve the ordering needed for the training proxy, and the validation series is used for selecting the saved model within a fold. Portfolio caps, actual replay costs and beta projection belong to the allocation stage, so the training loss cannot be substituted for the out-of-fold portfolio return.
+
+\subsection{Causal portfolio construction and BlockDiag}
+
+At each decision time the allocator smooths the three score streams with EMA coefficient 0.045 and uses the current eligible assets and trailing volatility to size sleeves. TS preserves directional sign within each allocation group. XS centers a global comparison, and WC centers within pillars. The live-like portfolio clock rebalances every five panel rows, carrying weights between decisions. The risk engine combines trailing 20- and 90-day covariance estimates with shrinkage of 0.35 to the diagonal. The target volatility is 8\%, with gross exposure capped at 2.2 times capital and a 5.5\% single-asset cap. A trailing E-mini S\&P 500 futures exposure estimate supports the configured beta adjustment. Previously formed weights earn the next eligible return, and proportional transaction costs are charged on changes in position.
+
+PilNet adapts the pillar budget using a trailing history of realized net performance. ClustBlockDiag accompanies block preconditioning with a hierarchical budget that can vary across futures clusters. In the block implementation the pillar-net and empirical-Bayes variants use realized net histories, while the cluster-only budget uses realized gross contributions. EBHier shrinks estimates for hierarchical budgeting. The adaptive rules use at most the trailing 252 days once sufficient history has accumulated. Ensembles combine family weight histories after constructing separate portfolios from family scores. WtEns uses the fitted family seed counts as aggregation weights. A fixed hybrid blends the two resulting allocation styles in proportion 60/40.
+
+The BlockDiag operator retains sample correlations within each pillar, sets cross-pillar entries to zero, and shrinks the retained correlations toward identity. The stress statistic combines the ratio of short- to long-window equal-weight volatility and the portfolio's trailing drawdown, clipped to the unit interval. At high stress the identity weight declines and more estimated within-pillar correlation enters the solve. Off-block restrictions remain in force at every stress level.
+
+% WORD-EQUATION: R(block)ᵢⱼ = Rᵢⱼ if p(i) = p(j), and 0 otherwise. R̃ = (1 − λ)R(block) + λI, λ = 0.90 − 0.22s.
+\[
+R_{ij,t}^{\mathrm{block}}=R_{ij,t}\mathbf 1_{\{p(i)=p(j)\}},
+\quad
+\widetilde R_t=(1-\lambda_t)R_t^{\mathrm{block}}+\lambda_t I,
+\quad
+\lambda_t=0.90-0.22s_t.
+\]
+
+If the input is a positive semidefinite sample correlation matrix, its block restriction is a direct sum of positive semidefinite principal submatrices. For a vector v, the resulting quadratic form is a sum of nonnegative within-pillar forms. Adding the identity term makes the preconditioner positive definite with its minimum eigenvalue bounded below by the identity weight. In the implementation, standardization uses a scale floor for nearly constant series and the diagonal is restored to one. The inverse operates on proposed exposures in volatility units, after which the system divides by volatility again and applies aggregate risk sizing. The inverse excludes errors in estimated off-block entries by construction, at the cost of ignoring any economically relevant off-block information in that step. The full shrunk covariance remains available for volatility targeting, so the portfolio still sees cross-pillar risks through that channel.
+
+\begin{algorithm}[htbp]
+\caption{Double-purged fitting and causal allocation}
+\label{alg:pipeline}
+\begin{algorithmic}[1]
+\STATE Align the frozen panel and construct trailing features, eligible masks and forward training labels.
+\STATE For each annual test fold, end validation one purge before test and end training one purge before validation.
+\STATE Fit a model for each configured seed on the training interval. Select the checkpoint on validation.
+\STATE At each test row, evaluate both signs with the same conditioning inputs and average saved scores across each family's seeds.
+\STATE During replay, realize returns on previously decided positions. Update trailing covariance and adaptive budgets using observed rows.
+\STATE On a rebalance row, smooth and combine the sleeves. Apply the selected preconditioner, risk sizing, projection and trade constraints.
+\STATE Combine weight histories for declared ensembles. Book subsequent returns and proportional costs. Compute descriptive, statistical and selection-sensitivity results separately.
+\end{algorithmic}
+\end{algorithm}
+
+Algorithm~\ref{alg:pipeline} separates fitting from portfolio replay. Realized trades, costs and changes to the state path can break payoff symmetry even when the underlying score is odd.
+
+\section{Experimental protocol and statistical framework}
+
+\subsection{Frozen universe and replay periods}
+
+The 120-asset panel comprises 32 global futures, 52 US equities, 12 global equity or credit ETFs, and 24 cryptocurrency majors. The futures pillar comprises equity-index futures (4), metals (5), energy (4), agriculture (9), rates (4) and foreign exchange (6). The remaining pillars each form their own macro cluster, for nine clusters in total. One-way proportional costs at the base schedule are respectively 3, 5, 4 and 8 basis points for futures, equities, ETFs and crypto. The doubled-cost schedule charges the same turnover at twice those rates. The two schedules describe cost sensitivity with the archived investment policies. They do not estimate capacity.
+
+The checksum-identified daily price archive spans 2014-12-03 through 2026-12-02. The input receipt covers close, high, low and SPY data. Assembled data include trailing features and availability masks. The replay begins on 2019-01-02 and ends on 2026-12-02 with 1,991 evaluation rows. Annual results use eight calendar folds, including the incomplete final year. All headline net statistics describe these observations under the frozen constituent list. A valid historical observation for an asset is a statement about eligibility in this archive. It does not imply that selection into the universe could have been performed at the time using only public contemporaneous information.
+
+\subsection{Annual fitting, purging and seed design}
+
+Fitting uses expanding annual folds. A 65-row omission precedes each held-out year. The validation interval lies before that omission, and a second 65-row omission precedes validation. The maximum forward target horizon is 63 rows. Consequently the last training label ends before the first validation label's start, and the last validation label ends before the first test decision. This boundary argument assumes the archived target alignment and gives a concrete guarantee against target overlap between segments. The train and test feature windows can legitimately reuse older prices available at both decision dates. They also share dependence through market conditions, so purging does not grant independence to reported returns.
+
+Each annual model uses a checkpoint chosen on validation. The simulator can carry trailing state and existing positions across fold boundaries, allowing a newly trained score to generate changes in exposure and turnover.
+
+Across V24, V26, V27 and V28, the ledgers record 16 families and 128 family-seed fits per calendar fold. V24 draws from blocks bounded by 101--808 and 909--1616. The V26 blocks span 1717--2424 and 2525--3232. The V27 ranges are 3333--4040 and 4141--4848, and the V28 ranges are 4949--5656 and 5757--6464. A pair of families within a generation can use the same seed block. Thus the family-seed count describes the computation, while disjointness applies between the stated blocks. The primary slots archived for V26--V28 identify Sharpe-oriented and Calmar-oriented policies declared within their respective generation protocols. These are the primary inferential rows even when another saved portfolio has a higher historical point estimate.
+
+\subsection{External comparison policies}
+
+The benchmark set contains seven families. Ext1 divides long exposure equally over eligible assets before volatility sizing. Ext2 uses a long-only pillar-budgeted inverse-volatility risk-parity proxy motivated by \citet{maillard2010}. Ext3 uses volatility-scaled own-history momentum motivated by \citet{moskowitz2012}. Ext4 applies cross-sectional ranks to momentum motivated by \citet{asness2013}. A lagged lookback omits the most recent month in the implemented momentum features. The blend, Ext3b, is an auxiliary paired comparator. Passive rules are long-only reference allocations and have no learned score probe. This is important when a plot places their long-only reference near the long-score fraction of learned models.
+
+Ext5 and Ext6 use the same 240 feature inputs and double-purged dates as the neural comparisons. The ridge baseline estimates coefficients with an L2 penalty after feature standardization using training moments and chooses the penalty on validation rank IC. LightGBM fits tabular forecasts with validation early stopping and averages three seeds. The portfolio comparison uses the archived default EMA variants for both, and separately reports selected block variants where relevant. This configuration controls input availability while allowing model-specific objectives and validation procedures.
+
+Ext7 is a direct-head version of the V26 ClustSkip gated residual backbone with REGDROP. It uses 4,118,060 parameters and eight FP32 seeds. The comparator removes the symmetric head projection and takes the unconstrained directional head outputs. This is a targeted contrast with the symmetric V26 backbone. The comparison against the later V28 deep architecture also changes factor routing, model capacity, and some training settings. It characterizes the drift trade-off between full policies and cannot identify a single treatment effect of antisymmetrization on Sharpe.
+
+\subsection{Metrics and statistical estimands}
+
+Sharpe (SR) is the archived annualized mean-to-standard-deviation measure. Calmar divides annualized return by the absolute maximum drawdown (MDD), and MDD is shown with a negative sign. An ex-SPY regression projects daily net strategy return on a constant and daily SPY returns. Its intercept divided by the residual volatility gives the annualized alpha Sharpe (aSR). The regression beta is an ex post summary of realized stock-market exposure. It is distinct from the E-mini beta estimate used to construct weights.
+
+% WORD-EQUATION: r(portfolio, t) = α + β r(SPY, t) + εₜ.
+\[
+r_{p,t}=\alpha+\beta r_{\mathrm{SPY},t}+\varepsilon_t.
+\]
+
+At base cost we report two-sided Newey--West tests of the intercept and paired Ledoit--Wolf HAC delta-method tests of the Sharpe difference with seven lags \citep{newey1987,ledoit2008}. The paired tests use differences in sample Sharpe estimated over the same dates. They incorporate dependence between the two strategies and uncertainty in both mean and volatility. Model-level OLS statistics are identified where the audited HAC statistic is absent. We interpret p-values as nominal historical tests of their given nulls. A p-value for alpha does not reject a null about a Sharpe difference, and a large p-value for the latter does not establish equivalence to a comparator.
+
+For each primary slot, DSR uses daily non-annualized Sharpe, the standard deviation across the registered learned trials in its generation, and the observed skewness and non-excess kurtosis in the relevant window \citep{bailey2014}. The effective trial counts are 50, 150 and 300. The trial count and the dispersion are separate assumptions about the expected maximum Sharpe under selection. The latter is recomputed for each generation, window and return definition. For ex-SPY series the calculation uses the benchmark-adjusted variant of the same returns. Reporting full total, full residual and late residual estimates exposes sensitivity both to benchmark adjustment and to a shorter history. All late observations remain within the historical replay.
+
+\section{Empirical results}
+
+\subsection{Benchmarks and hypothesis tests}
+
+Table~\ref{tab:1} and Fig.~\ref{fig:2}a summarize external comparisons and internal references. Ext1 is the strongest of the classical and tabular headline baselines at 1.0745 SR. The six respective Newey--West alpha p-values for equal weight, risk parity, TSMOM, CSMOM, ridge and LightGBM are 0.0849, 0.4098, 0.9263, 0.8707, 0.1045 and 0.2146. None rejects zero ex-SPY alpha at the nominal 0.05 level. Equal weight carries a higher SPY beta than either V28 primary. A comparison of total return alone would therefore mix skill attributable to other sources with compensation for the common equity-market exposure present in those years.
+
+The registered V28 PilNet portfolio has ex-SPY aSR 1.0540 and Newey--West t of 2.93 (p = 0.0034). The registered ClustBlockDiag portfolio has aSR 1.0720 and t of 3.02 (p = 0.0026). The latter's SPY beta is 0.122 and MDD is -7.90\%. The equal-weight and risk-parity maximum drawdowns are -18.31\% and -22.12\%. The lower beta paired with a higher residual Sharpe is consistent with a change in the balance of risks. The remaining intercept is defined relative to one proxy and can still include trend, carry, crypto, sector or other systematic exposures.
+
+The paired HAC result for the PilNet primary versus the headline TSMOM comparator is z = 2.20 (p = 0.0277). Against the headline CSMOM comparator it is z = 2.11 (p = 0.0352), and versus the EMA momentum blend it is z = 2.33 (p = 0.0197). These are nominal tests, with the momentum blend partly sharing information with the two component policies. The corresponding point spreads over equal weight, risk parity, ridge and LightGBM are 0.285, 0.467, 0.383 and 0.535. Their respective p-values are 0.4483, 0.1852, 0.2602 and 0.1022. A positive point spread can remain uncertain because return paths overlap and the estimate includes variation in volatility. These results support a limited comparison against the archived momentum implementations and do not show that every simpler strategy is dominated.
+
+\begin{table}[htbp]
+\centering
+\caption{External policies and selected neural portfolios on the frozen replay. All figures other than doubled-cost Sharpe use base costs.}
+\label{tab:1}
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+% TABLE-DATA 1 BEGIN
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+Portfolio & 1$\times$ SR & 2$\times$ SR & aSR & t & p & Calmar & MDD \% & SPY $\beta$ & Bear SR & + pillars & + years \\
+\midrule
+Ext1 Equal weight & 1.0745 & 1.0742 & 0.6159 & 1.72 & 0.0849 & 0.656 & -18.31 & 0.455 & -0.63 & 4/4 & 7/8 \\
+Ext2 Risk parity & 0.8921 & 0.8891 & 0.2903 & 0.82 & 0.4098 & 0.499 & -22.12 & 0.540 & -0.86 & 4/4 & 7/8 \\
+Ext3 TSMOM & 0.5112 & 0.4939 & 0.0344 & 0.09 & 0.9263 & 0.269 & -16.72 & 0.269 & 0.61 & 4/4 & 5/8 \\
+Ext4 CSMOM & 0.3365 & 0.3083 & 0.0581 & 0.16 & 0.8707 & 0.242 & -11.14 & 0.151 & 1.62 & 3/4 & 6/8 \\
+Ext5 Ridge & 0.9762 & 0.9446 & 0.6037 & 1.62 & 0.1045 & 0.554 & -15.32 & 0.237 & -1.30 & 2/4 & 7/8 \\
+Ext6 LightGBM & 0.8243 & 0.7968 & 0.2945 & 0.74 & 0.4588 & 0.447 & -16.77 & 0.334 & -2.10 & 3/4 & 6/8 \\
+Ext7 GRN, PilNet & 1.5163 & 1.4768 & 1.2333 & 3.35 & 0.0008 & 1.049 & -13.87 & 0.274 & -0.20 & 2/4 & 7/8 \\
+Ext7 GRN, BD & 1.5672 & 1.4973 & 1.3705 & 3.65 & 0.0003 & 1.477 & -8.17 & 0.112 & 0.98 & 3/4 & 8/8 \\
+V28 32S, PilNet & 1.3593 & 1.3117 & 1.0540 & 2.93 & 0.0034 & 0.869 & -14.53 & 0.244 & 1.49 & 3/4 & 7/8 \\
+V28 32S, CBD & 1.2994 & 1.2259 & 1.0720 & 3.02 & 0.0026 & 1.224 & -7.90 & 0.122 & 2.10 & 3/4 & 8/8 \\
+V28 40S, hybrid & 1.3963 & 1.3384 & 1.1141 & 3.13$^{\dagger}$ & --- & 1.083 & -10.70 & 0.194 & 1.76 & 4/4 & 8/8 \\
+V27 F3, CBC & 1.4202 & 1.3439 & 1.2077 & 3.40$^{\dagger}$ & --- & 1.424 & -7.24 & 0.113 & 2.61 & 3/4 & 8/8 \\
+V28 F2, PilNet & 1.4569 & 1.4085 & 1.1735 & 3.30$^{\dagger}$ & --- & 0.923 & -15.01 & 0.237 & 1.30 & 2/4 & 7/8 \\
+V28 F2, BD & 1.4101 & 1.3378 & 1.1873 & 3.34$^{\dagger}$ & --- & 1.421 & -7.64 & 0.127 & 1.88 & 3/4 & 8/8 \\
+\bottomrule
+\end{tabular}
+% TABLE-DATA 1 END
+}
+\paperNote{SR is annualized Sharpe. aSR is SPY-adjusted alpha Sharpe. t and p are HAC intercept statistics unless marked with a dagger, which indicates an archived OLS t and unavailable model-level HAC p. Positive counts use net annual return and saved pillar attribution. BD denotes BlockDiag, CBD ClustBlockDiag and CBC ClustBlockCorr.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig2_external_benchmarks.pdf}
+\caption{External benchmarks and score drift. Panel (a) compares net Sharpe, ex-SPY alpha Sharpe and available Newey--West alpha inference for selected archived variants. Panel (b) compares full-period positive TS-score prevalence on US equities with portfolio results. Passive marks denote long-only reference allocations. Points for a score model can share the same sign fraction and differ in the downstream allocation rule.}
+\label{fig:2}
+\end{figure}
+
+\subsection{Architectural progression and cumulative wealth}
+
+The archival ladder contains 72 stages and 41 portfolios in the flagship collection. Table~\ref{tab:2} presents selected turning points. The structural V2 rule is negative at -0.2473. V3 reaches 0.8776 with the biased specification, and V4 records 0.7286 after imposing odd symmetry. V8 cluster mixing reaches 0.8442, V9 conditioning reaches 1.1411, and V13 tri-statistic MoE records 1.2854. V23's 120-seed elite portfolio achieves 1.4316. Some steps change universe breadth, training, and sizing together. The ladder tracks development and makes unfavorable changes visible. The sequence cannot isolate independent treatment effects, and the elite portfolio is susceptible to historical selection.
+
+V24 ClustSkip with ClustBlockCorr delivers 1.3609 SR and 1.446 Calmar at -6.99\% MDD. The V25 RiskCost family under PilNet falls to 1.1254. The loss exposes a tension between predicting directional returns and embedding a particular portfolio risk and cost proxy in the representation. A cost-aware penalty may suppress valuable slow-moving signals as well as unproductive turnover, especially when the penalty scale is poorly matched to the allocation loop. The archive shows deterioration under that configuration. It does not identify the penalty as the sole cause given the other design changes. V26's single-resolution even-factor ClustSkip family returns to 1.4241 under PilNet. V27's dual-resolution family with cluster block correlation records 1.4202 SR and 1.424 Calmar. V28 F1 repeats that architecture with disjoint seeds and has residual Sharpe 1.2081 versus 1.2077.
+
+V28's exploratory fine-stream extension attains 1.4569 SR at base cost and 1.4085 at doubled cost with PilNet, the first saved learned entry above 1.40 at doubled cost in the displayed evolution ledger. BlockDiag delivers 1.4101 SR, 1.421 Calmar and -7.64\% MDD for the same forecasts. The gap in Calmar despite a smaller Sharpe shows the importance of the drawdown path. The three-resolution V28 F3 reaches 1.2841 with PilNet. The higher-IC V28 F4 reaches 1.3333 in its EBHier PilNet variant. The corresponding standalone PilNet F4 value is 1.2842. Because the V28 families differ in multiple settings, these rows document less successful configurations and do not establish a marginal contribution for extra depth or IC alone.
+
+The wealth paths in Fig.~\ref{fig:3}b compound the archived monthly net returns from a unit investment. The deep PilNet family reaches a monthly sampled peak of \$2.79. Its curve gains over the 2022 calendar interval despite declining in individual months. A monthly path can omit intramonth extremes, which is why maximum drawdown is read from the underlying saved daily replay metrics. Drawdown and wealth in this figure illustrate path differences under a common cost schedule, while the earlier ladder rows use their respective historical universes.
+
+\begin{table}[htbp]
+\centering
+\caption{Selected development milestones and unfavorable ablations. The asset count separates changes of universe from changes in models.}
+\label{tab:2}
+\small
+\resizebox{\linewidth}{!}{%
+% TABLE-DATA 2 BEGIN
+\begin{tabular}{lrrrrrr}
+\toprule
+Milestone & Assets & 1$\times$ SR & 2$\times$ SR & aSR & Calmar & MDD \% \\
+\midrule
+V2 Structural rule & 98 & -0.2473 & -0.3177 & --- & -0.099 & -23.54 \\
+V3 Unconstrained & 98 & 0.8776 & 0.8500 & 0.3085 & 0.482 & -17.68 \\
+V4 Odd symmetry & 98 & 0.7286 & 0.6575 & 0.3726 & 0.435 & -15.68 \\
+V8 Cluster mixing & 120 & 0.8442 & 0.8040 & 0.4004 & 0.489 & -16.03 \\
+V9 FiLM & 120 & 1.1411 & 1.1006 & 0.8126 & 0.710 & -14.83 \\
+V13 Tri-statistic MoE & 120 & 1.2854 & 1.2232 & 1.0093 & 0.840 & -13.40 \\
+V23 Elite 120S, PilAdp & 120 & 1.4316 & 1.3834 & 1.1428 & 0.911 & -14.38 \\
+V24 ClustSkip, CBC & 120 & 1.3609 & 1.2953 & 1.1472 & 1.446 & -6.99 \\
+V25 RiskCost, PilNet & 120 & 1.1254 & 1.0809 & 0.8063 & 0.717 & -14.61 \\
+V26 F2, PilNet & 120 & 1.4241 & 1.3765 & 1.1311 & 0.897 & -14.83 \\
+V27 F3, CBC & 120 & 1.4202 & 1.3439 & 1.2077 & 1.424 & -7.24 \\
+V28 F2, PilNet & 120 & 1.4569 & 1.4085 & 1.1735 & 0.923 & -15.01 \\
+V28 F2, BD & 120 & 1.4101 & 1.3378 & 1.1873 & 1.421 & -7.64 \\
+V28 F1, CBC (replication) & 120 & 1.4046 & 1.3336 & 1.2081 & 1.394 & -7.80 \\
+V28 F3, PilNet (three streams) & 120 & 1.2841 & 1.2392 & 0.9523 & 0.779 & -15.46 \\
+V28 F4, EBHier PilNet & 120 & 1.3333 & 1.2847 & 1.0363 & 0.863 & -14.35 \\
+\bottomrule
+\end{tabular}
+% TABLE-DATA 2 END
+}
+\paperNote{The progression is a historical development record. Some stages change multiple design choices. Empty archived statistics are marked with a dash. SR and Calmar follow the saved replay definitions.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_evolution_and_wealth.pdf}
+\caption{Historical evolution and wealth. Panel (a) shows selected milestones and the unfavorable V25 generation. Panel (b) compounds monthly base-cost returns for selected methods, shading the 2022 calendar interval. The annotated peak is measured on the plotted monthly grid.}
+\label{fig:3}
+\end{figure}
+
+\subsection{Drawdown, attribution and portability of preconditioning}
+
+A comparison at a fixed signal checkpoint asks whether the weight engine changes the historical allocation path. Figure~\ref{fig:4}a places saved portfolios on the drawdown and Calmar plane. A point is dominated when another shown point has a smaller drawdown magnitude and at least as high a Calmar, or a higher Calmar with drawdown magnitude no larger. Several flagged portfolios are useful comparators irrespective of frontier membership. The historical frontier depends on the set of variants shown. A procedure that chooses a point from this cloud after inspecting results requires a further test on untouched dates.
+
+In Fig.~\ref{fig:4}b the V27 F3 PilNet BlockDiag allocation has four positive pillars, including 11.53\% accumulated futures attribution and 0.84\% ETF attribution. This differs from the CBC allocation on the same family. The exploratory V28 40-seed hybrid records 1.3963 and 1.3384 SR across the two cost schedules, with all eight annual folds positive and four positive pillars. The 72-seed hybrid reaches 1.3876, also with eight positive years and four positive pillars. The 72-seed CBD portfolio plotted in Fig.~\ref{fig:4}b is a separate row from its hybrid. The broader 128-seed CBD portfolio gives 1.2873 and 1.133 Calmar, with eight positive years and four positive pillars. The 40-seed standalone BlockDiag portfolio achieves 1.343 Calmar. Broader pooling need not improve historical ratios when constituent errors are related.
+
+The seven pairwise Calmar changes in Fig.~\ref{fig:6}b are +0.162 for LightGBM, +0.428 for the unconstrained GRN, +0.219 for the V27 32-seed ensemble, +0.354 for V27 F3, +0.355 for the V28 32-seed ensemble, +0.458 for the V28 40-seed pool and +0.498 for V28 F2. Portability across these tested families is economically relevant, including the case where the direction model has pronounced drift bias. Some comparisons change the budget rule as well as the matrix operator, such as EMA045 versus ClustBlockDiag for LightGBM. They establish repeatability of a class of saved allocation variants across those scores. They do not isolate the contribution of each allocator component or show improvement for every strategy. The ridge and classical momentum rows have unfavorable block variants in the same archive, which illustrates why the selected seven-pair series cannot be extrapolated to universal improvement.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig4_tail_risk_and_pillars.pdf}
+\caption{Drawdown, Calmar and pillar attribution. Panel (a) identifies the historical Pareto frontier among displayed saved runs. Stars locate named comparators. Panel (b) compares the saved attribution of US equities, global ETFs, futures and crypto across selected portfolios. The bars reflect cumulative class attribution, which need not sum to terminal compounded portfolio wealth.}
+\label{fig:4}
+\end{figure}
+
+\subsection{Symmetry, drift and the 2022 regime}
+
+Table~\ref{tab:4} separates two diagnostics. The synthetic experiment holds even inputs and membership fixed while reversing the directional tensor. The deep odd model produces a maximum sign-flip discrepancy of 0.00e+00 and a zero-direction output of 0.00e+00. The direct-head GRN's corresponding values are 1.19e+00 and 7.41e-01. The zero-direction result is particularly informative because an intercept tied solely to the market state could remain positive even when there is no directional feature input. The observed probe confirms the deterministic property for the tested configuration and the reported precision.
+
+The historical experiment counts positive raw TS scores among eligible finite asset-days. Exact zeros count in the denominator. This statistic describes directional predictions prior to smoothing, portfolio ranking, preconditioning and risk sizing. An asset can have a positive TS score and a negative final weight because other sleeves and risk transformations change the proposed position. A drop in the positive TS fraction can therefore be read as a change in signal direction, while trades and costs require a separate replay.
+
+Ext6 has 88.99\% positive US-equity scores in the full window and 100.00\% across US equities, crypto and all eligible asset-days in 2022. Its headline EMA portfolio has bear-year Sharpe -2.10 and the CBD variant has -1.28. Ext7 moves from 99.82\% positive equities in the full sample to 100.00\% in 2022, with 73.99\% positive crypto and 82.81\% across the panel that year. It reaches -0.20 with PilNet and +0.98 with BlockDiag in 2022. Its full-window ETF contributions are -9.74\% and -9.84\% for the two variants. The PilNet and BlockDiag versions thus illustrate two different facts. Risk reshaping helps the unconstrained signal substantially in the bear year, and positive equity scores persist before allocation is applied.
+
+For the four selected odd-symmetric V26--V28 families, the full-window positive US-equity score fraction ranges between 90.18\% and 92.10\%. In 2022 this range becomes 66.01\%--82.06\% for equities, 35.96\%--47.78\% for crypto and 49.57\%--56.62\% across all assets. V28 F2 falls to 50.64\% overall and 39.66\% for crypto. The drop for V26 F2 is to 49.57\% overall and 35.96\% for crypto. These results show room for reversals without requiring balanced signs across every class in every year. Indeed, a positive majority for US equity scores persists for every selected odd model during 2022. The comparison is a reduction in the strength of the long bias in a particular bear market, and a mathematical constraint on the paired-input score.
+
+Ext7 BlockDiag has the largest observed external Sharpe at 1.5672. The exploratory deep V28 PilNet point estimate is 1.4569. The available Ledoit--Wolf tests against Ext7 variants use the registered V28 PilNet ensemble as the reference, with p-values spanning 0.5595--0.7685, so they provide no direct family-level test for the two headline points. Under PilNet the unconstrained model's full-window US-equity attribution is 84.79\%, compared with 70.53\% for the deep odd model. This is consistent with greater participation in a favorable equity component during the sample. It is observational evidence about mechanism, since architectures and portfolio weights differ. The algebra does not guarantee matched performance under real market path reversal. Financing, transaction costs, conditional state and the mask may all make the economic mapping asymmetric.
+
+Figure~\ref{fig:5}a highlights the negative 2022 rows for the long-only policies, ridge, LightGBM and Ext7 PilNet, and the positive 2022 readings for the selected block portfolios built from odd scores. The V27 F3 CBC and V28 F2 BlockDiag rows reach 2.61 and 1.88 in 2022. Calendar variation outside the stress year remains informative. A choice based on the stress cell alone would be an ex post rule. Some odd block portfolios still display negative full-window ETF attribution, including V28 F2 BlockDiag at -2.05\%. ETF improvement appears in particular allocations, such as the 40-seed hybrid at 0.21\% and the 72-seed hybrid at 1.15\%. These observations constrain both the strength and the scope of the symmetry claim.
+
+The sleeve replays in Fig.~\ref{fig:5}b take one archived head at a time through the common simulator. In V28 F2 the respective TS, XS and WC Sharpe values are 1.1290, 1.1107 and 0.5320. In V27 F3 they are 1.0145, 1.1973 and 0.5907. Positive values for each head indicate that more than one type of score can support a portfolio in this setup. They are stand-alone ratios and cannot be added to recover joint performance. Joint weights have their own covariance, exposures, constraints and turnover.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig5_yearly_and_sleeves.pdf}
+\caption{Calendar regimes and isolated sleeves. Panel (a) displays base-cost yearly Sharpe for eleven archived portfolios over eight folds. Panel (b) replays each of the TS, XS and WC heads independently with the common simulator. Each sleeve statistic is a descriptive stand-alone ratio.}
+\label{fig:5}
+\end{figure}
+
+\subsection{Primary audits and disjoint-seed replication}
+
+Table~\ref{tab:3} organizes the generation-specific primary audits by return definition and effective trial count. At 150 trials the V28 primary ex-SPY DSR estimates of 98.8\% and 99.0\% cover the full replay. The late window has 481 rows and has lower values, 84.9\% and 80.5\%. The corresponding V27 late values are 61.2\% and 46.2\%. At the precision used in Fig.~\ref{fig:6}a, V28 increases by 23.7 and 34.3 percentage points, respectively. The later V28 estimates also exceed the corresponding V26 late estimates at that setting. The difference in DSR additionally reflects the estimated dispersion of each generation's trial universe.
+
+The same-architecture replication compares V27 F3 seeds 3333--4040 and V28 F1 seeds 4949--5656 under CBC. It yields aSR 1.2077 versus 1.2081, Calmar 1.424 versus 1.394 and bear-year SR 2.61 versus 2.60. The residual Sharpe estimates differ by 0.0004. This closeness measures repeatability across initialization and training randomness with the same panel, date divisions and allocation semantics. Shared regimes and target definitions allow common errors to survive either training run. The seed repetition tests a different source of variability from a temporal holdout with point-in-time constituent selection.
+
+The V28 ledger counts 18,525,863 parameters summed across its four family architectures, versus 17,173,066 in V27. V28 F1 through F4 have 4,415,383, 4,715,591, 4,979,506 and 4,415,383 parameters, respectively. The ensemble totals count family architectures once rather than multiplying each architecture by the number of seeds. Mean off-diagonal family return correlations in the archived primary-variant comparisons are 0.923, 0.941 and 0.951 in V26, V27 and V28. The closely related return paths help explain why adding seeds can reduce idiosyncratic estimation variability with limited incremental diversification. They do not identify the effective number of model-selection trials, which is why the audit reports a range.
+
+\begin{table}[htbp]
+\centering
+\caption{Deflated Sharpe sensitivity for registered primary slots. Entries within each cell report percentages at effective trial counts 50, 150 and 300 in that order.}
+\label{tab:3}
+\resizebox{\linewidth}{!}{%
+% TABLE-DATA 3 BEGIN
+\begin{tabular}{lrrr}
+\toprule
+Registered slot & Full total (\%) & Full ex-SPY (\%) & Late ex-SPY (\%) \\
+\midrule
+V26 SR, PilNet & 99.9 / 99.9 / 99.9 & 98.8 / 98.5 / 98.2 & 78.3 / 75.1 / 73.1 \\
+V26 Calmar, BC & 99.9 / 99.8 / 99.8 & 98.9 / 98.5 / 98.2 & 70.2 / 66.5 / 64.3 \\
+V27 SR, PilNet & 99.9 / 99.9 / 99.9 & 98.8 / 98.4 / 98.2 & 67.0 / 61.2 / 57.8 \\
+V27 Calmar, BC & 99.9 / 99.8 / 99.8 & 98.8 / 98.4 / 98.1 & 52.4 / 46.2 / 42.8 \\
+V28 SR, PilNet & 100.0 / 99.9 / 99.9 & 99.1 / 98.8 / 98.6 & 86.1 / 84.9 / 84.1 \\
+V28 Calmar, CBD & 99.9 / 99.9 / 99.9 & 99.2 / 99.0 / 98.8 & 82.0 / 80.5 / 79.6 \\
+\bottomrule
+\end{tabular}
+% TABLE-DATA 3 END
+}
+\paperNote{Late denotes 2025--2026 through the frozen endpoint. BC is PilNet BlockCorr and CBD is ClustBlockDiag. Probabilities are rounded historical estimates. A displayed 100.0 can be a rounded value below certainty.}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Directional score prevalence, 2022 portfolio performance and synthetic sign-flip probes.}
+\label{tab:4}
+\resizebox{\linewidth}{!}{%
+% TABLE-DATA 4 BEGIN
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Score model & Full US \% & Bear US \% & Bear crypto \% & Bear all \% & Base SR & Block SR & Flip error & Zero norm \\
+\midrule
+Ext5 Ridge & 72.19 & 77.35 & 80.73 & 74.72 & -1.30 & --- & --- & --- \\
+Ext6 LightGBM & 88.99 & 100.00 & 100.00 & 100.00 & -2.10 & -1.28 & --- & --- \\
+Ext7 GRN & 99.82 & 100.00 & 73.99 & 82.81 & -0.20 & 0.98 & 1.19e+00 & 7.41e-01 \\
+V24 F4 & 93.13 & 72.32 & 65.07 & 57.72 & 1.65 & 2.74 & --- & --- \\
+V26 F2 & 90.23 & 66.04 & 35.96 & 49.57 & 1.59 & 2.20 & --- & --- \\
+V27 F3 & 92.07 & 72.40 & 47.78 & 56.35 & 1.36 & 2.61 & --- & --- \\
+V28 F1 & 92.10 & 82.06 & 39.28 & 56.62 & 1.69 & 2.60 & --- & --- \\
+V28 F2 & 90.18 & 66.01 & 39.66 & 50.64 & 1.30 & 1.88 & 0.00e+00 & 0.00e+00 \\
+\bottomrule
+\end{tabular}
+% TABLE-DATA 4 END
+}
+\paperNote{Percentages count positive raw TS scores among eligible finite asset-days. Full US covers the entire US-equity replay. Bear columns refer to 2022. Base and block SR are base-cost annualized 2022 portfolio Sharpe values for the specified archived allocator variants. Flip error and zero norm are maximum absolute values. A dash marks an unavailable probe or omitted variant.}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/fig6_dsr_and_replication.pdf}
+\caption{Selection sensitivity and within-family allocation comparisons. Panel (a) plots ex-SPY DSR at 150 effective trials across the full sample and subwindows, annotating the V28 change from the corresponding V27 primary in 2025--2026. Panel (b) shows saved Calmar changes between base and block allocator variants on the same underlying family or ensemble.}
+\label{fig:6}
+\end{figure}
+
+\section{Discussion, practical implications and limitations}
+
+The registered PilNet and Calmar slots provide distinct portfolio policies for Sharpe and drawdown mandates. Fixing the mandate before reviewing performance avoids turning the choice between these policies into another historical selection.
+
+The modular preconditioner provides a mechanism for investigating an allocation problem with fixed forecasts. A risk desk can compare the preconditioned weights with the untransformed sleeve allocation and inspect where the resulting exposures change. Intra-pillar inverses can temper noisy concentration in closely related contracts while retaining separate treatment across groups. The result is most interpretable when the portfolio also reports estimated aggregate covariance, realized beta, and the contribution of each pillar. At a time when cross-pillar covariances are changing rapidly, keeping their estimates out of the weight inverse can help stability, while keeping them in the risk estimate acknowledges the portfolio's common exposure.
+
+The unfavorable experiments limit the architectural interpretation. The V25 explicit risk-cost experiment records lower Sharpe than the neighboring selected variants. The narrower V27 F2 dual-scale configuration achieves 1.2365 under PilNet, below V27 F3 under PilNet. V28 F3 uses factor counts of 4, 10 and 20 and records lower Sharpe than the deep two-stream family. More streams might fragment limited cross-sectional information, but the saved comparison changes structure and capacity along several axes. The V28 F4 result is consistent with a less favorable balance between IC regularization and the portfolio criterion, while its training settings and portfolio variants prevent isolation of that explanation. Reporting these attempts preserves information about the search and reduces the risk of reading an isolated winner as validation of an entire design rationale.
+
+The frozen panel has a static constituent list. Survivorship, listing age, investability, contract selection and the availability of short positions can bias the realized history. The eligibility mask handles missing observations on the panel. It cannot recreate constituents screened out before the archive was built. A follow-on study would need a point-in-time roster, including delisted equities and cryptocurrencies, and would reconstruct the funding and borrow conditions at each decision date. Market session alignment also deserves attention in a universe that includes continuously traded crypto and conventional US-centered sessions.
+
+Cost sensitivity uses proportional charges of 3--8 basis points one way at base cost and 6--16 at doubled cost. This design measures sensitivity to a constant marginal cost across trade sizes within each pillar. Large execution orders can face nonlinear impact, widening spreads and finite depth. A borrow-constrained equity or crypto position may be unattractive or infeasible under certain stresses. The saved returns cannot quantify these effects. Reported Calmar and drawdown depend on the conventions for positions and realized costs in the replay. They should be carried into a more detailed execution study as historical decision diagnostics.
+
+The time ordering protects against the specified target overlap. It does not remove research feedback from viewing common test years across development generations. The HAC alpha tests and paired Sharpe tests condition on the available return histories, their null hypotheses and the lag choice. DSR examines a range of search assumptions, and the late cohort is part of that same history. None of these is an independent, prospectively allocated portfolio. A frozen forward protocol can track scores, positions, costs, and realized returns with no revision of the model in response to early outcomes. Such a trial would distinguish an implementation failure from poor economic performance over the observed forward regime.
+
+\section{Conclusion}
+
+We developed a cross-asset decision system with explicit symmetry at the score layer and separate preconditioning at the allocation layer. The deterministic twin-branch projection exchanges its branches when directional features are negated, leading to an exact odd score and zero response to neutral directional inputs. Even-conditioned routing allows the score to use static group membership and multiple resolutions of latent structure without admitting an additive directional score from even inputs alone. The proof identifies a concrete architectural property that can be tested independently of the backtest.
+
+In the frozen replay, the registered V28 portfolios show positive market-adjusted results under distinct risk mandates. The exploratory deep dual-resolution configuration records stronger point Sharpe within the odd model development ledger, including under the doubled linear cost assumption. Block preconditioning improves Calmar in each of the displayed matched comparisons and compresses many drawdown paths, with weaker cases among the simpler policies in the external archive. Tests with the unconstrained comparator locate a real trade-off. A flexible direction model attained a higher full-window Sharpe in its block portfolio and kept every eligible US-equity score positive in 2022. Several odd-model portfolios adjusted the prevalence of positive signs and experienced better bear-year outcomes. The combination of historical performance, attribution and the synthetic probe explains the value of preserving the distinction between signal design and portfolio evaluation.
+
+The reported observations describe a historical universe and the statistical tests made on it. Disjoint-seed replication contributes evidence on numerical and optimization repeatability. Tail outcomes and residual alpha in a genuinely new regime require independent observation. The next empirical stage is to build a point-in-time panel, incorporate executable spread, borrow and nonlinear impact, and record a forward portfolio under frozen policies. This stage would test whether the observed balance between directional response and risk allocation persists when the roster, costs and market regime can differ from development history.
+
+\section*{CRediT authorship contribution statement}
+
+\textbf{Zhiwei Jiang} contributed Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, and Visualization.
+
+\section*{Declaration of competing interest}
+
+The author declares that there are no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Data and code availability}
+
+The supporting research repository contains the frozen universe and price-cache identifiers in the external baseline protocol and the V24--V28 JSON ledgers. The panel SHA-256 identifier is \texttt{cd338d7f97201e903d6e858686b77edc9be82c5c3b7dd472cfd1aeae89f300c4}. The code for feature construction, fold fitting, portfolio weight replay and benchmark evaluation is in the accompanying \texttt{multi\_asset} research directory. The manuscript tables use the saved result ledgers and score-forensics files. Figure extraction, input identifiers and asset digests are documented in \texttt{paper\_figures\_protocol.md}, \texttt{paper\_auxiliary\_metrics.json} and \texttt{paper\_figures.sha256}. Access to the underlying source price data is subject to the source terms.
+
+\bibliographystyle{elsarticle-harv}
+\bibliography{references}
+\end{document}

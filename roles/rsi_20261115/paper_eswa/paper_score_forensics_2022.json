@@ -1,0 +1,471 @@
+{
+  "evidence_level": "descriptive",
+  "sign_flip_equivariance_probe": {
+    "V28_Fam2_MultiResEvenFactor3L_ClustSkip": {
+      "odd_sym_max_abs_err": 0.0,
+      "zero_odd_max_abs_out": 0.0
+    },
+    "Ext7_UnconstrainedGRN_240d": {
+      "odd_sym_max_abs_err": 1.188345,
+      "zero_odd_max_abs_out": 0.740917
+    }
+  },
+  "models": {
+    "Ext5_Ridge_240d": {
+      "ckpt_sha256": "d0a1df7f3ab1d00eaa54747b91b22b47ede085a22d4f9417cfe1149a40d3fcdd",
+      "full_all120": {
+        "pos": 146757,
+        "total": 238920,
+        "pos_pct": 61.43,
+        "mean": 0.1183
+      },
+      "full_us_equities": {
+        "pos": 74744,
+        "total": 103532,
+        "pos_pct": 72.19,
+        "mean": 0.1984
+      },
+      "full_global_etfs": {
+        "pos": 13204,
+        "total": 23892,
+        "pos_pct": 55.27,
+        "mean": 0.0597
+      },
+      "full_global_futures": {
+        "pos": 31335,
+        "total": 63712,
+        "pos_pct": 49.18,
+        "mean": 0.0195
+      },
+      "full_crypto_majors": {
+        "pos": 27474,
+        "total": 47784,
+        "pos_pct": 57.5,
+        "mean": 0.1057
+      },
+      "bear2022_all120": {
+        "pos": 22505,
+        "total": 30120,
+        "pos_pct": 74.72,
+        "mean": 0.47
+      },
+      "bear2022_us_equities": {
+        "pos": 10096,
+        "total": 13052,
+        "pos_pct": 77.35,
+        "mean": 0.4815
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 7713,
+        "total": 10296,
+        "pos_pct": 74.91,
+        "mean": 0.4924
+      },
+      "bear2022_crypto_majors": {
+        "pos": 4863,
+        "total": 6024,
+        "pos_pct": 80.73,
+        "mean": 0.6628
+      }
+    },
+    "Ext6_LightGBM_240d": {
+      "ckpt_sha256": "073d3a72f9cce3364175d3c27589b13ed979e59da8f66e513390992a37cf6b1a",
+      "full_all120": {
+        "pos": 206188,
+        "total": 238920,
+        "pos_pct": 86.3,
+        "mean": 0.1252
+      },
+      "full_us_equities": {
+        "pos": 92137,
+        "total": 103532,
+        "pos_pct": 88.99,
+        "mean": 0.1456
+      },
+      "full_global_etfs": {
+        "pos": 21329,
+        "total": 23892,
+        "pos_pct": 89.27,
+        "mean": 0.1371
+      },
+      "full_global_futures": {
+        "pos": 54522,
+        "total": 63712,
+        "pos_pct": 85.58,
+        "mean": 0.1174
+      },
+      "full_crypto_majors": {
+        "pos": 38200,
+        "total": 47784,
+        "pos_pct": 79.94,
+        "mean": 0.0852
+      },
+      "bear2022_all120": {
+        "pos": 30120,
+        "total": 30120,
+        "pos_pct": 100.0,
+        "mean": 0.1669
+      },
+      "bear2022_us_equities": {
+        "pos": 13052,
+        "total": 13052,
+        "pos_pct": 100.0,
+        "mean": 0.1698
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 10296,
+        "total": 10296,
+        "pos_pct": 100.0,
+        "mean": 0.1702
+      },
+      "bear2022_crypto_majors": {
+        "pos": 6024,
+        "total": 6024,
+        "pos_pct": 100.0,
+        "mean": 0.1666
+      }
+    },
+    "Ext7_UnconstrainedGRN_240d": {
+      "ckpt_sha256": "7706502e918b6cdb18d4e1cf1f87e18045389083dbd4099b41ad5552955f5a80",
+      "full_all120": {
+        "pos": 180755,
+        "total": 238920,
+        "pos_pct": 75.66,
+        "mean": 0.1142
+      },
+      "full_us_equities": {
+        "pos": 103346,
+        "total": 103532,
+        "pos_pct": 99.82,
+        "mean": 0.2217
+      },
+      "full_global_etfs": {
+        "pos": 11123,
+        "total": 23892,
+        "pos_pct": 46.56,
+        "mean": 0.0061
+      },
+      "full_global_futures": {
+        "pos": 36020,
+        "total": 63712,
+        "pos_pct": 56.54,
+        "mean": 0.0298
+      },
+      "full_crypto_majors": {
+        "pos": 30266,
+        "total": 47784,
+        "pos_pct": 63.34,
+        "mean": 0.048
+      },
+      "bear2022_all120": {
+        "pos": 24942,
+        "total": 30120,
+        "pos_pct": 82.81,
+        "mean": 0.1476
+      },
+      "bear2022_us_equities": {
+        "pos": 13052,
+        "total": 13052,
+        "pos_pct": 100.0,
+        "mean": 0.2382
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 10296,
+        "total": 10296,
+        "pos_pct": 100.0,
+        "mean": 0.2403
+      },
+      "bear2022_crypto_majors": {
+        "pos": 4457,
+        "total": 6024,
+        "pos_pct": 73.99,
+        "mean": 0.0886
+      }
+    },
+    "V24_Fam4": {
+      "ckpt_sha256": "ebcfd37614d700316e419a2cbc9ce01d27f9f6ffe2c4347ab79520604cd5e6d8",
+      "full_all120": {
+        "pos": 157762,
+        "total": 234496,
+        "pos_pct": 67.28,
+        "mean": 0.0635
+      },
+      "full_us_equities": {
+        "pos": 96419,
+        "total": 103532,
+        "pos_pct": 93.13,
+        "mean": 0.1546
+      },
+      "full_global_etfs": {
+        "pos": 11770,
+        "total": 23892,
+        "pos_pct": 49.26,
+        "mean": 0.0067
+      },
+      "full_global_futures": {
+        "pos": 27362,
+        "total": 63712,
+        "pos_pct": 42.95,
+        "mean": -0.0171
+      },
+      "full_crypto_majors": {
+        "pos": 22211,
+        "total": 43360,
+        "pos_pct": 51.22,
+        "mean": -0.0043
+      },
+      "bear2022_all120": {
+        "pos": 17385,
+        "total": 30120,
+        "pos_pct": 57.72,
+        "mean": 0.0105
+      },
+      "bear2022_us_equities": {
+        "pos": 9439,
+        "total": 13052,
+        "pos_pct": 72.32,
+        "mean": 0.0396
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 7957,
+        "total": 10296,
+        "pos_pct": 77.28,
+        "mean": 0.0486
+      },
+      "bear2022_crypto_majors": {
+        "pos": 3920,
+        "total": 6024,
+        "pos_pct": 65.07,
+        "mean": 0.0201
+      }
+    },
+    "V26_Fam2": {
+      "ckpt_sha256": "0f00433e55fb83bca85ec864a81d148a8cb34a8bf3cd4cc8cb46436de43f026e",
+      "full_all120": {
+        "pos": 157443,
+        "total": 234496,
+        "pos_pct": 67.14,
+        "mean": 0.0587
+      },
+      "full_us_equities": {
+        "pos": 93420,
+        "total": 103532,
+        "pos_pct": 90.23,
+        "mean": 0.1335
+      },
+      "full_global_etfs": {
+        "pos": 12837,
+        "total": 23892,
+        "pos_pct": 53.73,
+        "mean": 0.0163
+      },
+      "full_global_futures": {
+        "pos": 29418,
+        "total": 63712,
+        "pos_pct": 46.17,
+        "mean": -0.0065
+      },
+      "full_crypto_majors": {
+        "pos": 21768,
+        "total": 43360,
+        "pos_pct": 50.2,
+        "mean": -0.0008
+      },
+      "bear2022_all120": {
+        "pos": 14929,
+        "total": 30120,
+        "pos_pct": 49.57,
+        "mean": -0.0053
+      },
+      "bear2022_us_equities": {
+        "pos": 8619,
+        "total": 13052,
+        "pos_pct": 66.04,
+        "mean": 0.0345
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 7286,
+        "total": 10296,
+        "pos_pct": 70.77,
+        "mean": 0.0449
+      },
+      "bear2022_crypto_majors": {
+        "pos": 2166,
+        "total": 6024,
+        "pos_pct": 35.96,
+        "mean": -0.0386
+      }
+    },
+    "V27_Fam3": {
+      "ckpt_sha256": "46105250e3b45bde5742ebb2931310676cf337dc41dfe68ce8492b044dd7235f",
+      "full_all120": {
+        "pos": 157556,
+        "total": 234496,
+        "pos_pct": 67.19,
+        "mean": 0.058
+      },
+      "full_us_equities": {
+        "pos": 95322,
+        "total": 103532,
+        "pos_pct": 92.07,
+        "mean": 0.1336
+      },
+      "full_global_etfs": {
+        "pos": 12069,
+        "total": 23892,
+        "pos_pct": 50.51,
+        "mean": 0.0115
+      },
+      "full_global_futures": {
+        "pos": 28907,
+        "total": 63712,
+        "pos_pct": 45.37,
+        "mean": -0.0073
+      },
+      "full_crypto_majors": {
+        "pos": 21258,
+        "total": 43360,
+        "pos_pct": 49.03,
+        "mean": -0.0009
+      },
+      "bear2022_all120": {
+        "pos": 16973,
+        "total": 30120,
+        "pos_pct": 56.35,
+        "mean": 0.0107
+      },
+      "bear2022_us_equities": {
+        "pos": 9450,
+        "total": 13052,
+        "pos_pct": 72.4,
+        "mean": 0.0427
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 7835,
+        "total": 10296,
+        "pos_pct": 76.1,
+        "mean": 0.0514
+      },
+      "bear2022_crypto_majors": {
+        "pos": 2878,
+        "total": 6024,
+        "pos_pct": 47.78,
+        "mean": -0.001
+      }
+    },
+    "V28_Fam1": {
+      "ckpt_sha256": "e9cc829072e49fef825f9a727714ba152be384b7ab57f6cb4685f033afa21d09",
+      "full_all120": {
+        "pos": 156184,
+        "total": 234496,
+        "pos_pct": 66.6,
+        "mean": 0.053
+      },
+      "full_us_equities": {
+        "pos": 95349,
+        "total": 103532,
+        "pos_pct": 92.1,
+        "mean": 0.1259
+      },
+      "full_global_etfs": {
+        "pos": 12322,
+        "total": 23892,
+        "pos_pct": 51.57,
+        "mean": 0.0119
+      },
+      "full_global_futures": {
+        "pos": 28459,
+        "total": 63712,
+        "pos_pct": 44.67,
+        "mean": -0.008
+      },
+      "full_crypto_majors": {
+        "pos": 20054,
+        "total": 43360,
+        "pos_pct": 46.25,
+        "mean": -0.0089
+      },
+      "bear2022_all120": {
+        "pos": 17053,
+        "total": 30120,
+        "pos_pct": 56.62,
+        "mean": 0.0083
+      },
+      "bear2022_us_equities": {
+        "pos": 10711,
+        "total": 13052,
+        "pos_pct": 82.06,
+        "mean": 0.0552
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 8632,
+        "total": 10296,
+        "pos_pct": 83.84,
+        "mean": 0.0604
+      },
+      "bear2022_crypto_majors": {
+        "pos": 2366,
+        "total": 6024,
+        "pos_pct": 39.28,
+        "mean": -0.0249
+      }
+    },
+    "V28_Fam2": {
+      "ckpt_sha256": "a9da91b68dd6ddc636226ece000fd6564af1c58ac726b0a274a17e3716fb0942",
+      "full_all120": {
+        "pos": 158546,
+        "total": 234496,
+        "pos_pct": 67.61,
+        "mean": 0.0626
+      },
+      "full_us_equities": {
+        "pos": 93362,
+        "total": 103532,
+        "pos_pct": 90.18,
+        "mean": 0.1373
+      },
+      "full_global_etfs": {
+        "pos": 13020,
+        "total": 23892,
+        "pos_pct": 54.5,
+        "mean": 0.0163
+      },
+      "full_global_futures": {
+        "pos": 29628,
+        "total": 63712,
+        "pos_pct": 46.5,
+        "mean": -0.0044
+      },
+      "full_crypto_majors": {
+        "pos": 22536,
+        "total": 43360,
+        "pos_pct": 51.97,
+        "mean": 0.0082
+      },
+      "bear2022_all120": {
+        "pos": 15252,
+        "total": 30120,
+        "pos_pct": 50.64,
+        "mean": -0.0023
+      },
+      "bear2022_us_equities": {
+        "pos": 8616,
+        "total": 13052,
+        "pos_pct": 66.01,
+        "mean": 0.0247
+      },
+      "bear2022_trough_us_equities": {
+        "pos": 7000,
+        "total": 10296,
+        "pos_pct": 67.99,
+        "mean": 0.0288
+      },
+      "bear2022_crypto_majors": {
+        "pos": 2389,
+        "total": 6024,
+        "pos_pct": 39.66,
+        "mean": -0.0182
+      }
+    }
+  }
+}
