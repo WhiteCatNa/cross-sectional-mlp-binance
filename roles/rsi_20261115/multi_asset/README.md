@@ -1,4 +1,4 @@
-# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V27)
+# Unified Multi-Asset Cross-Sectional Odd-Symmetric Neural Engine (V2 - V28)
 
 单一全市场统一横截面多资产神经网络研究与旗舰模型交付目录（严格在 `roles/rsi_20261115/` 隔离命名空间下）。
 
@@ -15,7 +15,7 @@
   - 所有旗舰网络均强制满足数学反对称投影 $f(x_{\text{odd}}, x_{\text{even}}) = \frac{1}{2}\big(g(x_{\text{odd}}, x_{\text{even}}) - g(-x_{\text{odd}}, x_{\text{even}})\big)$，且 V11–V20 的 4/6 专家 `RegimeMoE` 路由、MHSA/MacroMix 混合与 Pre-Pool FiLM 调制仅在反对称核内对称消去，完整保持 `0.00e+00` 反对称误差。
 - **训练硬件**：V7–V11 在 Colab `NVIDIA L4` (`bfloat16`)、V12–V17 在 Colab `Tesla T4 High-RAM` (`float16`)、V18 (`2217.8s`, `workers=12`, `bfloat16`) 在 Colab `A100-SXM4-80GB` 训练；V19 (`1226.1s`, `16.31M`) 与 V20 (`1233.3s`, `14.06M`, 32 种子, `workers=12`, 纯 **`FP32+TF32`**) 在 Colab `NVIDIA RTX PRO 6000 Blackwell Server Edition` (`95.0GB`) 并行训练。
 
-## 2. V2 - V27 全代际 OOS 演进结果（严格 65d Purge）
+## 2. V2 - V28 全代际 OOS 演进结果（严格 65d Purge）
 
 | 阶段 | 参数量 | 资产数 | 1x SR | 2x SR | Ex-SPY aSR | Beta | 年化收益 | 累计净收益 | 最大回撤 | Calmar | 年换手率 | 2022 熊市 SR |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -83,6 +83,28 @@
 | V27_EvenFactorPool_48S_Meta | 25.19M (48S) | 120 | +1.362 | +1.293 | +1.089 | +0.171 | +10.80% | +124.79% | -9.51% | 1.135 | 12.58x | +1.754 |
 | V27_MultiResEvenFactor_BlkDiag | 4.42M (8S) | 120 | +1.385 | +1.310 | +1.168 | +0.115 | +10.07% | +113.39% | -7.74% | 1.301 | 12.70x | +2.374 |
 | V27_MultiResEvenFactor_ClustBlkCorr | 4.42M (8S) | 120 | +1.420 | +1.344 | +1.208 | +0.113 | +10.31% | +117.17% | -7.24% | 1.424 | 12.80x | +2.610 |
+| V28_32S_PilNet | 18.53M (32S) | 120 | +1.359 | +1.312 | +1.054 | +0.244 | +12.63% | +155.97% | -14.53% | 0.869 | 10.17x | +1.492 |
+| V28_32S_ClustBlkDiag | 18.53M (32S) | 120 | +1.299 | +1.226 | +1.072 | +0.122 | +9.66% | +107.28% | -7.90% | 1.224 | 12.67x | +2.101 |
+| V28_MultiRes40S_PilNet_BlkDiag | 22.94M (40S) | 120 | +1.352 | +1.278 | +1.129 | +0.120 | +10.00% | +112.40% | -7.45% | 1.343 | 12.53x | +2.122 |
+| V28_MultiRes40S_Hyb6040 | 22.94M (40S) | 120 | +1.396 | +1.338 | +1.114 | +0.194 | +11.58% | +137.73% | -10.70% | 1.083 | 11.06x | +1.761 |
+| V28_MultiRes3L_PilNet_BlkDiag | 4.72M (8S) | 120 | +1.410 | +1.338 | +1.187 | +0.127 | +10.86% | +125.83% | -7.64% | 1.421 | 12.75x | +1.877 |
+| V28_MultiRes3L_PilNet | 4.72M (8S) | 120 | +1.457 | +1.409 | +1.173 | +0.237 | +13.86% | +178.78% | -15.01% | 0.923 | 10.49x | +1.301 |
+
+### V28（v0.47）MultiRes EvenFactor 3L 突破、跨种子复现与 ClustBlockDiag 试验
+
+V28 覆盖 120 个资产，输入数据区间为 2014-12-03 至 2026-12-02。4 个家族各用 8 个 FP32 种子，合计 32 个家族–种子组合、18,525,863 个参数。两个种子组 `4949..5656` 与 `5757..6464` 互不重叠。反对称误差为 `0.00e+00`。
+
+**历史回放 · 描述性证据**
+
+- **Fam2 MultiRes3L。** PilNet 的 1× / 2× 成本 SR 为 **+1.457 / +1.409**，均为 V2–V28 历史纪录，Ex-SPY aSR 为 +1.1735（t = +3.30）。同家族的 PilNet BlockDiag 达到 1× / 2× SR +1.410 / +1.338、aSR +1.1873（t = +3.34）、Calmar 1.421 和 MDD -7.64%，8/8 年 SR 为正。
+- **Fam1 跨种子复现。** 沿用 V27 Fam3 配置的 ClustBlockCorr 在不重叠的种子上复现了 Ex-SPY aSR 水平，**+1.2081 对 +1.2077**。V28 复现版本的 1× / 2× SR 为 +1.405 / +1.334，Calmar 为 1.394，MDD 为 -7.80%，8/8 年 SR 为正。
+- **32S 预注册主组合。** PilNet 的 1× / 2× SR 为 +1.359 / +1.312，创 32S PilNet 历史纪录。ClustBlockDiag 的 1× / 2× SR 为 +1.299 / +1.226，Calmar 为 1.224，MDD 为 -7.90%，8/8 年 SR 为正。
+- **跨代种子池。** `MultiResPool_40S`（22.94M）的 PilNet BlockDiag 创多家族组合 Calmar 历史纪录 **1.343**，MDD 为 -7.45%，8/8 年 SR 为正。其 Hyb6040 达到 1× / 2× SR **+1.396 / +1.338**，8/8 年 SR 和 4/4 支柱累计贡献为正，2025–2026 年 SR 为 +1.316。`CleanEvenFactorPool_72S`（39.16M）的 Hyb6040 达到 +1.388 / +1.329，同样为 8/8 年和 4/4 支柱为正。载入 V24、V26、V27 各 4 个家族后，`AllWarm_128S` 汇集 128 个 FP32 家族–种子组合，Hyb6040 的 1× SR 为 +1.357。
+- **负面诊断。** Fam3 TriRes（4.98M，`K=4+10+20`）的 PilNet / PilNet BlockDiag 1× SR 为 +1.284 / +1.270，均落后于本次比较中的双尺度（`K=8+16`）Fam2。Fam4 IC20 RegDrop（`ic_w=0.20, drop=0.38, wd=0.045`）的 EBHier PilNet / BlockDiag 1× SR 为 +1.333 / +1.293，结果提示正则偏强，其中 EBHier PilNet 的 2025–2026 年 SR 为 +1.315。
+
+**统计敏感性分析。** 两项预注册主组合 `WtEns_V28_32S_PilNet`（PRIMARY_SR）和 `WtEns_V28_32S_ClustBlockDiag`（PRIMARY_CALMAR）的 Ex-SPY DSR@150 全期分别为 **98.8% / 99.0%**，2023–2026 年为 90.6% / 88.5%，2025–2026 年为 **84.9% / 80.5%**，较 V27 对应主组合高 23.7 / 34.3 个百分点。两代 Calmar 主组合的分配方式和各自注册的试验集合有差异，差值仅作敏感性描述。组合业绩仍需独立前向验证。
+
+[V28 原始结果](../runs/unified_120_v28_results.json) · [V2–V28 演进图](../runs/multi_asset_v1_v28_evolution.png)
 
 ### V27（v0.45）多分辨率 EvenFactorAttn-ClustSkip 与纯支柱内 BlockDiag 试验
 
@@ -177,11 +199,11 @@
 # 在高显存 GPU 上并行复现 V23（RTX PRO 6000，FP32+TF32，1560.3s）
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/unified_120asset_v23_triscale_pillar_apex.py --precision fp32
 
-# 从已保存的结果生成或刷新 V2-V27 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
+# 从已保存的结果生成或刷新 V2-V28 汇总 JSON 与最新旗舰持仓 CSV，并打印对照表
 PYTHONPATH=. python3 roles/rsi_20261115/multi_asset/multi_asset_report.py --print-table
 
-# 运行多资产架构、反对称、防泄漏、V27 结果与审计导出单测
+# 运行多资产架构、反对称、防泄漏、V28 结果与审计导出单测
 PYTHONPATH=. python3 -m pytest -q \
   roles/rsi_20261115/multi_asset/test_multi_asset_neural.py \
-  roles/rsi_20261115/multi_asset/test_v27_evenfactor_apex.py
+  roles/rsi_20261115/multi_asset/test_v28_multires_apex.py
 ```
