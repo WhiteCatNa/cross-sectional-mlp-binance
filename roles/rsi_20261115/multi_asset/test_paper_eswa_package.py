@@ -21,6 +21,22 @@ INVALID_TEXT = re.compile(
     r"\b(?:TODO|TBD|XXX|FIXME|ChatGPT|Claude|Codex|Antigravity|OpenAI|Anthropic|"
     r"Co-Authored-By)\b|\?\?", re.IGNORECASE
 )
+# The Elsevier generative-AI declaration must name the tools used; everything else must not.
+AI_DECLARATION_TEX = re.compile(
+    r"\\section\*\{Declaration of generative AI and AI-assisted technologies in the writing process\}.*?"
+    r"(?=\\bibliographystyle)", re.S
+)
+AI_DECLARATION_TEXT = re.compile(
+    r"Declaration of generative AI and AI-assisted technologies in the writing process.*?(?=References)", re.S
+)
+
+
+def strip_ai_declaration_tex(text):
+    return AI_DECLARATION_TEX.sub("", text)
+
+
+def strip_ai_declaration_text(text):
+    return AI_DECLARATION_TEXT.sub("", text)
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +94,7 @@ def test_frozen_input_hashes():
         "8868fbf9ba3d271440b04b88daf1238b1cfb13260c20e3896ad2630f4a2af222"
     )
     assert sha256(PAPER / "references.bib") == (
-        "0cdbc3faf66baf5ca8eea59daada69977b2f9889519b813697aee7f33423e9b5"
+        "d64f54637661d29272e6e87bfac281aa2da8b9fb5b1ab9556dc7920d998e3cb2"
     )
     for name, expected in read(PAPER / "paper_auxiliary_metrics.json")["result_sources_sha256"].items():
         assert sha256(RUNS / name) == expected, name
@@ -176,7 +192,9 @@ def test_four_tables_match_both_formats(tex, builder):
 
 
 def test_word_archive_complete_and_free_of_commands(tex, builder):
-    assert not INVALID_TEXT.search(tex)
+    assert AI_DECLARATION_TEX.search(tex), "Elsevier generative-AI declaration missing"
+    assert not INVALID_TEXT.search(strip_ai_declaration_tex(tex))
+    assert "pre-registered primary" not in tex.lower() and "registered primary" not in tex.lower()
     document = Document(PREVIEW)
     assert len(document.inline_shapes) == 6
     assert sum(bool(p.text.strip()) for p in document.paragraphs) >= 50
@@ -192,7 +210,7 @@ def test_word_archive_complete_and_free_of_commands(tex, builder):
         for name in package.namelist():
             if name.endswith((".xml", ".rels")):
                 root = etree.fromstring(package.read(name))
-                visible_text = "\n".join(root.itertext())
+                visible_text = strip_ai_declaration_text("\n".join(root.itertext()))
                 assert not INVALID_TEXT.search(visible_text), name
                 assert not re.search(r"\\[A-Za-z]+|\\[\[\](){}]", visible_text), name
     prose = "\n".join(p.text for p in document.paragraphs)

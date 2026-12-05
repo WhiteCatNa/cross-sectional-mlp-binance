@@ -120,7 +120,7 @@ def paper_tables():
         milestone(label, versions[28]["n_assets"], cost["sharpe"], row["cost2"]["sharpe"],
                   cost["alpha_sharpe_ex_spy"], cost["calmar"], cost["mdd_pct"])
 
-    audit = [("Registered slot", "Full total (%)", "Full ex-SPY (%)", "Late ex-SPY (%)")]
+    audit = [("Pre-specified slot", "Full total (%)", "Full ex-SPY (%)", "Late ex-SPY (%)")]
     for number in (26, 27, 28):
         version = versions[number]
         for slot, key in zip(("SR", "Calmar"), version["pre_registered_primaries"], strict=True):
@@ -210,11 +210,17 @@ def surnames(record):
 
 def harvard(record):
     authors = ", ".join(author_names(record))
-    publication = record.get("journal") or record.get("booktitle") or record["publisher"]
-    volume = record.get("volume", "")
-    if "number" in record:
-        volume += f"({record['number']})"
-    details = ", ".join(part for part in (publication, volume, record.get("pages")) if part)
+    if "institution" in record and "journal" not in record:
+        report = " ".join(part for part in (record.get("type", "Working Paper"), record.get("number", "")) if part)
+        details = ", ".join(part for part in (report, record["institution"]) if part)
+    else:
+        publication = record.get("journal") or record.get("booktitle") or record["publisher"]
+        if "address" in record and "journal" not in record and "booktitle" not in record:
+            publication = f"{record['address']}: {publication}"
+        volume = record.get("volume", "")
+        if "number" in record:
+            volume += f"({record['number']})"
+        details = ", ".join(part for part in (publication, volume, record.get("pages")) if part)
     doi = f" https://doi.org/{record['doi']}" if "doi" in record else ""
     return f"{authors} ({record['year']}). {record['title'].rstrip('.')}. {details}.{doi}"
 

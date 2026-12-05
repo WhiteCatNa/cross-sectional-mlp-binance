@@ -653,7 +653,7 @@ def yearly_and_sleeves(models, auxiliary, years):
 def dsr_and_replication(versions, models):
     fig, (a, b) = paired(
         (14.5, 5.6), "Deflated Sharpe sensitivity and block-diagonal replication",
-        "Pre-registered primary portfolios · Ex-SPY statistical sensitivity and descriptive Calmar comparisons",
+        "Pre-specified primary portfolios · Ex-SPY statistical sensitivity and descriptive Calmar comparisons",
         (0.074, 0.48), (0.655, 0.951), bottom=0.23, top=0.78,
     )
     panel_title(a, "a", "Ex-SPY DSR at 150 effective trials")
