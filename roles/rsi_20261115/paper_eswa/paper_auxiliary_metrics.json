@@ -1,0 +1,224 @@
+{
+  "evidence_level": "descriptive",
+  "oos_dates": [
+    "2019-01-02",
+    "2026-12-02"
+  ],
+  "oos_years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+  ],
+  "long_score_definition": "Raw TS > 0 among active, finite US-equity OOS asset-days.",
+  "us_equity_long_score_fraction": {
+    "Ext5_Ridge_240d": {
+      "positive_asset_days": 74744,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 72.19410423830314
+    },
+    "Ext6_LightGBM_240d": {
+      "positive_asset_days": 92137,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 88.99374106556427
+    },
+    "Ext7_UnconstrainedGRN_240d": {
+      "positive_asset_days": 103346,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 99.82034540045589
+    },
+    "V24_Fam4": {
+      "positive_asset_days": 96419,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 93.12966039485376
+    },
+    "V26_Fam2": {
+      "positive_asset_days": 93420,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 90.23297144844106
+    },
+    "V27_Fam3": {
+      "positive_asset_days": 95322,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 92.07008461152108
+    },
+    "V28_Fam1": {
+      "positive_asset_days": 95349,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 92.09616350500329
+    },
+    "V28_Fam2": {
+      "positive_asset_days": 93362,
+      "eligible_finite_asset_days": 103532,
+      "positive_pct": 90.17695012170151
+    }
+  },
+  "passive_long_only_reference_pct": 100,
+  "sleeve_definition": "V28 sim_v28, one-hot sleeve weights, EMA 0.045, signed annualized 1x cost Sharpe.",
+  "sleeve_sharpe_1x": {
+    "V24_Fam4": {
+      "TS": 0.9943,
+      "XS": 1.1958,
+      "WC": 0.5475
+    },
+    "V26_Fam2": {
+      "TS": 1.2487,
+      "XS": 1.1477,
+      "WC": 0.6562
+    },
+    "V27_Fam1": {
+      "TS": 0.9691,
+      "XS": 1.0518,
+      "WC": 0.4928
+    },
+    "V27_Fam3": {
+      "TS": 1.0145,
+      "XS": 1.1973,
+      "WC": 0.5907
+    },
+    "V28_Fam1": {
+      "TS": 1.0292,
+      "XS": 1.1214,
+      "WC": 0.6244
+    },
+    "V28_Fam2": {
+      "TS": 1.129,
+      "XS": 1.1107,
+      "WC": 0.532
+    }
+  },
+  "checkpoint_sources": {
+    "Ext5_Ridge_240d": {
+      "path": "colab_ckpts/paper_baselines/Ext5_Ridge_240d_preds.npz",
+      "sha256": "d0a1df7f3ab1d00eaa54747b91b22b47ede085a22d4f9417cfe1149a40d3fcdd",
+      "seed_list": []
+    },
+    "Ext6_LightGBM_240d": {
+      "path": "colab_ckpts/paper_baselines/Ext6_LightGBM_240d_preds.npz",
+      "sha256": "073d3a72f9cce3364175d3c27589b13ed979e59da8f66e513390992a37cf6b1a",
+      "seed_list": [
+        101,
+        202,
+        303
+      ]
+    },
+    "Ext7_UnconstrainedGRN_240d": {
+      "path": "colab_ckpts/paper_baselines/Ext7_UnconstrainedGRN_240d_preds.npz",
+      "sha256": "7706502e918b6cdb18d4e1cf1f87e18045389083dbd4099b41ad5552955f5a80",
+      "seed_list": [
+        4949,
+        5050,
+        5151,
+        5252,
+        5353,
+        5454,
+        5555,
+        5656
+      ]
+    },
+    "V24_Fam4": {
+      "path": "colab_ckpts/multi_asset_v24/Fam4_TokRegDual_ClustSkip_IC12_preds.npz",
+      "sha256": "ebcfd37614d700316e419a2cbc9ce01d27f9f6ffe2c4347ab79520604cd5e6d8",
+      "seed_list": [
+        101,
+        202,
+        303,
+        404,
+        505,
+        606,
+        707,
+        808
+      ]
+    },
+    "V26_Fam2": {
+      "path": "colab_ckpts/multi_asset_v26/Fam2_EvenFactorAttn_ClustSkip_IC18_preds.npz",
+      "sha256": "0f00433e55fb83bca85ec864a81d148a8cb34a8bf3cd4cc8cb46436de43f026e",
+      "seed_list": [
+        2525,
+        2626,
+        2727,
+        2828,
+        2929,
+        3030,
+        3131,
+        3232
+      ]
+    },
+    "V27_Fam1": {
+      "path": "colab_ckpts/multi_asset_v27/Fam1_EvenFactorAttn_ClustSkip_Disj8_preds.npz",
+      "sha256": "18a570b2d3307abfa32e877b6fd746650040e861a3ff4a58e8d58f96949b76cf",
+      "seed_list": [
+        3333,
+        3434,
+        3535,
+        3636,
+        3737,
+        3838,
+        3939,
+        4040
+      ]
+    },
+    "V27_Fam3": {
+      "path": "colab_ckpts/multi_asset_v27/Fam3_MultiResEvenFactor_ClustSkip_preds.npz",
+      "sha256": "46105250e3b45bde5742ebb2931310676cf337dc41dfe68ce8492b044dd7235f",
+      "seed_list": [
+        3333,
+        3434,
+        3535,
+        3636,
+        3737,
+        3838,
+        3939,
+        4040
+      ]
+    },
+    "V28_Fam1": {
+      "path": "colab_ckpts/multi_asset_v28/Fam1_MultiResEvenFactor_Disj8_preds.npz",
+      "sha256": "e9cc829072e49fef825f9a727714ba152be384b7ab57f6cb4685f033afa21d09",
+      "seed_list": [
+        4949,
+        5050,
+        5151,
+        5252,
+        5353,
+        5454,
+        5555,
+        5656
+      ]
+    },
+    "V28_Fam2": {
+      "path": "colab_ckpts/multi_asset_v28/Fam2_MultiResEvenFactor3L_ClustSkip_preds.npz",
+      "sha256": "a9da91b68dd6ddc636226ece000fd6564af1c58ac726b0a274a17e3716fb0942",
+      "seed_list": [
+        5757,
+        5858,
+        5959,
+        6060,
+        6161,
+        6262,
+        6363,
+        6464
+      ]
+    }
+  },
+  "cache_sha256": {
+    "u120_c.csv": "70505f3dcc6881e327ddcd5204273d038dd516f758cf3beba2e60803beb5f1b1",
+    "u120_h.csv": "c6d8d5ddbdda9a85814d19883d25dbdd18cb77b69c053a1e1f1e92dbaae55ccb",
+    "u120_l.csv": "7cd3fadf20db7f55c6c9891946327eeb0e158d81495faffae2d43ef1d9db3cb2",
+    "u120_spy.csv": "6c2ecf7e500fda3a043b5cca0b9af8cd696a26d5d08eff8fa0925c1c9afd4fee"
+  },
+  "panel_sha256": "cd338d7f97201e903d6e858686b77edc9be82c5c3b7dd472cfd1aeae89f300c4",
+  "result_sources_sha256": {
+    "paper_external_baselines_results.json": "adbd30669413e335dcf6035e6205570b7d81f2f42ff6e1d8ac9996e20baef1d8",
+    "multi_asset_flagship_summary.json": "cd98c08b27dd4b31808b2cd3fb9f5833f40576f1b5850e478610c8ea9c53b259",
+    "unified_120_v24_results.json": "8448ff02e778ddaa55a51c588cf6a1ef5cf5544993373e64817d76326e36b630",
+    "unified_120_v26_results.json": "a9ca1c8835eb474a84c535038b9c886c27a59ce91de0902f13db3a537b9222eb",
+    "unified_120_v27_results.json": "b6d0a4c5ce34b8562b1ce20fa2fe042c192a3078bba73bbcc86fed244a3d8979",
+    "unified_120_v28_results.json": "3ee466a2aa51bb71abdc6804e0ad4c6acb2a4186316b0bd0280f9ee959ecf877"
+  },
+  "protocol_sha256": "9bf4823dc11904d2f7239014c5626b9221f9bf1724b8ac4736fe3536e595f599"
+}

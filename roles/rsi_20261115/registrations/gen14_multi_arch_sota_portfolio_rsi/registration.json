@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-21T22:24:29.463578+08:00",
+  "gen_id": "gen14_multi_arch_sota_portfolio_rsi",
+  "protocol_sha256": "16fd93275e03ba5097061b74773c9bf53f144206e6c423ec9c923c555026eb30",
+  "code_sha256": {
+    "__init__.py": "e9d0a221848d9f9c9beadb528dc4378a32ca360dab45699957b79c959735a127",
+    "causal_data.py": "bf1bfbdf83ec902321e5415dcf7b4a60f414ff2aea1813bc2dfa72c295495ad6",
+    "diagnostics.py": "6cb072923020e85f174ba4a9f0df2d7ddebb00fdeedf56650d067cdc184d5b00",
+    "knowledge_base.py": "7d53ba2ce0af92fb3daaa4d8d42452a453171879da87534e23d31eb4e4c1556c",
+    "registry.py": "1daa3482bf3ad2527d370c04f270e5a5ea2df034f67e1b968737a6bab320ecc5",
+    "evaluators.py": "7df10c990e81f6b959f57f9f15ce39df78911d86ae6409ec48653904d26191bd",
+    "models_rsi.py": "685136adb7394b3c220ac50a34aba02343c1b4b097c7b1ef03b8e7834974b294",
+    "rsi_loop.py": "7e53e04e1b6c34c06a83e426041fe76382538a51e4b45598e939bd51ee10d0cd",
+    "test_rsi.py": "a91e1bd717bb66d61a88ed3135545eb9d8a3fe19869345ed9d80f64a94f76c95"
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3"
+}

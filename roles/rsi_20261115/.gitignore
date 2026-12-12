@@ -7,6 +7,17 @@ runs/gen1_mlp/
 runs/gen2_itrans/
 runs/gen4_smooth_itrans/
 runs/gen7_smooth_mlp/
+runs/gen12_*/
+runs/frozen_w16_v000/
+runs/gen13_*/
+runs/gen14_*/
+runs/gen15_*/
+runs/gen16_*/
+runs/gen17_*/
+runs/gen18_*/
+runs/gen19_*/
+runs/gen20_*/
+live_state/
 *.npy
 *.npz
 *.pt

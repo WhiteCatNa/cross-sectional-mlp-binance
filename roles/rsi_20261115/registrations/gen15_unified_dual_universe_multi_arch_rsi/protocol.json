@@ -1,0 +1,41 @@
+{
+  "gen_id": "gen15_unified_dual_universe_multi_arch_rsi",
+  "gen_num": 15,
+  "hypothesis": "Unify Gen 11 survivorship-free Dual-Universe sleeve matching with Gen 14 multi-architecture Tier-1 neural sleeve and Gen 8 causal DD/Corr risk throttles.",
+  "spec": {
+    "neural_universe": "16 Tier-1 majors (TFT + TabM + TimeMixer + SmoothCrossMamba)",
+    "factor_universe": "60-coin liquid Binance perp pool (structured_carry_momentum, survivorship-free, 9bps non-T1 slip)",
+    "neural_weights": {
+      "w16": 1.0,
+      "w16_s": 0.5,
+      "tabm": 0.6,
+      "timemixer": 0.45,
+      "mamba": 0.45
+    },
+    "neural_ema_alphas": {
+      "w16": 0.45,
+      "w16_s": 0.25,
+      "tabm": 0.45,
+      "timemixer": 0.4,
+      "mamba": 0.35
+    },
+    "dd_throttle": {
+      "dd_trigger": -0.015,
+      "dd_tvol_min": 0.035,
+      "dd_slope": 0.5
+    },
+    "corr_throttle": {
+      "corr_trigger": 0.72,
+      "corr_tvol_min": 0.032,
+      "corr_slope": 0.12
+    },
+    "modes": [
+      "g15_du20m_dn_conv_gate",
+      "g15_du20m_dn_no_reinflate",
+      "g15_du20m_dualma_noreinf",
+      "g15_du50m_cont_conv_gate"
+    ]
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3",
+  "forward_oos_tuned": false
+}

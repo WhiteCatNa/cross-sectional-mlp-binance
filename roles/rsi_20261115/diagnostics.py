@@ -196,3 +196,128 @@ def ledger_attribution(rep) -> dict:
         'best_3_months': best3,
         'monthly': monthly,
     }
+
+
+def diagnose_rsi_bottlenecks(kb_data: dict, runs_dir) -> dict:
+    """Programmatically scan Gen 0-15 artifacts to rank bottlenecks & map to Gen 16 mechanism."""
+    import json
+    from pathlib import Path
+
+    rdir = Path(runs_dir)
+    gens = {g.get('gen_id'): g for g in kb_data.get('generations', [])}
+
+    g10_file = rdir / 'gen10_conviction_smooth_neutral_rsi.json'
+    g11_file = rdir / 'gen11_dual_universe_sleeve_rsi.json'
+    g13_file = rdir / 'gen13_smooth_cross_mamba_rsi.json'
+    g14_file = rdir / 'gen14_multi_arch_sota_portfolio_rsi.json'
+    g15_file = rdir / 'gen15_unified_dual_universe_multi_arch_rsi.json'
+
+    g11 = json.loads(g11_file.read_text(encoding='utf-8')) if g11_file.is_file() else {}
+    g14 = json.loads(g14_file.read_text(encoding='utf-8')) if g14_file.is_file() else {}
+    g15 = json.loads(g15_file.read_text(encoding='utf-8')) if g15_file.is_file() else {}
+
+    # 1. Subwindow weakness & single-architecture weight mismatch
+    sub_scores = {}
+    g15_modes = g15.get('modes', {})
+    du_dn = g15_modes.get('g15_du20m_dn_conv_gate', {})
+    du_cont = g15_modes.get('g15_du50m_cont_conv_gate', {})
+    g11_dn = g11.get('modes', {}).get('du_20m_dn_conv_gate', {})
+    g11_cont = g11.get('modes', {}).get('du_50m_cont_conv_gate', {})
+
+    g15_sub = du_cont.get('exec_subwindows', {})
+    g15_min_sub = float(min(g15_sub.values())) if g15_sub else 0.0
+    g15_max_sub = float(max(g15_sub.values())) if g15_sub else 0.0
+    sub_dispersion = g15_max_sub - g15_min_sub
+
+    # Also measure how much static multi-arch weighting lost vs w16 single-arch dual universe on weak subwindow
+    solo_models = g14.get('solo_models', {})
+    weak_solos = [
+        k for k, v in solo_models.items()
+        if k != 'w16' and float(v.get('neural_1x_sharpe', 0.0)) < 1.0
+    ]
+    sub_gap_vs_g11 = float(g11_cont.get('exec_min_subwindow', 1.8935)) - g15_min_sub
+    sub_severity = round(max(0.0, sub_dispersion) + max(0.0, sub_gap_vs_g11) + 0.25 * len(weak_solos), 4)
+
+    # 2. Cost decay & turnover
+    c1_s = float(du_cont.get('exec_1x_sharpe', 0.0))
+    c2_s = float(du_cont.get('exec_2x_sharpe', 0.0))
+    cost_decay = round(max(0.0, c1_s - c2_s), 4)
+    to_cont = float(du_cont.get('turnover_1x', 0.0))
+    cost_severity = round(cost_decay * 2.5 + max(0.0, (to_cont - 20.0) / 20.0), 4)
+
+    # 3. Neural disagreement / MDD concentration
+    corr_mat = g14.get('corr_matrix_exec', {})
+    off_corrs = []
+    keys = list(corr_mat.keys())
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
+            off_corrs.append(float(corr_mat[a][b]))
+    mean_corr = float(np.mean(off_corrs)) if off_corrs else 0.8
+    pn_mdd = abs(float(g14.get('pure_neural_multi_arch', {}).get('continuous__cost1', {}).get('max_drawdown', -0.037)))
+    disagree_severity = round((1.0 - mean_corr) + pn_mdd * 10.0, 4)
+
+    # 4. True DN vs All-Weather return gap
+    dn_1x = float(du_dn.get('exec_1x_sharpe', 0.0))
+    dn_gap = round(max(0.0, c1_s - dn_1x), 4)
+    dn_gap_vs_g11 = round(max(0.0, float(g11_dn.get('exec_1x_sharpe', 2.0843)) - dn_1x), 4)
+    dn_severity = round(dn_gap + dn_gap_vs_g11, 4)
+
+    bottlenecks = [
+        {
+            'id': 'subwindow_weakness',
+            'severity': sub_severity,
+            'evidence': {
+                'g15_cont_subwindows': g15_sub,
+                'g15_min_sub': round(g15_min_sub, 4),
+                'subwindow_dispersion': round(sub_dispersion, 4),
+                'sub_gap_vs_g11': round(sub_gap_vs_g11, 4),
+                'weak_static_solo_models': weak_solos,
+            },
+            'mapped_branch': 'branch2_causal_settled_invvol_skill_weighting',
+            'description': 'Static multi-architecture weights diluted 2024 Sharpe (2.81->1.24) due to weak/unfiltered sub-models (Mamba/TabM 2024=0.23/0.48); requires causal settled inverse-vol/skill portfolio weighting.',
+        },
+        {
+            'id': 'neutrality_vs_return_gap',
+            'severity': dn_severity,
+            'evidence': {
+                'g15_dn_1x': dn_1x,
+                'g15_cont_1x': c1_s,
+                'dn_vs_cont_gap': dn_gap,
+                'dn_gap_vs_g11': dn_gap_vs_g11,
+            },
+            'mapped_branch': 'branch3_equal_risk_ls_neutralization',
+            'description': 'True dollar-neutral Sharpe lags all-weather continuous neutralization and Gen 11 DN baseline.',
+        },
+        {
+            'id': 'neural_disagreement_or_concentration',
+            'severity': disagree_severity,
+            'evidence': {
+                'mean_pairwise_corr': round(mean_corr, 4),
+                'pure_neural_mdd': round(-pn_mdd, 4),
+            },
+            'mapped_branch': 'branch1_intra_neural_no_reinflate',
+            'description': 'Model disagreement inside multi-arch neural sleeve causes variance amplification unless intra_neural_mode=no_reinflate is enforced.',
+        },
+        {
+            'id': 'cost_decay',
+            'severity': cost_severity,
+            'evidence': {
+                'exec_1x_sharpe': c1_s,
+                'exec_2x_sharpe': c2_s,
+                'sharpe_decay_1x_to_2x': cost_decay,
+                'turnover_1x': to_cont,
+            },
+            'mapped_branch': 'branch1_intra_neural_no_reinflate',
+            'description': 'Turnover & 1x->2x cost friction erode net Sharpe.',
+        },
+    ]
+    bottlenecks.sort(key=lambda x: x['severity'], reverse=True)
+    top = bottlenecks[0]
+    return {
+        'champion_id': kb_data.get('champion', {}).get('id'),
+        'generations_scanned': len(gens),
+        'ranked_bottlenecks': bottlenecks,
+        'top_bottleneck': top['id'],
+        'recommended_mechanism': top['mapped_branch'],
+        'rationale': top['description'],
+    }
