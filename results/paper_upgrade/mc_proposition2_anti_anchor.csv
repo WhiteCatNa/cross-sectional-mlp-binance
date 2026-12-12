@@ -1,0 +1,5 @@
+true_base_ic_beta0,true_residual_ic,theo_gamma_star,emp_gamma_hat,rel_err_gamma_pct,theo_spurious_corr,emp_spurious_corr,rel_err_corr_pct,emp_ortho_corr_mean,emp_ortho_corr_sd
+0.01,0.0,-0.7899,-0.7907,0.101,0.5614,0.5626,0.226,-0.0,0.0214
+0.03,0.0,-0.7739,-0.7772,0.421,0.5557,0.5561,0.083,-0.0007,0.0225
+0.07,0.0,-0.742,-0.7439,0.252,0.5441,0.5421,0.36,-0.0009,0.0226
+0.14,0.0,-0.6862,-0.6866,0.068,0.5232,0.5224,0.152,-0.0004,0.0215

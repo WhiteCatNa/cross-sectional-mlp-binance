@@ -1,0 +1,636 @@
+{
+  "created_at": "2026-11-15T11:30:25.269434+08:00",
+  "updated_at": "2026-11-21T22:54:11.965484+08:00",
+  "baselines_and_history": [
+    {
+      "id": "width16_frozen",
+      "tier": "historical_M_controlled",
+      "model": "TFT(d_model=16, 14ch, rank_cost, exec_mask=None, early_stop=loss)",
+      "metrics": {
+        "m_cost1_sharpe": 1.6734,
+        "m_cost1_ret": 0.2605,
+        "m_cost1_mdd": -0.0427,
+        "m_cost2_sharpe": 1.5,
+        "m_2025Sep_2026Aug_cost1": 1.304,
+        "forward_oos_cost1_sharpe": -2.696
+      },
+      "diagnosis": "Solid baseline; single sequential architecture (TFT 14ch), untouched structural/cross-asset interaction."
+    },
+    {
+      "id": "width32_v1",
+      "tier": "one_shot_forward",
+      "model": "ContextConditionedTFT/width32 + enhanced_v1",
+      "metrics": {
+        "forward_oos_cost1_sharpe": -3.6409,
+        "forward_oos_cost1_ret": -0.031
+      },
+      "diagnosis": "Failed forward parity vs width16 (-3.641 vs -2.696). Closed as branch C failed."
+    },
+    {
+      "id": "ctx24_causal",
+      "tier": "historical_M_controlled",
+      "model": "ContextConditionedTFT(d=16, d_var=8) + F24_v2 + exec_mask + rank_cost_es + gamma=0.8",
+      "metrics": {
+        "m_cost1_sharpe": 1.358,
+        "m_cost1_ret": 0.2128,
+        "m_2025Sep_2026Aug_cost1": 0.607,
+        "forward_oos_cost1_sharpe": -2.104,
+        "pre2024_val_ic16": 0.024
+      },
+      "diagnosis": "Confounded 5-change bundle. Two concrete failure modes diagnosed: (1) noisy rank_cost early stopping + exec_mask stopped at epoch 2-3 on 2024-01-01; (2) tail truncation sensitivity on 2025Sep_2026Aug (z-score L/S 1.94 vs top3 1.33)."
+    },
+    {
+      "id": "strategy_iter7_vhl15",
+      "tier": "historical_M_controlled",
+      "model": "width16_g080(a=0.42) + struct_v5(0.40) + vhl15 + chl25 + shrink=0.25 + band=0.007",
+      "metrics": {
+        "m_cost1_sharpe": 2.504,
+        "m_cost1_ret": 0.4231,
+        "m_cost1_mdd": -0.0265,
+        "m_cost2_sharpe": 2.298
+      },
+      "diagnosis": "Best balanced risk-aware institutional execution system (all 3 subwindows >= 2.228)."
+    },
+    {
+      "id": "strategy_iter8_multiscale",
+      "tier": "historical_M_controlled",
+      "model": "width16_g080 dual-scale EMA(0.45/0.25) + struct_v5(0.40) + chl25 + shrink=0.25",
+      "metrics": {
+        "m_cost1_sharpe": 2.547,
+        "m_cost1_ret": 0.441,
+        "m_cost2_sharpe": 2.352,
+        "m_2025Sep_2026Aug_cost1": 2.003
+      },
+      "diagnosis": "Highest peak M Sharpe (2.547) but still relies on one weak single-architecture NN (width16 TFT) and dips in 2025Sep_2026Aug (2.003)."
+    }
+  ],
+  "active_bottlenecks": [
+    "B1: Confounded ctx24 failure (rank_cost early stop vs F24_v2 features vs gamma=0.8 tail noise).",
+    "B2: Slow ~60min blind TFT loop blocks rapid architecture/alpha search.",
+    "B3: Pure neural sleeve is still 100% single-architecture TFT (14ch), leaving cross-coin attention and tabular cross-sectional trees/MLPs untapped.",
+    "B4: Static equal weighting fails to adapt to regime skill shifts across 2024 vs 2025Sep_2026Aug; no causal online self-calibration or recursive error correction exists."
+  ],
+  "generations": [
+    {
+      "gen_num": 0,
+      "gen_id": "gen0_diagnose",
+      "decision": "BASELINE_CALIBRATED",
+      "hypothesis": "Baseline calibration + isolated ctx24 gamma=1.0 vs 0.8 check.",
+      "summary": {
+        "neural_1x_sharpe": 1.6734,
+        "neural_1x_ret": 0.2605,
+        "neural_1x_mdd": -0.0427,
+        "neural_2x_sharpe": 1.5428,
+        "neural_1x_subwindows": {
+          "2024": 1.4073,
+          "2025_JanAug": 2.8727,
+          "2025Sep_2026Aug": 1.3038
+        },
+        "exec_vhl15_1x_sharpe": 2.5037,
+        "exec_vhl15_2x_sharpe": 2.2977,
+        "exec_vhl15_min_sub": 2.2279,
+        "exec_1x_sharpe": 2.5468,
+        "exec_1x_ret": 0.441,
+        "exec_1x_mdd": -0.0276,
+        "exec_2x_sharpe": 2.3523,
+        "exec_ms_2025Sep_2026Aug": 2.0028
+      },
+      "finding": "width16 M 1x=1.6734, Iter7=2.5037, Iter8=2.5468. ctx24 g0.8=1.3585 vs g1.0=1.2952; 2025Sep_2026Aug tail gap confirmed (zscore=1.89 vs top3=1.42); resid_ir_1d vs width16=0.84."
+    },
+    {
+      "gen_num": 1,
+      "gen_id": "gen1_mlp_and_blend",
+      "decision": "DISCARD",
+      "hypothesis": "Fast CrossSectionalGatedMLP (X48) provides orthogonal tabular cross-sectional alpha.",
+      "summary": {
+        "neural_1x_sharpe": 1.4165,
+        "neural_1x_ret": 0.2101,
+        "neural_1x_mdd": -0.0479,
+        "neural_2x_sharpe": 1.2297,
+        "neural_1x_subwindows": {
+          "2024": 1.184,
+          "2025_JanAug": 2.3298,
+          "2025Sep_2026Aug": 1.0444
+        },
+        "exec_vhl15_1x_sharpe": 2.0143,
+        "exec_vhl15_2x_sharpe": 1.7928,
+        "exec_vhl15_min_sub": 1.6382,
+        "exec_1x_sharpe": 2.0193,
+        "exec_1x_ret": 0.3145,
+        "exec_1x_mdd": -0.0427,
+        "exec_2x_sharpe": 1.8089,
+        "exec_ms_2025Sep_2026Aug": 1.7244,
+        "bootstrap_p_vs_w16": 0.7635,
+        "delta_sharpe_vs_w16": -0.2493,
+        "bootstrap_p_vs_iter8": 0.929
+      },
+      "finding": "MLP solo M 1x=0.9524 (trained in 176.3s); corr vs w16=0.821, resid_ir_1d=0.71; w16+MLP Neural M 1x=1.4165 (2025S-26A=1.0444), Exec MS=2.0193."
+    },
+    {
+      "gen_num": 2,
+      "gen_id": "gen2_causal_dual_scale_itransformer",
+      "decision": "DISCARD",
+      "hypothesis": "CausalDualScaleITransformer + 3-architecture cross-sectional blend breaks TFT ceiling.",
+      "summary": {
+        "neural_1x_sharpe": 1.4233,
+        "neural_1x_ret": 0.2221,
+        "neural_1x_mdd": -0.0518,
+        "neural_2x_sharpe": 1.2997,
+        "neural_1x_subwindows": {
+          "2024": 1.3707,
+          "2025_JanAug": 2.1003,
+          "2025Sep_2026Aug": 1.0781
+        },
+        "exec_vhl15_1x_sharpe": 1.7486,
+        "exec_vhl15_2x_sharpe": 1.5306,
+        "exec_vhl15_min_sub": 1.51,
+        "exec_1x_sharpe": 1.6313,
+        "exec_1x_ret": 0.2418,
+        "exec_1x_mdd": -0.0526,
+        "exec_2x_sharpe": 1.4226,
+        "exec_ms_2025Sep_2026Aug": 1.3343,
+        "bootstrap_p_vs_w16": 0.7785,
+        "delta_sharpe_vs_w16": -0.2415,
+        "bootstrap_p_vs_iter8": 0.9995
+      },
+      "finding": "iTrans solo M 1x=1.2996 (297.2s); corr vs w16=0.860, resid_ir_1d=0.77; w16+iTrans=1.4233; 3-arch blend=1.0885 (2025S-26A=0.4117, Exec MS=1.7456)."
+    },
+    {
+      "gen_num": 3,
+      "gen_id": "gen3_online_meta_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Causal online meta-weighting + recursive residual correction improve regime adaptation.",
+      "summary": {
+        "neural_1x_sharpe": 1.241,
+        "neural_1x_ret": 0.1894,
+        "neural_1x_mdd": -0.0486,
+        "neural_2x_sharpe": 1.1008,
+        "neural_1x_subwindows": {
+          "2024": 1.2097,
+          "2025_JanAug": 1.7762,
+          "2025Sep_2026Aug": 0.9482
+        },
+        "exec_vhl15_1x_sharpe": 2.037,
+        "exec_vhl15_2x_sharpe": 1.8391,
+        "exec_vhl15_min_sub": 1.7105,
+        "exec_1x_sharpe": 1.9403,
+        "exec_1x_ret": 0.3303,
+        "exec_1x_mdd": -0.0456,
+        "exec_2x_sharpe": 1.7574,
+        "exec_ms_2025Sep_2026Aug": 1.7682,
+        "bootstrap_p_vs_w16": 0.891,
+        "delta_sharpe_vs_w16": -0.4226,
+        "bootstrap_p_vs_iter8": 0.9595
+      },
+      "finding": "Static4 M 1x=1.241 (MS=1.9403); OnlineMeta M 1x=1.2566 (MS=1.8619); OnlineMeta+Resid M 1x=1.2845 (MS=1.6856); weights={'w16': 0.4232, 'itrans': 0.2504, 'mlp': 0.1604, 'ctx24': 0.166}."
+    },
+    {
+      "gen_num": 4,
+      "gen_id": "gen4_smooth_itrans_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "CausalSmoothITransformer cuts turnover toward <=0.08 while preserving complementary 2024 & 2025S-26A alpha.",
+      "summary": {
+        "neural_1x_sharpe": 1.4152,
+        "neural_1x_ret": 0.2304,
+        "neural_1x_mdd": -0.0423,
+        "neural_2x_sharpe": 1.2819,
+        "neural_1x_subwindows": {
+          "2024": 1.2212,
+          "2025_JanAug": 2.0761,
+          "2025Sep_2026Aug": 1.2293
+        },
+        "exec_vhl15_1x_sharpe": 1.9362,
+        "exec_vhl15_2x_sharpe": 1.7099,
+        "exec_vhl15_min_sub": 1.5411,
+        "exec_1x_sharpe": 1.9084,
+        "exec_1x_ret": 0.3157,
+        "exec_1x_mdd": -0.0324,
+        "exec_2x_sharpe": 1.6968,
+        "exec_ms_2025Sep_2026Aug": 1.5496,
+        "bootstrap_p_vs_w16": 0.7605,
+        "delta_sharpe_vs_w16": -0.2753,
+        "bootstrap_p_vs_iter8": 0.951
+      },
+      "finding": "SmoothITrans solo M 1x=1.0201 (MS=1.5335, top3_to=0.1164, autocorr=0.9940, resid_ir_1d=1.84, 503.7s); w16+Smooth blend M 1x=1.4152 (2025S-26A=1.2293, vhl15=1.9362, MS=1.9084, p_vs_w16=0.7605)."
+    },
+    {
+      "gen_num": 5,
+      "gen_id": "gen5_self_gated_meta_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Anchor-preserving hybrid meta-RSI + IC self-gated residual corrector beat width16 without sacrificing 2025_JanAug.",
+      "summary": {
+        "neural_1x_sharpe": 1.3336,
+        "neural_1x_ret": 0.2008,
+        "neural_1x_mdd": -0.0512,
+        "neural_2x_sharpe": 1.1686,
+        "neural_1x_subwindows": {
+          "2024": 1.3973,
+          "2025_JanAug": 1.7481,
+          "2025Sep_2026Aug": 1.0022
+        },
+        "exec_vhl15_1x_sharpe": 1.8282,
+        "exec_vhl15_2x_sharpe": 1.5999,
+        "exec_vhl15_min_sub": 1.1138,
+        "exec_1x_sharpe": 1.8647,
+        "exec_1x_ret": 0.2789,
+        "exec_1x_mdd": -0.0505,
+        "exec_2x_sharpe": 1.644,
+        "exec_ms_2025Sep_2026Aug": 1.5652,
+        "bootstrap_p_vs_w16": 0.8835,
+        "delta_sharpe_vs_w16": -0.3388,
+        "bootstrap_p_vs_iter8": 0.9935
+      },
+      "finding": "Gen5 Meta M 1x=1.3336 (2025S-26A=1.0022, vhl15=1.8282, MS=1.8647); Gen5 Meta+SelfGatedResid M 1x=1.248 (2025S-26A=0.2508, vhl15=1.6729, MS=1.6011, p_vs_w16=0.894, p_vs_iter8=1.0); weights_M={'w16': 0.6587, 'smooth_itrans': 0.1397, 'itrans': 0.2015}."
+    },
+    {
+      "gen_num": 6,
+      "gen_id": "gen6_port_space_exec_rsi",
+      "decision": "PROMOTE_CHAMPION",
+      "hypothesis": "Portfolio-weight-space blending of w16 + EMA(MLP,0.35) + struct with vhl=15 maximizes Sharpe/Return and minimizes MDD.",
+      "summary": {
+        "neural_1x_sharpe": 1.8175,
+        "neural_1x_ret": 0.2824,
+        "neural_1x_mdd": -0.0376,
+        "neural_2x_sharpe": 1.7116,
+        "neural_1x_subwindows": {
+          "2024": 1.6783,
+          "2025_JanAug": 2.586,
+          "2025Sep_2026Aug": 1.2515
+        },
+        "exec_vhl15_1x_sharpe": 2.6571,
+        "exec_vhl15_2x_sharpe": 2.4763,
+        "exec_vhl15_min_sub": 2.1075,
+        "exec_1x_sharpe": 2.6571,
+        "exec_1x_ret": 0.4534,
+        "exec_1x_mdd": -0.0261,
+        "exec_2x_sharpe": 2.4763,
+        "exec_ms_2025Sep_2026Aug": 2.1075,
+        "bootstrap_p_vs_w16": 0.1835,
+        "delta_sharpe_vs_w16": 0.1455,
+        "bootstrap_p_vs_iter8": 0.183,
+        "bootstrap_p_vs_iter7": 0.149,
+        "exec_min_subwindow": 2.1075
+      },
+      "finding": "PureNeural_PortMS M 1x=1.8175 (Ret=0.2824, MDD=-0.0376, 2x=1.7116, p_vs_w16=0.1835); Exec_Port(w16=0.8,MLP=0.2)_vhl15 M 1x=2.6571 (Ret=0.4534, MDD=-0.0261, 2x=2.4763, minSub=2.1075, p_vs_iter8=0.183, p_vs_iter7=0.149)."
+    },
+    {
+      "gen_num": 7,
+      "gen_id": "gen7_smooth_mlp_port_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Causally EWMA-smoothed X_sm72 GatedMLP with exec_loss_weight=0.40 reduces turnover and boosts portfolio-space Sharpe/MDD.",
+      "summary": {
+        "neural_1x_sharpe": 1.7409,
+        "neural_1x_ret": 0.2791,
+        "neural_1x_mdd": -0.039,
+        "neural_2x_sharpe": 1.6437,
+        "neural_1x_subwindows": {
+          "2024": 1.588,
+          "2025_JanAug": 2.6382,
+          "2025Sep_2026Aug": 1.3246
+        },
+        "exec_vhl15_1x_sharpe": 2.4873,
+        "exec_vhl15_2x_sharpe": 2.3185,
+        "exec_vhl15_min_sub": 2.227,
+        "exec_1x_sharpe": 2.4873,
+        "exec_1x_ret": 0.4267,
+        "exec_1x_mdd": -0.0284,
+        "exec_2x_sharpe": 2.3185,
+        "exec_ms_2025Sep_2026Aug": 2.227,
+        "bootstrap_p_vs_w16": 0.3665,
+        "delta_sharpe_vs_w16": 0.0742,
+        "bootstrap_p_vs_iter8": 0.6635,
+        "exec_min_subwindow": 2.227
+      },
+      "finding": "SmoothMLP solo M 1x=1.347 (top3_to=0.0664 vs Gen1 0.2094, autocorr=0.9987, 66.7s); w16+SmoothMLP Exec 1x=2.3514 (Ret=0.4097, MDD=-0.0273, 2x=2.175); w16+DualMLP Exec 1x=2.4873 (Ret=0.4267, MDD=-0.0284, 2x=2.3185, minSub=2.227, p_vs_iter8=0.6635); PN(w16+SmoothMLP)=1.7409."
+    },
+    {
+      "gen_num": 8,
+      "gen_id": "gen8_risk_throttled_port_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Causal DD_Throttle & CorrThrottle cut drawdown while preserving/improving 1x & 2x Sharpe.",
+      "summary": {
+        "neural_1x_sharpe": 1.8217,
+        "neural_1x_ret": 0.2802,
+        "neural_1x_mdd": -0.0403,
+        "neural_2x_sharpe": 1.6992,
+        "neural_1x_subwindows": {
+          "2024": 1.7073,
+          "2025_JanAug": 2.586,
+          "2025Sep_2026Aug": 1.2196
+        },
+        "exec_vhl15_1x_sharpe": 2.6571,
+        "exec_vhl15_2x_sharpe": 2.4752,
+        "exec_vhl15_min_sub": 2.1679,
+        "exec_1x_sharpe": 2.6571,
+        "exec_1x_ret": 0.4381,
+        "exec_1x_mdd": -0.0245,
+        "exec_2x_sharpe": 2.4752,
+        "exec_ms_2025Sep_2026Aug": 2.1679,
+        "bootstrap_p_vs_w16": 0.1795,
+        "delta_sharpe_vs_w16": 0.1481,
+        "bootstrap_p_vs_iter8": 0.217,
+        "exec_min_subwindow": 2.1679
+      },
+      "finding": "Base=gen6_w16_mlp, best=dd_plus_corr: PureNeural+DD 1x=1.8217 (MDD=-0.0403); dd_only 1x=2.6602/2x=2.494/MDD=-0.0258; corr_only 1x=2.6522/2x=2.482/MDD=-0.0249; dd+corr 1x=2.6571/2x=2.4752/MDD=-0.0245."
+    },
+    {
+      "gen_num": 9,
+      "gen_id": "gen9_bear_neutral_risk_fix_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Causal BTC<MA50 dollar-neutral & vol-cut fix hidden +0.083 net-long bias and protect bear-market capital.",
+      "summary": {
+        "neural_1x_sharpe": 1.8489,
+        "neural_1x_ret": 0.2632,
+        "neural_1x_mdd": -0.0338,
+        "neural_2x_sharpe": 1.7425,
+        "neural_1x_subwindows": {
+          "2024": 1.4955,
+          "2025_JanAug": 2.7763,
+          "2025Sep_2026Aug": 1.465
+        },
+        "exec_vhl15_1x_sharpe": 2.3916,
+        "exec_vhl15_2x_sharpe": 2.2042,
+        "exec_vhl15_min_sub": 2.1608,
+        "exec_1x_sharpe": 2.3916,
+        "exec_1x_ret": 0.3816,
+        "exec_1x_mdd": -0.0273,
+        "exec_2x_sharpe": 2.2042,
+        "exec_ms_2025Sep_2026Aug": 2.1608,
+        "bootstrap_p_vs_w16": 0.2195,
+        "delta_sharpe_vs_w16": 0.1824,
+        "bootstrap_p_vs_iter8": 0.814,
+        "mean_net_M": 0.0576,
+        "exec_min_subwindow": 2.1608
+      },
+      "finding": "dollar_neutral (true market-neutral, mean_net=0.0187): M 1x=1.848/MDD=-0.0277; bear_dollar_neutral (BTC<MA50->net=0): M 1x=2.3916/Ret=0.3816/MDD=-0.0273; bear_vol_cut (BTC<MA50->net=0,vol=0.03): M 1x=2.3063/MDD=-0.0237."
+    },
+    {
+      "gen_num": 10,
+      "gen_id": "gen10_conviction_smooth_neutral_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Zero-parameter no_reinflate / conviction_gate fix anti-conviction leverage blowup; dual_ma/cont_trend remove MA50 step cliff.",
+      "summary": {
+        "neural_1x_sharpe": 1.9881,
+        "neural_1x_ret": 0.2576,
+        "neural_1x_mdd": -0.0262,
+        "neural_2x_sharpe": 1.8838,
+        "neural_1x_subwindows": {
+          "2024": 2.0458,
+          "2025_JanAug": 2.5289,
+          "2025Sep_2026Aug": 1.562
+        },
+        "exec_vhl15_1x_sharpe": 2.406,
+        "exec_vhl15_2x_sharpe": 2.2211,
+        "exec_vhl15_min_sub": 2.039,
+        "exec_1x_sharpe": 2.406,
+        "exec_1x_ret": 0.3684,
+        "exec_1x_mdd": -0.0234,
+        "exec_2x_sharpe": 2.2211,
+        "exec_ms_2025Sep_2026Aug": 2.039,
+        "bootstrap_p_vs_w16": 0.102,
+        "delta_sharpe_vs_w16": 0.3224,
+        "bootstrap_p_vs_iter8": 0.8725,
+        "mean_net_M": 0.0618,
+        "turnover_1x": 32.68,
+        "exec_subwindows": {
+          "2024": 2.3934,
+          "2025_JanAug": 2.6367,
+          "2025Sep_2026Aug": 2.039
+        },
+        "exec_min_subwindow": 2.039
+      },
+      "finding": "PN(w16_ms+DualMA+DD_Corr) M 1x=1.9881 (2x=1.8838, MDD=-0.0262, p_vs_w16=0.1020); unhedged_conv_gate=2.5713/2.3761 (MDD=-0.0264); cont_trend_conv_gate=2.406/MDD=-0.0234; cont_trend_no_reinflate=2.3839/MDD=-0.0211/minSub=1.891/TO=24.35x; dn_50_50_no_reinflate=1.9353/MDD=-0.0218."
+    },
+    {
+      "gen_num": 11,
+      "gen_id": "gen11_dual_universe_sleeve_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Dual-Universe Sleeve Matching (w16@16c + struct@60c, survivorship-free, 9bps non-T1 slip) breaks 2.0+ true dollar-neutral Sharpe & cuts MDD below -1.8%.",
+      "summary": {
+        "neural_1x_sharpe": 1.9881,
+        "neural_2x_sharpe": 1.8838,
+        "neural_1x_subwindows": {
+          "2024": 2.0458,
+          "2025_JanAug": 2.5289,
+          "2025Sep_2026Aug": 1.562
+        },
+        "exec_1x_sharpe": 2.43,
+        "exec_1x_ret": 0.3593,
+        "exec_1x_mdd": -0.0245,
+        "exec_2x_sharpe": 2.2524,
+        "exec_vhl15_1x_sharpe": 2.43,
+        "exec_subwindows": {
+          "2024": 2.4086,
+          "2025_JanAug": 3.1719,
+          "2025Sep_2026Aug": 1.8935
+        },
+        "exec_min_subwindow": 1.8935,
+        "turnover_1x": 28.02,
+        "mean_eligible": 22.46,
+        "mean_net_M": 0.0724,
+        "bootstrap_p_vs_dn16": 0.083,
+        "delta_sharpe_vs_dn16": 0.5745,
+        "bootstrap_p_vs_iter8": 0.6995
+      },
+      "finding": "du_20m_dn_conv_gate (TRUE DN, N=30.03): M 1x=2.0843/2x=1.903/MDD=-0.0219/TO=18.92x (p_vs_dn16=0.193); du_20m_dn_no_reinflate: 1x=2.0506/MDD=-0.0176/TO=13.32x; du_20m_dual_ma_no_reinflate: 1x=2.3021/MDD=-0.0186; du_50m_cont_conv_gate: 1x=2.43/2x=2.2524/Ret=0.3593."
+    },
+    {
+      "gen_num": 12,
+      "gen_id": "gen12_sota_architecture_benchmark_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "2024-2026 SOTA benchmark (TabM ICLR25, MASTER AAAI24, TimeMixer ICLR24, MambaStock 2026 SSM) vs w16/Iter8.",
+      "summary": {
+        "neural_1x_sharpe": 1.5968,
+        "neural_2x_sharpe": 1.4763,
+        "neural_1x_subwindows": {
+          "2024": 0.0,
+          "2025_JanAug": 0.0,
+          "2025Sep_2026Aug": 0.0
+        },
+        "exec_vhl15_1x_sharpe": 2.4404,
+        "exec_1x_sharpe": 2.5182,
+        "bootstrap_p_vs_w16": 0.5915
+      },
+      "finding": "TimeMixer(ICLR24) best non-TFT SoloPN=1.5968/2x=1.4763 (4.6K params, corrW16=0.837); TabM(ICLR25) best M blend: ContCG=2.4404/MDD=-0.022, 16c DN=1.9997; MambaStock(2026 SSM) lowest corrW16=0.364 -> 16c DN=1.9658 AND ONLY positive bear model (SoloExCG +1.06%, BlendDN -0.16%, SoloPN -0.11%); MASTER(AAAI24) SoloPN=0.718 over-parameterized on N=16."
+    },
+    {
+      "gen_num": 13,
+      "gen_id": "gen13_smooth_cross_mamba_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "F24_sm72 causal EWMA + zero-init CrossCoinAttn + smooth/cost loss slashes MambaStock turnover and improves 1x/2x & blend Sharpe.",
+      "summary": {
+        "neural_1x_sharpe": 1.4876,
+        "neural_1x_ret": 0.2254,
+        "neural_1x_mdd": -0.0444,
+        "neural_2x_sharpe": 1.3809,
+        "neural_1x_subwindows": {
+          "2024": 1.4361,
+          "2025_JanAug": 2.2859,
+          "2025Sep_2026Aug": 0.9895
+        },
+        "exec_vhl15_1x_sharpe": 2.0528,
+        "exec_vhl15_2x_sharpe": 1.8745,
+        "exec_vhl15_min_sub": 1.8533,
+        "exec_1x_sharpe": 2.0528,
+        "exec_1x_ret": 0.3449,
+        "exec_1x_mdd": -0.0367,
+        "exec_2x_sharpe": 1.8745,
+        "exec_ms_2025Sep_2026Aug": 1.8533,
+        "bootstrap_p_vs_w16": 0.801,
+        "delta_sharpe_vs_w16": -0.1895,
+        "bootstrap_p_vs_iter8": 0.9975,
+        "turnover_1x": 34.75,
+        "mean_net_M": 0.0787,
+        "exec_subwindows": {
+          "2024": 1.9953,
+          "2025_JanAug": 2.4758,
+          "2025Sep_2026Aug": 1.8533
+        },
+        "exec_min_subwindow": 1.8533
+      },
+      "finding": "SmoothCrossMamba solo PN 1x=0.4856/2x=0.1877/TO=45.41x (vs Gen12 MambaStock 0.9106/0.5353/64.16x), corr_w16=0.788, resid_ir_1d=-0.38, autocorr=0.9976, solo_exec_ms=1.3415, 25.0s; w16+Mamba blends: PN=1.4876, unhedged_vhl15=2.0528/2x=1.8745, cont_cg=1.9269, dn_nr=1.4066."
+    },
+    {
+      "gen_num": 14,
+      "gen_id": "gen14_multi_arch_sota_portfolio_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Portfolio-weight-space fusion of heterogeneous TFT + TabM + TimeMixer + SmoothCrossMamba + CausalRidge reduces variance and lifts PN/ContCG/DN.",
+      "summary": {
+        "neural_1x_sharpe": 1.5897,
+        "neural_1x_ret": 0.2043,
+        "neural_1x_mdd": -0.037,
+        "neural_2x_sharpe": 1.512,
+        "neural_1x_subwindows": {
+          "2024": 1.2219,
+          "2025_JanAug": 1.6652,
+          "2025Sep_2026Aug": 1.8761
+        },
+        "exec_vhl15_1x_sharpe": 2.0177,
+        "exec_vhl15_2x_sharpe": 1.855,
+        "exec_vhl15_min_sub": 1.7065,
+        "exec_1x_sharpe": 2.0177,
+        "exec_1x_ret": 0.332,
+        "exec_1x_mdd": -0.0539,
+        "exec_2x_sharpe": 1.855,
+        "exec_ms_2025Sep_2026Aug": 1.9745,
+        "bootstrap_p_vs_w16": 0.5855,
+        "delta_sharpe_vs_w16": -0.0765,
+        "bootstrap_p_vs_iter8": 0.986,
+        "turnover_1x": 30.9,
+        "mean_net_M": 0.0864,
+        "exec_subwindows": {
+          "2024": 1.7065,
+          "2025_JanAug": 2.3826,
+          "2025Sep_2026Aug": 1.9745
+        },
+        "exec_min_subwindow": 1.7065
+      },
+      "finding": "Solos PN 1x: TabM=0.9879(corr=0.845), TimeMixer=1.4977(corr=0.872), Mamba=0.4856(corr=0.788), Ridge=1.2666(corr=0.659); PN_MultiArch(DualMA+DD_Corr)=1.5897/2x=1.512(MDD=-0.037); Unhedged_vhl15=2.0177/2x=1.855; ContCG=1.7583/MDD=-0.0533; DN_NR=1.2888/MDD=-0.0605; Ridge_DN_NR=1.1396/TO=11.58x."
+    },
+    {
+      "gen_num": 15,
+      "gen_id": "gen15_unified_dual_universe_multi_arch_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Unified Gen11 Dual-Universe + Gen14 Multi-Arch Neural + Gen8 DD/Corr Throttle lifts True DN & all-weather Sharpe/MDD.",
+      "summary": {
+        "neural_1x_sharpe": 1.5897,
+        "neural_2x_sharpe": 1.512,
+        "neural_1x_subwindows": {
+          "2024": 1.2219,
+          "2025_JanAug": 1.6652,
+          "2025Sep_2026Aug": 1.8761
+        },
+        "exec_1x_sharpe": 1.9135,
+        "exec_1x_ret": 0.2696,
+        "exec_1x_mdd": -0.0379,
+        "exec_2x_sharpe": 1.7642,
+        "exec_vhl15_1x_sharpe": 1.9135,
+        "exec_subwindows": {
+          "2024": 1.2417,
+          "2025_JanAug": 2.8099,
+          "2025Sep_2026Aug": 2.1219
+        },
+        "exec_min_subwindow": 1.2417,
+        "turnover_1x": 21.72,
+        "mean_eligible": 22.46,
+        "mean_net_M": 0.0739,
+        "bootstrap_p_vs_dn16": 0.4395,
+        "bootstrap_p_vs_g11": 0.969,
+        "delta_sharpe_vs_g11": -0.5087,
+        "bootstrap_p_vs_iter8": 0.969
+      },
+      "finding": "g15_du20m_dn_cg: 1x=1.4506/2x=1.3354/MDD=-0.0489/TO=14.98x (p_vs_g11=0.979); g15_du20m_dn_nr: 1x=1.5503/MDD=-0.0393; g15_du20m_dualma_nr: 1x=1.8739/MDD=-0.0281; g15_du50m_cont_cg: 1x=1.9135/2x=1.7642/MDD=-0.0379 (p_vs_g11=0.969)."
+    },
+    {
+      "gen_num": 16,
+      "gen_id": "gen16_recursive_refinement_rsi",
+      "decision": "DISCARD",
+      "hypothesis": "Diagnostic-driven (subwindow_weakness) causal settled inv-vol + positive-skill portfolio weighting removes weak-model dilution in 2024.",
+      "summary": {
+        "neural_1x_sharpe": 1.2723,
+        "neural_2x_sharpe": 1.1908,
+        "neural_1x_subwindows": {
+          "2024": 0.6935,
+          "2025_JanAug": 1.3028,
+          "2025Sep_2026Aug": 1.8342
+        },
+        "exec_1x_sharpe": 1.5431,
+        "exec_1x_ret": 0.2087,
+        "exec_1x_mdd": -0.0608,
+        "exec_2x_sharpe": 1.3925,
+        "exec_vhl15_1x_sharpe": 1.5431,
+        "exec_subwindows": {
+          "2024": 0.5822,
+          "2025_JanAug": 2.5575,
+          "2025Sep_2026Aug": 2.102
+        },
+        "exec_min_subwindow": 0.5822,
+        "turnover_1x": 20.49,
+        "mean_net_M": 0.0766,
+        "bootstrap_p_vs_g11": 0.986,
+        "delta_sharpe_vs_g11": -0.8759,
+        "bootstrap_p_vs_iter8": 0.9895
+      },
+      "finding": "Dynamic causal weights 2024={'w16': 0.238, 'w16_s': 0.1443, 'tabm': 0.1944, 'timemixer': 0.1367, 'mamba': 0.186, 'ridge': 0.1006} -> 25S-26A={'w16': 0.2783, 'w16_s': 0.2046, 'tabm': 0.1236, 'timemixer': 0.1347, 'mamba': 0.1112, 'ridge': 0.1476}; 16c PN=1.2723/2x=1.1908(MDD=-0.0544), 16c ContCG=1.5086(minSub=0.9951); DU20M_DN_CG=1.218(2024=0.4834, MDD=-0.0574); DU50M_ContCG=1.5431/2x=1.3925(minSub=0.5822, p_vs_g11=0.986)."
+    },
+    {
+      "gen_num": 17,
+      "gen_id": "gen17_pruned_orthogonal_ensemble_rsi",
+      "decision": "KEEP_INSIGHT",
+      "hypothesis": "Pruned orthogonal trio (TimeMixer + EMA0.25(Ridge) + MambaStock12) at 30% with 70% w16 anchor lifts PN, DN & DU.",
+      "summary": {
+        "neural_1x_sharpe": 1.7071,
+        "neural_2x_sharpe": 1.6221,
+        "neural_1x_subwindows": {
+          "2024": 1.42,
+          "2025_JanAug": 2.2578,
+          "2025Sep_2026Aug": 1.4858
+        },
+        "exec_1x_sharpe": 2.3511,
+        "exec_1x_ret": 0.3428,
+        "exec_1x_mdd": -0.0213,
+        "exec_2x_sharpe": 2.201,
+        "exec_vhl15_1x_sharpe": 2.3511,
+        "exec_subwindows": {
+          "2024": 2.0727,
+          "2025_JanAug": 3.0302,
+          "2025Sep_2026Aug": 2.0863
+        },
+        "exec_min_subwindow": 2.0727,
+        "turnover_1x": 23.01,
+        "mean_net_M": 0.0801,
+        "bootstrap_p_vs_g11": 0.6695,
+        "delta_sharpe_vs_g11": -0.0688,
+        "bootstrap_p_vs_iter8": 0.7745
+      },
+      "finding": "Ridge_ema25 corr=0.678/resid_ir=2.59; Mamba12 corr=0.652; 16c_PN=1.7071(MDD=-0.0363), 16c_U=2.3349/2x=2.1771, 16c_ContCG=2.073(minSub=1.8546); DU20M_DN_CG=1.6625(MDD=-0.0258, p_vs_g11=0.9765); DU20M_DN_NR=1.7735(MDD=-0.0167); DU50M_ContCG=2.3511/2x=2.201(p_vs_g11=0.6695)."
+    }
+  ],
+  "champion": {
+    "id": "gen6_port_space_exec_rsi",
+    "hypothesis": "Portfolio-weight-space blending of w16 + EMA(MLP,0.35) + struct with vhl=15 maximizes Sharpe/Return and minimizes MDD.",
+    "m_neural_cost1_sharpe": 1.8175,
+    "m_exec_cost1_sharpe": 2.6571,
+    "updated_at": "2026-11-17T21:12:44.841335+08:00"
+  }
+}

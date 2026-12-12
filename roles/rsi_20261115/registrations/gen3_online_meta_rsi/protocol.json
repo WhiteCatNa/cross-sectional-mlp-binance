@@ -1,0 +1,23 @@
+{
+  "gen_id": "gen3_online_meta_rsi",
+  "gen_num": 3,
+  "hypothesis": "Causal online skill meta-weighting + recursive historical residual error correction across 4 diverse models.",
+  "spec": {
+    "components": [
+      "width16",
+      "gen2_itrans",
+      "gen1_mlp",
+      "ctx24_causal"
+    ],
+    "halflife_meta": 45.0,
+    "temperature": 3.0,
+    "prior_mix": 0.25,
+    "min_settled_meta": 90,
+    "residual_halflife": 90.0,
+    "residual_ridge": 200.0,
+    "residual_eta": 0.25,
+    "residual_min_settled": 120
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

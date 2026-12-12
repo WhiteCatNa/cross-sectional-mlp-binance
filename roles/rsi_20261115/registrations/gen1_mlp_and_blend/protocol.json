@@ -1,0 +1,19 @@
+{
+  "gen_id": "gen1_mlp_and_blend",
+  "gen_num": 1,
+  "hypothesis": "Train CrossSectionalGatedMLP on X48 causal features for orthogonal cross-asset alpha.",
+  "spec": {
+    "model": "CrossSectionalGatedMLP",
+    "feature_key": "X48",
+    "hidden": 64,
+    "dropout": 0.3,
+    "lr": 0.001,
+    "weight_decay": 0.003,
+    "max_epochs": 35,
+    "rank_weight": 0.2,
+    "cost_weight": 100.0,
+    "early_stop": "loss"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

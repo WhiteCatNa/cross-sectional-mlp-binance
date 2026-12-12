@@ -1,0 +1,22 @@
+{
+  "gen_id": "gen2_causal_dual_scale_itransformer",
+  "gen_num": 2,
+  "hypothesis": "Multi-scale causal iTransformer captures cross-coin lead-lag & solves naive 1512->32 overfit.",
+  "spec": {
+    "model": "CausalDualScaleITransformer",
+    "feature_key": "F24_v2",
+    "seq_len": 63,
+    "d_model": 32,
+    "heads": 4,
+    "layers": 2,
+    "dropout": 0.25,
+    "lr": 0.001,
+    "weight_decay": 0.002,
+    "max_epochs": 35,
+    "rank_weight": 0.2,
+    "cost_weight": 100.0,
+    "early_stop": "loss"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

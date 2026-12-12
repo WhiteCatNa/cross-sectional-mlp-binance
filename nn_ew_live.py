@@ -2,6 +2,7 @@
 
     python nn_ew_live.py on                      # 上线（模拟盘），并立刻跑一次
     python nn_ew_live.py run                     # 每天的例行运行（launchd 每小时调一次；没有新决策时几秒就退出）
+    python nn_ew_live.py risk-check              # 只查账户与续平残仓，不下载行情、不训练
     python nn_ew_live.py status                  # 现在的状态、权益、回撤、持仓
     python nn_ew_live.py off                     # 下线：平掉本策略的全部仓位，之后 run 不再交易
     python nn_ew_live.py off --keep              # 下线但不平仓（只是暂停调仓）
@@ -33,7 +34,11 @@
 - 1 月 1 日、7 月 1 日重训当天先用上一期模型决策，下完单再训练新模型。
 
 上线 / 下线：
-- 状态写在 results/nn_ew/live/state.json（status = on / off / killed）。off 和 killed 时 run 什么都不做；
+- 状态写在 results/nn_ew/live/state.json（status = on / liquidating / killed / off）。
+  liquidating 保留实际残仓并在后续 run / risk-check 续平，确认零持仓后才转 killed（熔断）或 off（正常下线）；
+  killed 继续核查旧版可能遗留的残仓，禁止新开仓；人工复位必须先确认空仓。
+- 行情/模型准备使用 .lock；账户查询、下单与状态更新使用独立 .account.lock。
+  run 遇到前者忙时仍查风控；后者忙时返回 account_busy，由下一次调度重试。
 - 每次决策、上线、下线、熔断都追加一行到 ledger.csv（只追加，不改），每次的订单存 orders/<决策时点>.csv。
 """
 import argparse
@@ -41,8 +46,10 @@ import json
 import os
 import sys
 import time
+from contextlib import contextmanager
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
+from functools import wraps
 from pathlib import Path
 from typing import Optional
 
@@ -84,6 +91,8 @@ DEFAULT_STATE = {
     "updated_at": None, "config": None,
     # 只给实盘：上线以来本策略币池的已实现盈亏 + 资金费 + 手续费（USDT）、income 流水游标、上次记下的交易所持仓数量
     "live_pnl": 0.0, "income_cursor_ms": None, "income_ids_at_cursor": [], "live_qty": None,
+    "liquidation_attempt": 0, "liquidation_destination": "killed", "risk_error": None,
+    "control_epoch": 0,
 }
 
 
@@ -96,6 +105,34 @@ class Paths:
         self.log = self.root / "nn_ew_live.log"
         self.orders = self.root / "orders"
         self.models = self.root / "models"
+
+
+class AccountBusy(RuntimeError):
+    """Another process is updating account state or executing orders."""
+
+
+@contextmanager
+def account_lock(paths: Paths):
+    """Short account/order lease, independent of the long-running pipeline lock."""
+    import fcntl
+    paths.root.mkdir(parents=True, exist_ok=True)
+    with (paths.root / '.account.lock').open('a') as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise AccountBusy('account state/orders are busy') from exc
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def account_command(fn):
+    @wraps(fn)
+    def locked(a, paths, *args, **kwargs):
+        with account_lock(paths):
+            return fn(a, paths, *args, **kwargs)
+    return locked
 
 
 def load_state(paths: Paths) -> dict:
@@ -565,13 +602,16 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
            reason: str = "decision", scorer=None, t: Optional[int] = None, freeze=()) -> dict:
     """在最新的决策 K 线 t*（或给定的 t）上作决策并执行。flatten=True 时目标直接为 0（下线 / 熔断）。
     freeze 里的币（数据断了但交易所还在交易）保持现有仓位不动，不按"不可交易"清仓"""
+    account = account or make_account(state)
+    account.state = state
+    if (state.get('mode') == 'live' and state['status'] in ('liquidating', 'killed')
+            and not getattr(account, 'dry_run', False)):
+        return intraday_check(state, paths, account)
     ens0 = Ensemble(m, budget={})
     if t is None:
         t = ens0.decision_bars(None, None, include_open=True)[-1]
     ts = m.index[t]
     symbols = list(m.symbols)
-    account = account or make_account(state)
-    account.state = state                                      # 实盘记账（income 游标、累计盈亏）写进这次要保存的 state
     if flatten:
         ens = ens0
         target = np.zeros(m.N)
@@ -579,11 +619,16 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
         weights = (state.get("config") or {}).get("weights") or CONFIG['weights']
         ens = build_ensemble(m, (scorer or model_scorer(paths, workers))(m, t), t, weights)
     before, equity = account.snapshot(ens, t, paths)
+    if not np.isfinite(equity) or not np.isfinite(float(state.get('peak_equity') or equity)):
+        raise ValueError('invalid account equity/peak; no orders permitted')
     peak = max(float(state.get("peak_equity") or equity), equity)
     ks = risk.check_drawdown_kill_switch(equity, peak, False, CONFIG['kill_drawdown'])
     killed = ks["active"] and not flatten
     if killed:
         log(f"回撤熔断：权益 {equity:.4f}，峰值 {peak:.4f}，回撤 {ks['drawdown']:.1%}，清仓并停住，直到人工复位", paths)
+        if state.get('mode') == 'live' and not getattr(account, 'dry_run', False):
+            state['peak_equity'] = peak
+            return continue_liquidation(state, paths, account, destination='killed')
         target = np.zeros(m.N)
         flatten = True
     if not flatten:
@@ -604,6 +649,9 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
     equity_after, orders = account.execute(ens, t, before, target, equity, tag, paths)
     paths.orders.mkdir(parents=True, exist_ok=True)
     orders.to_csv(paths.orders / f"{tag}.csv", index=False)
+    if not np.isfinite(equity_after):
+        raise ValueError('invalid post-trade equity')
+    peak = max(peak, float(equity_after))
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     state.update(last_decision_time=str(ts) if reason == "decision" or killed else state.get("last_decision_time"),
                  last_decision_bar_time=str(ts),
@@ -657,46 +705,125 @@ def check_data(m, t: int, state, account, paths: Paths):
     return True, freeze
 
 
-def intraday_check(state, paths: Paths, account=None) -> dict:
-    """实盘每小时查一次策略权益：没有新决策的小时里回撤也超过熔断线就立刻清仓并停住（不用等第二天决策）"""
-    acct = account or make_account(state)
-    acct.state = state
-    from download import SYMBOLS
-    if acct.universe is None:
-        acct.universe = set(SYMBOLS)
-    equity = acct.strategy_equity(paths)
-    acct.check_unexpected(paths)
-    peak = float(state.get("peak_equity") or equity)
-    ks = risk.check_drawdown_kill_switch(equity, peak, False, CONFIG['kill_drawdown'])
-    state.update(equity=float(equity), live_qty={s: v["qty"] for s, v in acct.held.items()},
-                 updated_at=pd.Timestamp.now(tz="UTC").isoformat())
-    if not ks["active"]:
-        save_state(state, paths)
-        return {"status": "no_new_decision", "equity": equity}
-    alert(f"盘中熔断：策略权益 {equity:.2f}，峰值 {peak:.2f}，回撤 {ks['drawdown']:.1%}，清仓并停住，直到人工复位", paths)
-    tag = f"{pd.Timestamp.now(tz='UTC'):%Y%m%d%H}_kill"
-    orders = acct.flatten_all(tag, paths)
-    paths.orders.mkdir(parents=True, exist_ok=True)
-    orders.to_csv(paths.orders / f"{tag}.csv", index=False)
-    state.update(status="killed", positions={}, prev_target={}, equity=float(acct.strategy_equity(paths)))
+def record_live_snapshot(state, acct, equity):
+    """Keep actual quantity separate from target weights; reject invalid reads."""
+    equity = float(equity)
+    if not np.isfinite(equity):
+        raise ValueError('nonfinite strategy equity')
+    peak = float(state.get('peak_equity') or equity)
+    if not np.isfinite(peak):
+        raise ValueError('nonfinite equity peak')
+    quantities, positions = {}, {}
+    for symbol, held in acct.held.items():
+        quantity, mark = float(held['qty']), float(held['mark'])
+        if not np.isfinite(quantity) or not np.isfinite(mark) or mark <= 0:
+            raise ValueError('invalid actual position')
+        if quantity:
+            quantities[symbol] = quantity
+            if equity > 0:
+                positions[symbol] = quantity * mark / equity
+    # Nonpositive equity has no meaningful weight denominator: retain the last
+    # weights, label them unavailable, and expose live_qty as residual inventory.
+    if equity <= 0 and quantities:
+        positions = {s: w for s, w in (state.get('positions') or {}).items() if s in quantities}
+    state.update(equity=equity, peak_equity=max(peak, equity), live_qty=quantities, positions=positions,
+                 position_weights_valid=equity > 0 or not quantities,
+                 updated_at=pd.Timestamp.now(tz='UTC').isoformat())
+
+
+def continue_liquidation(state, paths: Paths, acct, destination=None):
+    """Caller holds account_lock. Persist intent before sending any close orders."""
+    if destination is not None:
+        state['liquidation_destination'] = destination
+    state.update(status='liquidating', prev_target={}, risk_error=None,
+                 liquidation_attempt=int(state.get('liquidation_attempt') or 0) + 1)
     save_state(state, paths)
-    ledger(paths, "kill_switch", state, n_orders=len(orders), note="intraday")
-    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None), {}, "kill_switch")
-    return {"status": "killed", "orders": orders}
+    tag = f"liq{state['liquidation_attempt']}"  # Unique across retries and restarts.
+    orders = pd.DataFrame()
+    try:
+        orders = acct.flatten_all(tag, paths)
+        paths.orders.mkdir(parents=True, exist_ok=True)
+        orders.to_csv(paths.orders / f'{tag}.csv', index=False)
+        record_live_snapshot(state, acct, acct.strategy_equity(paths))
+        if not state['live_qty']:
+            state['status'] = state.get('liquidation_destination', 'killed')
+            if state['status'] == 'off':
+                state['stopped_at'] = datetime.now(timezone.utc).isoformat()
+    except Exception as exc:
+        state['risk_error'] = type(exc).__name__
+        alert(f"清仓尚未确认（{type(exc).__name__}）；保留减仓状态，下次继续对账", paths)
+    save_state(state, paths)
+    ledger(paths, 'liquidation', state, n_orders=len(orders), note=state['status'])
+    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None),
+                     state.get("positions") or {},
+                     "kill_switch" if state["status"] == "killed" else "liquidation")
+    return {'status': state['status'], 'orders': orders, 'equity': state.get('equity'),
+            'residual_qty': state.get('live_qty'), 'risk_error': state.get('risk_error')}
+
+
+def intraday_check(state, paths: Paths, account=None) -> dict:
+    """Exchange-only guard; caller holds account_lock, never needs market/models."""
+    try:
+        acct = account or make_account(state)
+        acct.state = state
+        from download import SYMBOLS
+        if acct.universe is None:
+            acct.universe = set(SYMBOLS)
+        equity = acct.strategy_equity(paths)
+        # Compare against the prior quantity before replacing its snapshot.
+        acct.check_unexpected(paths)
+        record_live_snapshot(state, acct, equity)
+        peak = state['peak_equity']
+        state['risk_error'] = None
+        latched = state['status'] in ('liquidating', 'killed')
+        ks = risk.check_drawdown_kill_switch(equity, peak, latched, CONFIG['kill_drawdown'])
+        if ks['active']:
+            if not latched:
+                alert(f"盘中熔断：权益 {equity:.2f}，峰值 {peak:.2f}，回撤 {ks['drawdown']:.1%}", paths)
+                state['liquidation_destination'] = 'killed'
+            if not state['live_qty']:
+                state.update(status=state.get('liquidation_destination', 'killed'), positions={}, prev_target={})
+                save_state(state, paths)
+                if not latched:
+                    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None), {}, "kill_switch")
+                return {'status': state['status'], 'equity': equity}
+            return continue_liquidation(state, paths, acct)
+        save_state(state, paths)
+        return {'status': 'no_new_decision', 'equity': equity}
+    except Exception as exc:
+        state['risk_error'] = type(exc).__name__
+        save_state(state, paths)
+        alert(f"账户风控查询失败（{type(exc).__name__}），本次禁止新订单", paths)
+        return {'status': 'risk_error', 'error': type(exc).__name__}
+
+
+@account_command
+def cmd_risk(a, paths: Paths, account=None):
+    state = load_state(paths)
+    if state['mode'] != 'live' or state['status'] == 'off' or getattr(a, 'dry_run', False):
+        return {'status': state['status']}
+    return intraday_check(state, paths, account)
 
 
 def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -> dict:
     state = load_state(paths)
+    dry = state.get('mode') == 'live' and getattr(a, 'dry_run', False)
+    if state.get('mode') == 'live' and state['status'] != 'off' and not dry:
+        guard = cmd_risk(a, paths, account)
+        if guard['status'] != 'no_new_decision':
+            return guard
+        state = load_state(paths)
     if state["status"] != "on":
         log(f"策略{'已下线' if state['status'] == 'off' else '熔断中（python nn_ew_live.py reset-kill-switch 复位）'}，不交易",
             paths)
         return {"status": state["status"]}
+    supplied_now = now
+    prepared_epoch = int(state.get('control_epoch') or 0)
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     expected = expected_decision_time(now)
     if state.get("last_decision_time") and pd.Timestamp(state["last_decision_time"]) >= expected:
-        if state.get("mode") == "live" and not getattr(a, 'dry_run', False):
-            return intraday_check(state, paths, account)
         return {"status": "no_new_decision"}                   # 每小时调用时大多数情况在这里退出，不碰数据
+    # Slow market work and model preparation never hold the account/order lease.
     refresh_data(a.skip_update)
     m = market or build_market(Path(a.data_dir), allow_gaps=a.allow_gaps)
     stale = risk.check_staleness(m.index[-1], now)
@@ -713,15 +840,35 @@ def cmd_run(a, paths: Paths, now=None, market=None, account=None, scorer=None) -
             alert(f"已经 {(now - expected).total_seconds() / 3600:.0f} 小时没能决策（个别币数据缺失），请检查数据更新", paths)
         return {"status": "incomplete_data"}
     sc = scorer or model_scorer(paths, a.workers)
+    scores = sc(m, last_dec)  # Includes first-model preparation, outside account_lock.
     if state.get("mode") == "live" and getattr(a, 'dry_run', False):
         # 演练只算订单：状态拷一份、记录写到 dry_run/ 下，不能把没下的单记成已成交（否则今天的真决策会被跳过）
         log("实盘演练（--dry-run）：只读账户、算订单，不下单，也不改状态", paths)
         st = json.loads(json.dumps(state))
         acct.state, acct.dry_run = st, True
-        return decide(st, m, Paths(paths.root / "dry_run"), a.workers, now, acct, scorer=sc, freeze=freeze)
-    res = decide(state, m, paths, a.workers, now, acct, scorer=sc, freeze=freeze)
+        return decide(st, m, Paths(paths.root / "dry_run"), a.workers, now, acct,
+                      scorer=lambda *_: scores, t=last_dec, freeze=freeze)
+    with account_lock(paths):
+        # A guard/off command may have changed the account during market/model work.
+        state = load_state(paths)
+        if int(state.get('control_epoch') or 0) != prepared_epoch:
+            return {'status': 'account_changed'}
+        if state['mode'] == 'live' and state['status'] != 'off':
+            guard = intraday_check(state, paths, acct)
+            if guard['status'] != 'no_new_decision':
+                return guard
+        if state['status'] != 'on':
+            return {'status': state['status']}
+        if state.get('last_decision_time') and pd.Timestamp(state['last_decision_time']) >= m.index[last_dec]:
+            return {'status': 'no_new_decision'}
+        final_now = pd.Timestamp.now(tz='UTC') if supplied_now is None else now
+        if (m.index[last_dec] < expected_decision_time(final_now)
+                or risk.check_staleness(m.index[-1], final_now)['stale']):
+            return {'status': 'stale_data'}
+        res = decide(state, m, paths, a.workers, final_now, acct,
+                     scorer=lambda *_: scores, t=last_dec, freeze=freeze)
     pending = getattr(sc, "pending_refit", None)
-    if pending is not None:                                    # 重训当天：先用上一期模型决策，下完单再训练新模型
+    if pending is not None and res['status'] == 'ok':           # Training does not hold account_lock.
         log(f"决策用的是上一期模型；现在训练重训时点 {pending:%Y-%m-%d} 的新模型，明天起用", paths)
         from xs_features import build_panel
         p = build_panel(m)
@@ -758,7 +905,8 @@ def setup_live(state, acct, a, paths: Paths, prev_capital=None) -> None:
         log(f"注意：账户保证金 {acct.account_equity:.2f} USDT 少于 --capital {a.capital}，下单按账户实际资金算", paths)
 
 
-def cmd_on(a, paths: Paths, **kw) -> dict:
+@account_command
+def activate(a, paths: Paths, **kw) -> dict:
     state = load_state(paths)
     if a.mode == "live" and not a.dry_run and a.confirm != CONFIRM_WORD:
         raise SystemExit(f"实盘会真的在币安下单，确认的话加 --confirm {CONFIRM_WORD}（或先用 --dry-run 看看会下哪些单）")
@@ -769,7 +917,7 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
         raise SystemExit(f"现在以 {state['mode']} / {on_preset} 在线；先 off 再换成 {a.mode} / {a.preset}")
     if state["status"] == "on":
         log(f"已经在线（{a.mode} / {a.preset}）", paths)
-    elif state["status"] == "killed":
+    elif state["status"] in ("killed", "liquidating"):
         raise SystemExit("熔断中：先 python nn_ew_live.py reset-kill-switch")
     else:
         prev_capital = state.get("capital") if state.get("mode") == "live" else None
@@ -778,7 +926,8 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
                          equity_pre_cost=None, last_decision_time=None, last_decision_bar_time=None)
         state.update(mode=a.mode, testnet=a.testnet, capital=a.capital,
                      config={**CONFIG, 'preset': a.preset, 'weights': PRESETS[a.preset]},
-                     started_at=datetime.now(timezone.utc).isoformat(), stopped_at=None)
+                     started_at=datetime.now(timezone.utc).isoformat(), stopped_at=None,
+                     control_epoch=int(state.get('control_epoch') or 0) + 1)
         state["peak_equity"] = state.get("equity")             # 上线时峰值从当前权益起算
         if a.mode == "live":
             acct = kw.get('account') or make_account(state, a.dry_run)
@@ -787,22 +936,36 @@ def cmd_on(a, paths: Paths, **kw) -> dict:
         if a.mode == "live" and a.dry_run:
             log("实盘演练（--dry-run）：只读账户、算订单，不下单，也不改状态", paths)
             st = dict(state, status="on", last_decision_time=None, prev_target={})
-            m = kw.get('market') or build_market(Path(a.data_dir), allow_gaps=a.allow_gaps)
-            tmp = Paths(paths.root / "dry_run")
-            acct.state = st
-            return decide(st, m, tmp, a.workers, account=acct, scorer=kw.get('scorer'))
+            acct.state, acct.dry_run = st, True
+            return {'status': 'dry_run_ready', 'state': st, 'account': acct}
         state["status"] = "on"
         save_state(state, paths)
         ledger(paths, "on", state)
         log(f"上线：{'实盘' if a.mode == 'live' else '模拟盘'}" + (f"，资金上限 {a.capital} USDT" if a.capital else ""),
             paths)
-    if a.no_run:
-        return {"status": "on"}
-    return cmd_run(a, paths, **kw)
+    return {"status": "on"}
+
+
+def cmd_on(a, paths: Paths, **kw) -> dict:
+    ready = activate(a, paths, **kw)
+    if ready['status'] == 'dry_run_ready':
+        m = kw.get('market') or build_market(Path(a.data_dir), allow_gaps=a.allow_gaps)
+        return decide(ready['state'], m, Paths(paths.root / 'dry_run'), a.workers,
+                      account=ready['account'], scorer=kw.get('scorer'))
+    return ready if a.no_run else cmd_run(a, paths, **kw)
 
 
 def cmd_off(a, paths: Paths, market=None, account=None) -> dict:
+    if getattr(a, 'dry_run', False):
+        return stop_account(a, paths, market, account)
+    with account_lock(paths):
+        return stop_account(a, paths, market, account)
+
+
+def stop_account(a, paths: Paths, market=None, account=None) -> dict:
     state = load_state(paths)
+    if state['status'] in ('liquidating', 'killed') and a.keep:
+        raise SystemExit('清仓尚未确认，不能用 off --keep 取消；继续 run 或 risk-check')
     if state["status"] == "off":
         log("已经是下线状态", paths)
         return {"status": "off"}
@@ -817,6 +980,16 @@ def cmd_off(a, paths: Paths, market=None, account=None) -> dict:
         acct.dry_run = True
         log("实盘下线演练（--dry-run）：只算平仓单，不下单，也不改状态", paths)
         return decide(st, m, Paths(paths.root / "dry_run"), a.workers, account=acct, flatten=True, reason="off")
+    state['control_epoch'] = int(state.get('control_epoch') or 0) + 1
+    save_state(state, paths)
+    if state.get('mode') == 'live' and not a.keep:
+        acct = account or make_account(state)
+        acct.state = state
+        if acct.universe is None:
+            from download import SYMBOLS
+            acct.universe = set(SYMBOLS)
+        destination = state.get('liquidation_destination', 'killed') if state['status'] in ('liquidating', 'killed') else 'off'
+        return continue_liquidation(state, paths, acct, destination)
     res = {"status": "off"}
     has_pos = any(abs(v) > 1e-10 for v in (state.get("positions") or {}).values()) or state.get("mode") == "live"
     if not a.keep and has_pos:
@@ -831,12 +1004,23 @@ def cmd_off(a, paths: Paths, market=None, account=None) -> dict:
     return {**res, "status": "off"}
 
 
-def cmd_reset(a, paths: Paths) -> dict:
+@account_command
+def cmd_reset(a, paths: Paths, account=None) -> dict:
     state = load_state(paths)
+    if getattr(a, 'dry_run', False):
+        return {'status': state['status'], 'dry_run': True}
+    if state['status'] == 'liquidating':
+        raise SystemExit('仍在清仓，确认零持仓前不能复位')
     if state["status"] != "killed":
         log("没有处在熔断状态", paths)
         return {"status": state["status"]}
-    state.update(status="on", peak_equity=state.get("equity"))
+    if state.get('mode') == 'live':
+        # Also covers old killed states which used to hide remaining inventory.
+        guard = intraday_check(state, paths, account)
+        if guard['status'] != 'killed' or state.get('risk_error') or state.get('live_qty'):
+            raise SystemExit('账户未确认空仓，不能复位')
+    state.update(status="on", peak_equity=state.get("equity"),
+                 control_epoch=int(state.get('control_epoch') or 0) + 1)
     save_state(state, paths)
     ledger(paths, "reset_kill_switch", state)
     log("熔断已复位，下一个决策点重新建仓", paths)
@@ -852,7 +1036,7 @@ def cmd_status(a, paths: Paths) -> dict:
     state = load_state(paths)
     eq, pk = float(state.get("equity") or 1), float(state.get("peak_equity") or 1)
     pos = pd.Series(state.get("positions") or {}, dtype=float).sort_values()
-    name = {"on": "在线", "off": "已下线", "killed": "熔断中"}[state["status"]]
+    name = {"on": "在线", "off": "已下线", "killed": "熔断中", "liquidating": "清仓未完成"}[state["status"]]
     print(f"状态：{name}（{'实盘' if state['mode'] == 'live' else '模拟盘'}，"
           f"权重 {(state.get('config') or {}).get('preset', 'tft2')}"
           f"{'，测试网' if state.get('testnet') else ''}）  上线于 {state.get('started_at')}")
@@ -861,6 +1045,7 @@ def cmd_status(a, paths: Paths) -> dict:
     if state["mode"] == "live":
         print(f"实盘资金 {state.get('capital')} USDT（权益单位 USDT），上线以来已实现盈亏 + 资金费 + 手续费 "
               f"{float(state.get('live_pnl') or 0):+.2f}；告警见 {paths.root / 'alerts.log'}")
+        print(f"交易所最近确认数量：{state.get('live_qty')}；风控查询异常：{state.get('risk_error')}")
     print(f"持仓 {len(pos)} 个币，总杠杆 {pos.abs().sum():.2f}，净敞口 {pos.sum():+.2f}")
     if len(pos):
         print(pd.concat([pos.head(5), pos.tail(5)]).drop_duplicates().round(4).to_string())
@@ -913,7 +1098,7 @@ def cmd_report(a, paths: Paths) -> Optional[Path]:
 
 def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["on", "off", "run", "status", "reset-kill-switch", "train", "report",
+    ap.add_argument("cmd", choices=["on", "off", "run", "risk-check", "status", "reset-kill-switch", "train", "report",
                                     "health"])
     ap.add_argument("--mode", choices=["paper", "live"], default="paper")
     ap.add_argument("--preset", choices=list(PRESETS), default="tft2", help="组合权重：tft2（TFT 2 倍，默认）或 ew（纯等权）")
@@ -937,7 +1122,7 @@ def main(argv=None):
     a = parser().parse_args(argv)
     paths = Paths(Path(a.out))
     fn = {"on": cmd_on, "off": cmd_off, "run": cmd_run, "status": cmd_status, "reset-kill-switch": cmd_reset,
-          "train": cmd_train, "report": cmd_report, "health": cmd_health}[a.cmd]
+          "train": cmd_train, "report": cmd_report, "risk-check": cmd_risk, "health": cmd_health}[a.cmd]
     if a.cmd == "health":
         h = fn(a, paths)
         if h["level"] == "error":
@@ -945,18 +1130,32 @@ def main(argv=None):
         return h
     if a.cmd in ("status", "report"):
         return fn(a, paths)
+    try:
+        return dispatch(a, paths, fn)
+    except AccountBusy:
+        return {'status': 'account_busy'}
+
+
+def dispatch(a, paths, fn):
+    # Stop/reset/guard need only the short account lease, never the model pipeline.
+    if a.cmd in ('risk-check', 'off', 'reset-kill-switch'):
+        return fn(a, paths)
     import fcntl
     paths.root.mkdir(parents=True, exist_ok=True)
     with open(paths.root / ".lock", "w") as lock:
-        try:                                     # 训练可能要几个小时，期间 launchd 每小时的调用直接退出，不会叠着跑
+        try:                                     # Serialize data/model preparation, not account protection.
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             if a.cmd == "run":
-                print("上一次运行还没结束，这次跳过")
-                return {"status": "busy"}
+                checked = cmd_risk(a, paths)
+                if checked['status'] in ('liquidating', 'killed', 'risk_error'):
+                    return checked
+                return {'status': 'busy', 'account_guard': checked['status']}
             raise SystemExit("另一个 nn_ew_live 进程正在运行（可能在训练模型），等它结束再试")
         try:
             return fn(a, paths)
+        except AccountBusy:
+            raise
         except (SystemExit, Exception) as e:
             # on / run 在线时被拦下（例如数据缺口没补）不能只打一行字就退出：后台跑时没人看得到
             msg = e.code if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"

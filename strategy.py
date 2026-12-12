@@ -121,7 +121,8 @@ class CrossSectionalMLPStrategy:
 
         return predictions
 
-    def backtest(self, data: Dict[str, pd.DataFrame], train_end_date=None) -> Dict:
+    def backtest(self, data: Dict[str, pd.DataFrame], train_end_date=None,
+                 retain_rank=None, no_trade_band=0.0) -> Dict:
         """训练 + 样本外回测"""
         self.train(data, train_end_date)
 
@@ -129,7 +130,7 @@ class CrossSectionalMLPStrategy:
         predictions = self.predict_all(data)
 
         print("\n运行回测（样本外）..." if train_end_date is not None else "\n运行回测...")
-        backtester = Backtester()
+        backtester = Backtester(retain_rank=retain_rank, no_trade_band=no_trade_band)
         result = backtester.run(data, predictions, start=train_end_date)
 
         return {
@@ -144,6 +145,8 @@ def main():
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', choices=['mlp', 'attention'], default='mlp', help='预测模型（默认 mlp）')
+    ap.add_argument('--retain-rank', type=int, default=None, help='已有持仓允许保留的排名（如 8）')
+    ap.add_argument('--no-trade-band', type=float, default=0.0, help='不调仓区间，权益占比（如 0.005）')
     args = ap.parse_args()
     np.random.seed(42)          # 固定随机种子：模型初始化与训练批次顺序可复现
     torch.manual_seed(42)
@@ -172,7 +175,8 @@ def main():
     strategy = CrossSectionalMLPStrategy(model_type=args.model)
 
     print("\n[5/5] 回测...")
-    backtest_result = strategy.backtest(data, train_end_date=train_end_date)
+    backtest_result = strategy.backtest(data, train_end_date=train_end_date,
+                                      retain_rank=args.retain_rank, no_trade_band=args.no_trade_band)
 
     result = backtest_result['result']
     metrics = result.metrics
@@ -196,6 +200,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     result.equity_curve.to_csv(out_dir / "equity_curve.csv")
     result.positions_history.to_csv(out_dir / "positions_history.csv", index=False)
+    result.funding_history.to_csv(out_dir / "funding_history.csv", index=False)
 
     trades_df = pd.DataFrame(result.trades)
     if not trades_df.empty:

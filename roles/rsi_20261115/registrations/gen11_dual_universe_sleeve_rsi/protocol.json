@@ -1,0 +1,20 @@
+{
+  "gen_id": "gen11_dual_universe_sleeve_rsi",
+  "gen_num": 11,
+  "hypothesis": "Match each sleeve to its economically native universe: keep w16 neural sleeve strictly on 16 Tier-1 majors while expanding structured_carry_momentum to all causally liquid perps in the 60-coin pool ($20M/$50M, survivorship-free, 9bps non-T1 slippage) to shatter the 2.0+ true dollar-neutral barrier and eliminate single-coin concentration.",
+  "spec": {
+    "neural_universe": "16 Tier-1 majors (w16 multiscale 2:1 EMA 0.45/0.25)",
+    "factor_universe": "60-coin liquid Binance perp pool (structured_carry_momentum, survivorship-free delist liq)",
+    "non_tier1_slippage": 0.0009,
+    "zero_extra_models": true,
+    "zero_random_seeds": true,
+    "modes": [
+      "du_20m_dn_conv_gate",
+      "du_20m_dn_no_reinflate",
+      "du_20m_dual_ma_no_reinflate",
+      "du_50m_cont_conv_gate"
+    ]
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

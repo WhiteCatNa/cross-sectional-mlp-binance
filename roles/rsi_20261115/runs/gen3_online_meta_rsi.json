@@ -1,0 +1,75 @@
+{
+  "static4": {
+    "neural_1x_sharpe": 1.241,
+    "neural_1x_ret": 0.1894,
+    "neural_1x_mdd": -0.0486,
+    "neural_2x_sharpe": 1.1008,
+    "neural_1x_subwindows": {
+      "2024": 1.2097,
+      "2025_JanAug": 1.7762,
+      "2025Sep_2026Aug": 0.9482
+    },
+    "exec_vhl15_1x_sharpe": 2.037,
+    "exec_vhl15_2x_sharpe": 1.8391,
+    "exec_vhl15_min_sub": 1.7105,
+    "exec_1x_sharpe": 1.9403,
+    "exec_1x_ret": 0.3303,
+    "exec_1x_mdd": -0.0456,
+    "exec_2x_sharpe": 1.7574,
+    "exec_ms_2025Sep_2026Aug": 1.7682,
+    "bootstrap_p_vs_w16": 0.891,
+    "delta_sharpe_vs_w16": -0.4226,
+    "bootstrap_p_vs_iter8": 0.9595
+  },
+  "online_meta": {
+    "neural_1x_sharpe": 1.2566,
+    "neural_1x_ret": 0.1925,
+    "neural_1x_mdd": -0.0462,
+    "neural_2x_sharpe": 1.1002,
+    "neural_1x_subwindows": {
+      "2024": 1.1227,
+      "2025_JanAug": 1.5466,
+      "2025Sep_2026Aug": 1.234
+    },
+    "exec_vhl15_1x_sharpe": 1.9357,
+    "exec_vhl15_2x_sharpe": 1.7151,
+    "exec_vhl15_min_sub": 1.671,
+    "exec_1x_sharpe": 1.8619,
+    "exec_1x_ret": 0.2762,
+    "exec_1x_mdd": -0.0508,
+    "exec_2x_sharpe": 1.6495,
+    "exec_ms_2025Sep_2026Aug": 1.702,
+    "bootstrap_p_vs_w16": 0.89,
+    "delta_sharpe_vs_w16": -0.4072,
+    "bootstrap_p_vs_iter8": 0.988
+  },
+  "online_meta_plus_residual": {
+    "neural_1x_sharpe": 1.2845,
+    "neural_1x_ret": 0.1963,
+    "neural_1x_mdd": -0.0521,
+    "neural_2x_sharpe": 1.1276,
+    "neural_1x_subwindows": {
+      "2024": 1.1247,
+      "2025_JanAug": 1.0126,
+      "2025Sep_2026Aug": 1.6988
+    },
+    "exec_vhl15_1x_sharpe": 1.6677,
+    "exec_vhl15_2x_sharpe": 1.4454,
+    "exec_vhl15_min_sub": 1.3043,
+    "exec_1x_sharpe": 1.6856,
+    "exec_1x_ret": 0.2439,
+    "exec_1x_mdd": -0.0644,
+    "exec_2x_sharpe": 1.4699,
+    "exec_ms_2025Sep_2026Aug": 1.9669,
+    "bootstrap_p_vs_w16": 0.858,
+    "delta_sharpe_vs_w16": -0.3794,
+    "bootstrap_p_vs_iter8": 0.991
+  },
+  "mean_meta_weights_M": {
+    "w16": 0.4232,
+    "itrans": 0.2504,
+    "mlp": 0.1604,
+    "ctx24": 0.166
+  },
+  "decision": "DISCARD"
+}

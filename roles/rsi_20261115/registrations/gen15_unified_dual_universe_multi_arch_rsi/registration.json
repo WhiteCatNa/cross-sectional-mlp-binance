@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-21T22:35:40.585955+08:00",
+  "gen_id": "gen15_unified_dual_universe_multi_arch_rsi",
+  "protocol_sha256": "2497d3d2f8f445231565c4967d61e1e330253f9df0627b05a7a06b899125ccf2",
+  "code_sha256": {
+    "__init__.py": "e9d0a221848d9f9c9beadb528dc4378a32ca360dab45699957b79c959735a127",
+    "causal_data.py": "bf1bfbdf83ec902321e5415dcf7b4a60f414ff2aea1813bc2dfa72c295495ad6",
+    "diagnostics.py": "6cb072923020e85f174ba4a9f0df2d7ddebb00fdeedf56650d067cdc184d5b00",
+    "knowledge_base.py": "7d53ba2ce0af92fb3daaa4d8d42452a453171879da87534e23d31eb4e4c1556c",
+    "registry.py": "1daa3482bf3ad2527d370c04f270e5a5ea2df034f67e1b968737a6bab320ecc5",
+    "evaluators.py": "cbca173c35b322718bbc0ef89acb7af7da9c6a366ae7e18c7558b3275e042f23",
+    "models_rsi.py": "685136adb7394b3c220ac50a34aba02343c1b4b097c7b1ef03b8e7834974b294",
+    "rsi_loop.py": "ba7a4a352905ef0ae973fb2895c4d4ce00bd117cfbceba8533fd7ad4f5f5eefe",
+    "test_rsi.py": "11cf4b9d4cb579c2d94ae3157468929c437205013ea7a020bd69efda89704c11"
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3"
+}

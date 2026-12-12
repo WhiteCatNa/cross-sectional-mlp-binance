@@ -1,0 +1,121 @@
+{
+  "train_seconds": 503.68,
+  "smooth_itrans_solo": {
+    "neural_1x_sharpe": 1.0201,
+    "neural_1x_ret": 0.1364,
+    "neural_1x_mdd": -0.0583,
+    "neural_2x_sharpe": 0.8293,
+    "neural_1x_subwindows": {
+      "2024": 0.4899,
+      "2025_JanAug": 1.2145,
+      "2025Sep_2026Aug": 1.2622
+    },
+    "exec_vhl15_1x_sharpe": 1.3625,
+    "exec_vhl15_2x_sharpe": 1.0774,
+    "exec_vhl15_min_sub": 0.3467,
+    "exec_1x_sharpe": 1.5335,
+    "exec_1x_ret": 0.2365,
+    "exec_1x_mdd": -0.0536,
+    "exec_2x_sharpe": 1.288,
+    "exec_ms_2025Sep_2026Aug": 2.2726,
+    "bootstrap_p_vs_w16": 0.8815,
+    "delta_sharpe_vs_w16": -0.6515,
+    "bootstrap_p_vs_iter8": 0.96
+  },
+  "w16_smooth_blend": {
+    "neural_1x_sharpe": 1.4152,
+    "neural_1x_ret": 0.2304,
+    "neural_1x_mdd": -0.0423,
+    "neural_2x_sharpe": 1.2819,
+    "neural_1x_subwindows": {
+      "2024": 1.2212,
+      "2025_JanAug": 2.0761,
+      "2025Sep_2026Aug": 1.2293
+    },
+    "exec_vhl15_1x_sharpe": 1.9362,
+    "exec_vhl15_2x_sharpe": 1.7099,
+    "exec_vhl15_min_sub": 1.5411,
+    "exec_1x_sharpe": 1.9084,
+    "exec_1x_ret": 0.3157,
+    "exec_1x_mdd": -0.0324,
+    "exec_2x_sharpe": 1.6968,
+    "exec_ms_2025Sep_2026Aug": 1.5496,
+    "bootstrap_p_vs_w16": 0.7605,
+    "delta_sharpe_vs_w16": -0.2753,
+    "bootstrap_p_vs_iter8": 0.951
+  },
+  "smooth_itrans_signal": {
+    "name": "gen4_smooth_itrans",
+    "regimes": {
+      "M_all": {
+        "days": 974,
+        "ic60_7d": 0.11826616434375009,
+        "ic16_7d": 0.1233580256756849,
+        "ir16_7d": 6.895514069900889,
+        "ic16_1d": 0.060020524786862976,
+        "ir16_1d": 3.152840952635568,
+        "autocorr_exec": 0.9940029078554792,
+        "zscore_net_sharpe": 0.2818124915130484,
+        "top3_net_sharpe": 0.0837072327785415,
+        "tail_gap": 0.19810525873450688,
+        "zscore_turnover": 0.08727100190070494,
+        "top3_turnover": 0.1163586584531143,
+        "corr_with_ref_exec": 0.565355906236161,
+        "resid_ir_1d_vs_ref": 1.844879713651844,
+        "resid_ir_7d_vs_ref": 3.4655126967473735
+      },
+      "2024": {
+        "days": 366,
+        "ic60_7d": 0.11113375983168126,
+        "ic16_7d": 0.08088398663374555,
+        "ir16_7d": 4.927783566646363,
+        "ic16_1d": 0.051021322778796264,
+        "ir16_1d": 2.932451900921333,
+        "autocorr_exec": 0.9952204139559476,
+        "zscore_net_sharpe": -0.17880672377172319,
+        "top3_net_sharpe": -0.5769177198833735,
+        "tail_gap": 0.3981109961116503,
+        "zscore_turnover": 0.07808976805747124,
+        "top3_turnover": 0.12021857923497267,
+        "corr_with_ref_exec": 0.5321841098143656,
+        "resid_ir_1d_vs_ref": 1.5818524864043073,
+        "resid_ir_7d_vs_ref": 2.239680704729918
+      },
+      "2025_JanAug": {
+        "days": 243,
+        "ic60_7d": 0.09279914331703462,
+        "ic16_7d": 0.09293322267178475,
+        "ir16_7d": 5.197241998826891,
+        "ic16_1d": 0.03317858007400491,
+        "ir16_1d": 1.7227842504916846,
+        "autocorr_exec": 0.9940305986198219,
+        "zscore_net_sharpe": -0.8259356487320831,
+        "top3_net_sharpe": -1.0074594427139272,
+        "tail_gap": 0.18152379398184404,
+        "zscore_turnover": 0.08893315072131915,
+        "top3_turnover": 0.13031550068587106,
+        "corr_with_ref_exec": 0.4069653987796451,
+        "resid_ir_1d_vs_ref": 0.7478421879921586,
+        "resid_ir_7d_vs_ref": 2.9677331974053516
+      },
+      "2025Sep_2026Aug": {
+        "days": 365,
+        "ic60_7d": 0.1428442262457307,
+        "ic16_7d": 0.18743267768489585,
+        "ir16_7d": 9.937854137791112,
+        "ic16_1d": 0.08698838330383256,
+        "ir16_1d": 4.26899475878315,
+        "autocorr_exec": 0.9933130997757539,
+        "zscore_net_sharpe": 1.900293245605883,
+        "top3_net_sharpe": 1.9843280653022626,
+        "tail_gap": -0.0840348196963796,
+        "zscore_turnover": 0.0989352379022842,
+        "top3_turnover": 0.10593607305936073,
+        "corr_with_ref_exec": 0.704067607064409,
+        "resid_ir_1d_vs_ref": 2.847610307045894,
+        "resid_ir_7d_vs_ref": 4.998720134074033
+      }
+    }
+  },
+  "decision": "DISCARD"
+}

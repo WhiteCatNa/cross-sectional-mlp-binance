@@ -533,6 +533,19 @@ python stec_topk.py        # 约 3 分钟，结果在 results/stec_topk/
 
 ## 🔄 横截面 + MLP / 注意力（存档，`strategy.py`）
 
+本地执行口径更新（2026-11-07）：`Backtester` 现在在信号 K 线收盘后的下一根开盘成交，
+止损同样延迟至下一根开盘。资金费使用原始毫秒结算时间；精确开盘时刻先结算旧仓，再执行订单，
+开盘后的结算由新仓承担。由于本地数据没有逐次结算标记价，资金费名义价值用该 K 线开盘价近似。
+缺失资金费文件或评估期缺 K 线会报错，不再静默按零资金费或跳过缺口。
+下方历史 MLP/注意力指标属于旧收盘成交、未结算资金费的口径，不能与新结果直接比较。
+
+可选低换手策略：`python strategy.py --retain-rank 8 --no-trade-band 0.005`。
+进入排名仍为每侧前 5；已有持仓方向不变且仍在每侧前 8 时优先保留，每侧数量仍最多 5。
+同方向权重变化小于权益的 0.5 个百分点时不调仓，退出、反手和风险上限优先。
+固定参数的配对对照与复跑说明见 [scripts/README.mlp-comparison.md](scripts/README.mlp-comparison.md)。
+后续本地信号筛选及与当前低换手 MLP 的对照见 [scripts/README.signal-screen.md](scripts/README.signal-screen.md)。
+固定低资金费/标准化动量及训练前三组合的后段对照见 [scripts/README.fixed-signals.md](scripts/README.fixed-signals.md)。
+
 用模型预测收益，结合横截面排名选币和动态仓位管理（16 币，`config.py` 的参数：单品种 15%、止损 3%）。随机种子已固定，结果可复现。回撤减仓规则（`DRAWDOWN_DELEVER`）默认关闭：它按历史最高点计算回撤、只在创新高时复位，样本外 87% 的时间把仓位压到 20%。
 
 ```bash
