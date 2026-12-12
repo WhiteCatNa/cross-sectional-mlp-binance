@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import os
 import time
 import warnings
 from pathlib import Path
@@ -14,7 +15,7 @@ import torch.nn as nn
 import torch.nn.functional as F_
 
 from roles.rsi_20261115 import REFITS, SEEDS
-from roles.rsi_20261115.causal_data import refit_split_rows
+from roles.rsi_20261115.causal_data import atomic_json_write, refit_split_rows
 from tft_ablation_models import BATCH_DAYS, COST_RATE, GRAD_CLIP, PATIENCE, _blocks, _daily_adjacency, _horizon_weights
 from xs_models import daily_rank_ic, ensemble_scores, listnet_loss, portfolio_weights, xs_bins
 from xs_seq import HORIZON, sequences
@@ -24,8 +25,19 @@ NEG = -1e9
 
 
 # ---------------------------------------------------------------- Helpers
-def _select_device(preferred: str = 'mps') -> torch.device:
-    if preferred == 'mps' and torch.backends.mps.is_available():
+def _select_device(preferred: str = 'auto') -> torch.device:
+    pref = (preferred or 'auto').lower()
+    if pref in ('auto', 'cuda') and torch.cuda.is_available():
+        try:
+            free_bytes, _ = torch.cuda.mem_get_info()
+            if free_bytes >= 400 * 1024 * 1024:
+                a = torch.zeros((4, 4), device='cuda')
+                b = torch.ones((4, 4), device='cuda')
+                _ = float((a @ b).sum().item())
+                return torch.device('cuda')
+        except Exception:
+            pass
+    if pref in ('auto', 'mps') and torch.backends.mps.is_available():
         return torch.device('mps')
     return torch.device('cpu')
 
@@ -256,6 +268,388 @@ class CausalCrossTFT(nn.Module):
         return out.reshape(b, n, -1)
 
 
+# ---------------------------------------------------------------- SOTA 2024-2026 Architectures (Gen 12 Benchmark)
+class _BatchEnsembleLinear(nn.Module):
+    """Parameter-efficient BatchEnsemble linear layer (Gorishniy et al., TabM, ICLR 2025)."""
+
+    def __init__(self, d_in: int, d_out: int, k: int = 8):
+        super().__init__()
+        self.k = k
+        self.weight = nn.Parameter(torch.empty(d_out, d_in))
+        nn.init.kaiming_uniform_(self.weight, a=math.sqrt(5))
+        self.r = nn.Parameter(torch.ones(k, d_in) + 0.1 * torch.randn(k, d_in))
+        self.s = nn.Parameter(torch.ones(k, d_out) + 0.1 * torch.randn(k, d_out))
+        self.bias = nn.Parameter(torch.zeros(k, d_out))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, K, d_in]
+        h = x * self.r[None, None, :, :]
+        y = F_.linear(h, self.weight)
+        return y * self.s[None, None, :, :] + self.bias[None, None, :, :]
+
+
+class CrossSectionalTabM(nn.Module):
+    """TabM (ICLR 2025): Parameter-Efficient Multi-Head BatchEnsemble Tabular MLP.
+
+    Runs K=8 parallel rank-1 adapted sub-models inside one shared MLP backbone and averages
+    their predictions to slash seed variance & overfitting on low-SNR financial cross-sections.
+    """
+
+    def __init__(self, n_features: int, hidden: int = 48, k: int = 8, dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.k = k
+        self.in_norm = nn.LayerNorm(n_features)
+        self.fc1 = _BatchEnsembleLinear(n_features, hidden, k=k)
+        self.n1 = nn.LayerNorm(hidden)
+        self.fc2 = _BatchEnsembleLinear(hidden, hidden, k=k)
+        self.n2 = nn.LayerNorm(hidden)
+        self.drop = nn.Dropout(dropout)
+        self.head = _BatchEnsembleLinear(hidden, horizon, k=k)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, F], mask: [B, N]
+        x0 = self.in_norm(x).unsqueeze(2).expand(-1, -1, self.k, -1)  # [B, N, K, F]
+        h = self.drop(F_.gelu(self.n1(self.fc1(x0))))
+        h = h + self.drop(F_.gelu(self.n2(self.fc2(h))))
+        preds_k = self.head(h)  # [B, N, K, H]
+        return preds_k.mean(dim=2)
+
+
+class MarketGuidedMASTER(nn.Module):
+    """MASTER-Lite (Li et al., AAAI 2024): Market-Guided Stock Transformer.
+
+    1) Strictly causal Market-Guided Feature Gating: global cross-sectional mean & dispersion
+       vector m_t dynamically rescales input channels via temperature softmax gate g(m_t).
+    2) Intra-Asset Causal Temporal Attention Pooling over recent lookback steps.
+    3) Inter-Asset Cross-Sectional Multi-Head Attention capturing momentary cross-coin lead-lag.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, heads: int = 4, dropout: float = 0.25,
+                 gate_temp: float = 2.0, horizon: int = HORIZON):
+        super().__init__()
+        self.n_channels = n_channels
+        self.gate_temp = float(gate_temp)
+        self.mkt_gate = nn.Sequential(
+            nn.Linear(2 * n_channels, n_channels),
+            nn.GELU(),
+            nn.Linear(n_channels, n_channels),
+        )
+        self.in_proj = nn.Sequential(
+            nn.LayerNorm(n_channels),
+            nn.Linear(n_channels, d_model),
+            nn.GELU(),
+        )
+        # Intra-asset causal temporal attention (last step queries past window)
+        self.t_norm = nn.LayerNorm(d_model)
+        self.t_q = nn.Linear(d_model, d_model)
+        self.t_kv = nn.Linear(d_model, 2 * d_model)
+        self.t_proj = nn.Linear(d_model, d_model)
+        self.t_drop = nn.Dropout(dropout)
+        # Inter-asset cross-sectional attention
+        self.inter_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.out_norm = nn.LayerNorm(d_model)
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        x_last = x[:, :, -1, :]
+        mf = mask.float().unsqueeze(-1)  # [B, N, 1]
+        denom = mf.sum(dim=1, keepdim=True).clamp(min=1.0)
+        mu = (x_last * mf).sum(dim=1, keepdim=True) / denom
+        var = (((x_last - mu) ** 2) * mf).sum(dim=1, keepdim=True) / denom
+        sd = torch.sqrt(var.clamp(min=1e-8))
+        m_vec = torch.cat([mu.squeeze(1), sd.squeeze(1)], dim=-1)  # [B, 2C]
+        # MASTER Market-Guided Feature Gate: sum(g) == C, mean(g) == 1.0
+        g = c * torch.softmax(self.mkt_gate(m_vec) / self.gate_temp, dim=-1)  # [B, C]
+        xg = x * g[:, None, None, :]
+
+        # Intra-asset temporal encoding
+        h_seq = self.in_proj(xg)  # [B, N, L, D]
+        h_n = self.t_norm(h_seq)
+        q = self.t_q(h_n[:, :, -1:, :])  # [B, N, 1, D]
+        kv = self.t_kv(h_n).chunk(2, dim=-1)
+        k_t, v_t = kv[0], kv[1]
+        logits = (q @ k_t.transpose(-1, -2)) / math.sqrt(h_seq.shape[-1])  # [B, N, 1, L]
+        w_t = self.t_drop(torch.softmax(logits, dim=-1))
+        h_intra = h_seq[:, :, -1, :] + self.t_drop(self.t_proj((w_t @ v_t).squeeze(2)))  # [B, N, D]
+
+        # Inter-asset cross-sectional attention
+        h_inter = self.inter_attn(h_intra, mask)
+        return self.head(self.out_norm(h_inter))
+
+
+class CausalTimeMixer(nn.Module):
+    """TimeMixer-Lite (Wang et al., ICLR 2024): Past-Decomposable Multi-Scale Mixing (PDM + FMM).
+
+    Pure O(L) MLP/Linear multi-scale trend/seasonal decomposition across 3 causal temporal scales
+    (fine 21d, medium 21d/3=7, coarse 63d/9=7) with bottom-up seasonal & top-down trend mixing.
+    """
+
+    def __init__(self, n_channels: int, seq_len: int = 63, d_model: int = 32, dropout: float = 0.25,
+                 horizon: int = HORIZON):
+        super().__init__()
+        self.seq_len = seq_len
+        self.n_channels = n_channels
+        # Scale lengths: s0 (last 21d), s1 (63d pooled by 3 -> 21), s2 (63d pooled by 9 -> 7)
+        self.l0 = min(21, seq_len)
+        self.l1 = max(1, seq_len // 3)
+        self.l2 = max(1, seq_len // 9)
+        self.in_norm = nn.LayerNorm(n_channels)
+        # Channel projections per scale
+        self.proj0 = nn.Linear(n_channels, d_model)
+        self.proj1 = nn.Linear(n_channels, d_model)
+        self.proj2 = nn.Linear(n_channels, d_model)
+        # Bottom-up seasonal mixing (s0->s1, s1->s2) & Top-down trend mixing (s2->s1, s1->s0)
+        self.s0_to_s1 = nn.Linear(self.l0, self.l1)
+        self.s1_to_s2 = nn.Linear(self.l1, self.l2)
+        self.t2_to_t1 = nn.Linear(self.l2, self.l1)
+        self.t1_to_t0 = nn.Linear(self.l1, self.l0)
+        # Future-Multipredictor-Mixing (FMM) heads per scale
+        self.fmm0 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.fmm1 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.fmm2 = nn.Sequential(nn.LayerNorm(d_model), nn.Dropout(dropout), nn.Linear(d_model, horizon))
+        self.tpool0 = nn.Linear(self.l0, 1)
+        self.tpool1 = nn.Linear(self.l1, 1)
+        self.tpool2 = nn.Linear(self.l2, 1)
+
+    @staticmethod
+    def _causal_decomp(z: torch.Tensor, k: int = 5) -> tuple[torch.Tensor, torch.Tensor]:
+        # z: [BN, D, L] -> strictly left-padded causal moving average (zero future leakage!)
+        if z.shape[-1] < 2:
+            return z, torch.zeros_like(z)
+        k_eff = min(k, z.shape[-1])
+        z_pad = F_.pad(z, (k_eff - 1, 0), mode='replicate')
+        trend = F_.avg_pool1d(z_pad, kernel_size=k_eff, stride=1)
+        return trend, z - trend
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C]
+        b, n, seq_l, c = x.shape
+        xn = self.in_norm(x).reshape(b * n, seq_l, c)
+        # Build 3 causal scales aligned at the right end (most recent bar)
+        x0 = xn[:, -self.l0:, :]  # [BN, L0, C]
+        x_t = xn.transpose(1, 2)  # [BN, C, L]
+        x1 = F_.avg_pool1d(x_t[:, :, -self.l1 * 3:], kernel_size=3, stride=3).transpose(1, 2)
+        x2 = F_.avg_pool1d(x_t[:, :, -self.l2 * 9:], kernel_size=9, stride=9).transpose(1, 2)
+
+        h0 = self.proj0(x0).transpose(1, 2)  # [BN, D, L0]
+        h1 = self.proj1(x1).transpose(1, 2)  # [BN, D, L1]
+        h2 = self.proj2(x2).transpose(1, 2)  # [BN, D, L2]
+
+        t0, s0 = self._causal_decomp(h0, k=5)
+        t1, s1 = self._causal_decomp(h1, k=5)
+        t2, s2 = self._causal_decomp(h2, k=3)
+
+        # Bottom-up seasonal mixing
+        s1_m = s1 + F_.gelu(self.s0_to_s1(s0))
+        s2_m = s2 + F_.gelu(self.s1_to_s2(s1_m))
+        # Top-down trend mixing
+        t1_m = t1 + F_.gelu(self.t2_to_t1(t2))
+        t0_m = t0 + F_.gelu(self.t1_to_t0(t1_m))
+
+        y0 = self.fmm0(self.tpool0(t0_m + s0).squeeze(-1))
+        y1 = self.fmm1(self.tpool1(t1_m + s1_m).squeeze(-1))
+        y2 = self.fmm2(self.tpool2(t2 + s2_m).squeeze(-1))
+        return ((y0 + y1 + y2) / 3.0).reshape(b, n, -1)
+
+
+class CausalCrossTimeMixer(nn.Module):
+    """Gen 19 GPU Architecture: Multi-Scale Causal TimeMixer + Zero-Init Cross-Asset Attention.
+
+    Combines TimeMixer's low-turnover 3-scale PDM decomposition (21d / 63d:3 / 63d:9) with a
+    zero-initialized residual CrossCoinAttnBlock so optimization starts strictly from the strong
+    TimeMixer anchor and adds cross-sectional relative-value interactions only when justified.
+    Strictly causal along time (left-padded avg_pool1d) and permutation-equivariant across assets.
+    """
+
+    def __init__(self, n_channels: int, seq_len: int = 63, d_model: int = 32, heads: int = 4,
+                 dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.seq_len = seq_len
+        self.n_channels = n_channels
+        self.d_model = d_model
+        self.l0 = min(21, seq_len)
+        self.l1 = max(1, seq_len // 3)
+        self.l2 = max(1, seq_len // 9)
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.proj0 = nn.Linear(n_channels, d_model)
+        self.proj1 = nn.Linear(n_channels, d_model)
+        self.proj2 = nn.Linear(n_channels, d_model)
+        self.s0_to_s1 = nn.Linear(self.l0, self.l1)
+        self.s1_to_s2 = nn.Linear(self.l1, self.l2)
+        self.t2_to_t1 = nn.Linear(self.l2, self.l1)
+        self.t1_to_t0 = nn.Linear(self.l1, self.l0)
+        self.tpool0 = nn.Linear(self.l0, 1)
+        self.tpool1 = nn.Linear(self.l1, 1)
+        self.tpool2 = nn.Linear(self.l2, 1)
+        self.scale_gate = nn.Linear(d_model * 3, 3)
+        self.cross_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.cross_alpha = nn.Parameter(torch.zeros(1))
+        self.final_norm = nn.LayerNorm(d_model)
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(d_model, horizon))
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        xn = self.in_norm(x).reshape(b * n, seq_l, c)
+        x0 = xn[:, -self.l0:, :]
+        x_t = xn.transpose(1, 2)
+        x1 = F_.avg_pool1d(x_t[:, :, -self.l1 * 3:], kernel_size=3, stride=3).transpose(1, 2)
+        x2 = F_.avg_pool1d(x_t[:, :, -self.l2 * 9:], kernel_size=9, stride=9).transpose(1, 2)
+
+        h0 = self.proj0(x0).transpose(1, 2)
+        h1 = self.proj1(x1).transpose(1, 2)
+        h2 = self.proj2(x2).transpose(1, 2)
+
+        t0, s0 = CausalTimeMixer._causal_decomp(h0, k=5)
+        t1, s1 = CausalTimeMixer._causal_decomp(h1, k=5)
+        t2, s2 = CausalTimeMixer._causal_decomp(h2, k=3)
+
+        s1_m = s1 + F_.gelu(self.s0_to_s1(s0))
+        s2_m = s2 + F_.gelu(self.s1_to_s2(s1_m))
+        t1_m = t1 + F_.gelu(self.t2_to_t1(t2))
+        t0_m = t0 + F_.gelu(self.t1_to_t0(t1_m))
+
+        p0 = self.tpool0(t0_m + s0).squeeze(-1)  # [BN, D]
+        p1 = self.tpool1(t1_m + s1_m).squeeze(-1)
+        p2 = self.tpool2(t2 + s2_m).squeeze(-1)
+
+        w = torch.softmax(self.scale_gate(torch.cat([p0, p1, p2], dim=-1)), dim=-1)
+        h_asset = (w[:, 0:1] * p0 + w[:, 1:2] * p1 + w[:, 2:3] * p2).reshape(b, n, self.d_model)
+        cross_delta = self.cross_attn(h_asset, mask) - h_asset
+        h_final = self.final_norm(h_asset + torch.tanh(self.cross_alpha) * cross_delta)
+        return self.head(h_final)
+
+
+class CausalMambaStock(nn.Module):
+    """MambaStock / StockMamba-Lite (2024-2026 SOTA): Selective State-Space Model (S6) for Crypto Ranking.
+
+    Pure-PyTorch strictly causal input-dependent selective SSM scan:
+      Delta_t = softplus(W_dt u_t),  A = -exp(A_log)
+      h_t = exp(Delta_t * A) * h_{t-1} + Delta_t * B_t * u_t
+      y_t = sum_s(C_t * h_t) + D * u_t
+    Combined with depthwise causal Conv1d (k=4) and SiLU gating branch.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, d_state: int = 8, dropout: float = 0.25,
+                 horizon: int = HORIZON):
+        super().__init__()
+        self.d_model = d_model
+        self.d_state = d_state
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.in_proj = nn.Linear(n_channels, 2 * d_model)  # (u, z) gated branches
+        self.conv1d = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model)
+        self.dt_proj = nn.Linear(d_model, d_model)
+        self.B_proj = nn.Linear(d_model, d_state)
+        self.C_proj = nn.Linear(d_model, d_state)
+        # HiPPO-inspired log-spaced decay rates
+        a_init = torch.log(torch.arange(1, d_state + 1, dtype=torch.float32)).unsqueeze(0).expand(d_model, -1).clone()
+        self.A_log = nn.Parameter(a_init)
+        self.D_skip = nn.Parameter(torch.ones(d_model))
+        self.out_proj = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(d_model, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C]
+        b, n, seq_l, c = x.shape
+        bn = b * n
+        xn = self.in_norm(x).reshape(bn, seq_l, c)
+        uz = self.in_proj(xn)
+        u, z = uz.chunk(2, dim=-1)  # [BN, L, D]
+        # Strictly causal left-padded Conv1d
+        u_c = self.conv1d(F_.pad(u.transpose(1, 2), (3, 0))).transpose(1, 2)
+        u_c = F_.silu(u_c)
+
+        dt = F_.softplus(self.dt_proj(u_c)).clamp(min=1e-4, max=2.0)  # [BN, L, D]
+        B_t = self.B_proj(u_c)  # [BN, L, S]
+        C_t = self.C_proj(u_c)  # [BN, L, S]
+        A = -torch.exp(self.A_log).clamp(max=20.0)  # [D, S]
+
+        # Exact vectorized parallel S6 scan (mathematically identical to sequential recurrence, ~10x faster on CPU):
+        # h_{L-1} = sum_{t=0}^{L-1} exp(sum_{s=t+1}^{L-1} dt_s * A) * (dt_t * u_t * B_t)
+        log_a = dt.unsqueeze(-1) * A[None, None, :, :]  # [BN, L, D, S] <= 0
+        # Suffix cumulative sum strictly after t: suffix[t] = sum_{s=t+1}^{L-1} log_a[s]
+        rev_cs = torch.cumsum(torch.flip(log_a, dims=[1]), dim=1)
+        suffix_incl = torch.flip(rev_cs, dims=[1])
+        suffix_excl = suffix_incl - log_a  # [BN, L, D, S], strictly <= 0
+        decay_to_end = torch.exp(suffix_excl.clamp(min=-30.0))
+        inp = (dt * u_c).unsqueeze(-1) * B_t.unsqueeze(2)  # [BN, L, D, S]
+        h = (decay_to_end * inp).sum(dim=1)  # [BN, D, S]
+        # Read out final causal hidden state gated by SiLU(z_last)
+        y_last = (h * C_t[:, -1, :].unsqueeze(1)).sum(dim=-1) + self.D_skip * u_c[:, -1, :]
+        y_gated = y_last * F_.silu(z[:, -1, :])
+        out = self.out_proj(y_gated)
+        return self.head(out).reshape(b, n, -1)
+
+
+class CausalSmoothCrossMamba(nn.Module):
+    """Gen 13: Low-turnover Selective SSM (S6) + zero-initialized residual cross-asset attention.
+
+    Extends CausalMambaStock with multi-halflife causal EWMA channels (F24_sm72) and a
+    zero-initialized residual CrossCoinAttnBlock gated by tanh(cross_alpha), preserving
+    orthogonal SSM temporal dynamics while injecting cross-sectional ranking context.
+    """
+
+    def __init__(self, n_channels: int, d_model: int = 24, d_state: int = 8, heads: int = 4,
+                 dropout: float = 0.25, horizon: int = HORIZON):
+        super().__init__()
+        self.d_model = d_model
+        self.d_state = d_state
+        self.in_norm = nn.LayerNorm(n_channels)
+        self.in_proj = nn.Linear(n_channels, 2 * d_model)
+        self.conv1d = nn.Conv1d(d_model, d_model, kernel_size=4, groups=d_model)
+        self.dt_proj = nn.Linear(d_model, d_model)
+        self.B_proj = nn.Linear(d_model, d_state)
+        self.C_proj = nn.Linear(d_model, d_state)
+        a_init = torch.log(torch.arange(1, d_state + 1, dtype=torch.float32)).unsqueeze(0).expand(d_model, -1).clone()
+        self.A_log = nn.Parameter(a_init)
+        self.D_skip = nn.Parameter(torch.ones(d_model))
+        self.out_proj = nn.Sequential(
+            nn.Dropout(dropout),
+            nn.Linear(d_model, d_model),
+            nn.LayerNorm(d_model),
+        )
+        self.cross_attn = CrossCoinAttnBlock(d_model, heads=heads, dropout=dropout)
+        self.cross_alpha = nn.Parameter(torch.zeros(1))
+        self.final_norm = nn.LayerNorm(d_model)
+        self.head = nn.Linear(d_model, horizon)
+
+    def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+        # x: [B, N, L, C], mask: [B, N]
+        b, n, seq_l, c = x.shape
+        bn = b * n
+        xn = self.in_norm(x).reshape(bn, seq_l, c)
+        uz = self.in_proj(xn)
+        u, z = uz.chunk(2, dim=-1)
+        u_c = F_.silu(self.conv1d(F_.pad(u.transpose(1, 2), (3, 0))).transpose(1, 2))
+
+        dt = F_.softplus(self.dt_proj(u_c)).clamp(min=1e-4, max=2.0)
+        B_t = self.B_proj(u_c)
+        C_t = self.C_proj(u_c)
+        A = -torch.exp(self.A_log).clamp(max=20.0)
+
+        log_a = dt.unsqueeze(-1) * A[None, None, :, :]
+        rev_cs = torch.cumsum(torch.flip(log_a, dims=[1]), dim=1)
+        suffix_incl = torch.flip(rev_cs, dims=[1])
+        suffix_excl = suffix_incl - log_a
+        decay_to_end = torch.exp(suffix_excl.clamp(min=-30.0))
+        inp = (dt * u_c).unsqueeze(-1) * B_t.unsqueeze(2)
+        h = (decay_to_end * inp).sum(dim=1)
+
+        y_last = (h * C_t[:, -1, :].unsqueeze(1)).sum(dim=-1) + self.D_skip * u_c[:, -1, :]
+        y_gated = y_last * F_.silu(z[:, -1, :])
+        h_coin = self.out_proj(y_gated).reshape(b, n, self.d_model)
+
+        cross_delta = self.cross_attn(h_coin, mask) - h_coin
+        h_final = self.final_norm(h_coin + torch.tanh(self.cross_alpha) * cross_delta)
+        return self.head(h_final)
+
+
 # ---------------------------------------------------------------- Shared Chronological Grid Trainer
 def _prepare_grid_block(raw_grid_x: np.ndarray | None, seq_source_f: np.ndarray | None, seq_len: int,
                         mask: np.ndarray, yz: np.ndarray, targets: np.ndarray, context: int | None,
@@ -347,6 +741,13 @@ def causal_ewma_3d(arr: np.ndarray, halflife: float) -> np.ndarray:
 
 def _build_grid_inputs(cache: dict, is_sequence: bool, feature_key: str) -> tuple[np.ndarray | None, np.ndarray | None, int]:
     if is_sequence:
+        if feature_key == 'F24_sm72':
+            f24 = np.nan_to_num(np.asarray(cache['F24_v2'], dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+            seq_f = np.clip(
+                np.concatenate([f24, causal_ewma_3d(f24, 3.0), causal_ewma_3d(f24, 10.0)], axis=2),
+                -4.0, 4.0,
+            ).astype(np.float32)
+            return None, seq_f, seq_f.shape[2]
         seq_f = np.asarray(cache[feature_key], dtype=np.float32)
         return None, seq_f, seq_f.shape[2]
     if feature_key == 'X48':
@@ -367,11 +768,11 @@ def _build_grid_inputs(cache: dict, is_sequence: bool, feature_key: str) -> tupl
 def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, feature_key: str = 'F24_v2',
                            seq_len: int = 63, lr: float = 1e-3, weight_decay: float = 1e-3,
                            max_epochs: int = 35, rank_weight: float = 0.2, cost_weight: float = 100.0,
-                           horizon_gamma: float = 0.80, preferred_device: str = 'mps',
+                           horizon_gamma: float = 0.80, preferred_device: str = 'auto',
                            early_stop: str = 'loss', exec_loss_weight: float = 0.0,
                            smooth_weight: float = 0.0, save_dir: Path | None = None,
-                           verbose: bool = True) -> dict:
-    """Train all 18 (6 refits x 3 seeds) walk-forward jobs on cached causal arrays and return 3-seed paths."""
+                           force_retrain: bool = False, verbose: bool = True) -> dict:
+    """Train all 18 (6 refits x 3 seeds) walk-forward jobs with atomic per-job resume support."""
     device = _select_device(preferred_device)
     ts = cache['timestamps']
     mask = np.asarray(cache['mask'], dtype=bool)
@@ -395,63 +796,88 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
 
     for refit in REFITS:
         tr, va, pred = refit_split_rows(cache, refit)
-        tr_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
-                                       horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
-                   for t, c in _blocks(tr, adjacent, BATCH_DAYS)]
-        va_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
-                                       horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
-                   for t, c in _blocks(va, adjacent, BATCH_DAYS)]
+        tr_blks = None
+        va_blks = None
+        resumed_cnt = 0
         for s_idx, seed in enumerate(SEEDS):
-            torch.manual_seed(seed)
-            if device.type == 'mps':
-                torch.mps.manual_seed(seed)
-            rng = np.random.default_rng(seed)
-            model = model_factory(n_feat).to(device)
-            opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
-            sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max_epochs, eta_min=lr * 0.1)
-            best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), np.inf, 0, 0
-            epochs_ran = 0
-            for ep in range(1, max_epochs + 1):
-                epochs_ran = ep
-                model.train()
-                for idx_b in rng.permutation(len(tr_blks)):
-                    blk = tr_blks[idx_b]
-                    opt.zero_grad()
-                    loss, _, _, _ = _grid_block_loss(
-                        model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
-                        exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
-                    )
-                    loss.backward()
-                    nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP, error_if_nonfinite=True)
-                    opt.step()
-                sched.step()
+            ckpt_dir = (save_dir / refit / f'seed_{seed}') if save_dir is not None else None
+            ckpt_pt = (ckpt_dir / 'state_dict.pt') if ckpt_dir is not None else None
+            ckpt_done = (ckpt_dir / 'done.json') if ckpt_dir is not None else None
+
+            if (not force_retrain) and (ckpt_done is not None) and ckpt_done.is_file() and ckpt_pt.is_file():
+                model = model_factory(n_feat)
+                model.load_state_dict(torch.load(ckpt_pt, map_location='cpu', weights_only=True), strict=True)
                 model.eval()
-                tot = np.zeros(4)
-                days = 0
-                with torch.no_grad():
-                    for blk in va_blks:
-                        ls = _grid_block_loss(
+                job_meta = json.loads(ckpt_done.read_text(encoding='utf-8'))
+                resumed_cnt += 1
+            else:
+                if tr_blks is None:
+                    tr_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
+                                                   horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
+                               for t, c in _blocks(tr, adjacent, BATCH_DAYS)]
+                    va_blks = [_prepare_grid_block(grid_x, seq_f, seq_len, mask, yz, t, c,
+                                                   horizon_gamma=horizon_gamma, device=device, exec_mask=exec_mask)
+                               for t, c in _blocks(va, adjacent, BATCH_DAYS)]
+                torch.manual_seed(seed)
+                if device.type == 'cuda':
+                    torch.cuda.manual_seed_all(seed)
+                elif device.type == 'mps':
+                    torch.mps.manual_seed(seed)
+                rng = np.random.default_rng(seed)
+                model = model_factory(n_feat).to(device)
+                opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
+                sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max_epochs, eta_min=lr * 0.1)
+                best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), np.inf, 0, 0
+                epochs_ran = 0
+                for ep in range(1, max_epochs + 1):
+                    epochs_ran = ep
+                    model.train()
+                    for idx_b in rng.permutation(len(tr_blks)):
+                        blk = tr_blks[idx_b]
+                        opt.zero_grad()
+                        loss, _, _, _ = _grid_block_loss(
                             model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
                             exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
                         )
-                        n_d = blk['valid'].shape[0]
-                        tot += np.array([float(v.detach()) for v in ls]) * n_d
-                        days += n_d
-                vm = tot / max(days, 1)
-                es = (rank_weight * vm[2] + cost_weight * vm[3]) if early_stop == 'rank_cost' else vm[0]
-                if es < best_score - 1e-6:
-                    best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), es, ep, 0
-                else:
-                    bad += 1
-                    if bad >= PATIENCE:
-                        break
-            model.load_state_dict(best)
-            model.to('cpu')
-            model.eval()
-            if save_dir is not None:
-                ckpt_dir = save_dir / refit / f'seed_{seed}'
-                ckpt_dir.mkdir(parents=True, exist_ok=True)
-                torch.save(model.state_dict(), ckpt_dir / 'state_dict.pt')
+                        loss.backward()
+                        nn.utils.clip_grad_norm_(model.parameters(), GRAD_CLIP, error_if_nonfinite=True)
+                        opt.step()
+                    sched.step()
+                    model.eval()
+                    tot_t = torch.zeros(4, dtype=torch.float64, device=device)
+                    days = 0
+                    with torch.no_grad():
+                        for blk in va_blks:
+                            ls = _grid_block_loss(
+                                model, blk, rank_weight=rank_weight, cost_weight=cost_weight,
+                                exec_loss_weight=exec_loss_weight, smooth_weight=smooth_weight,
+                            )
+                            n_d = int(blk['valid'].shape[0])
+                            tot_t += torch.stack([v.detach().to(dtype=torch.float64) for v in ls]) * n_d
+                            days += n_d
+                    vm = (tot_t / max(days, 1)).cpu().numpy()
+                    es = (rank_weight * vm[2] + cost_weight * vm[3]) if early_stop == 'rank_cost' else vm[0]
+                    if es < best_score - 1e-6:
+                        best, best_score, best_ep, bad = copy.deepcopy(model.state_dict()), float(es), ep, 0
+                    else:
+                        bad += 1
+                        if bad >= PATIENCE:
+                            break
+                model.load_state_dict(best)
+                model.to('cpu')
+                model.eval()
+                job_meta = {
+                    'refit': refit, 'seed': seed, 'best_epoch': best_ep,
+                    'epochs_ran': epochs_ran, 'best_val': round(float(best_score), 6),
+                    'device': device.type,
+                }
+                if ckpt_dir is not None:
+                    ckpt_dir.mkdir(parents=True, exist_ok=True)
+                    tmp_pt = ckpt_dir / '.state_dict.pt.tmp'
+                    torch.save(model.state_dict(), tmp_pt)
+                    os.replace(tmp_pt, ckpt_pt)
+                    atomic_json_write(ckpt_done, job_meta)
+
             with torch.no_grad():
                 for i in range(0, len(pred), 64):
                     pr_rows = pred[i:i + 64]
@@ -466,12 +892,11 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
                     seed_paths[s_idx, pr_rows] = out_p
                     seed_scores_eq[s_idx, pr_rows] = np.where(valid_m, out_p.sum(axis=-1), np.nan)
                     seed_scores_gam[s_idx, pr_rows] = np.where(valid_m, np.tensordot(out_p, w_gam, axes=([2], [0])), np.nan)
-            meta_jobs.append({'refit': refit, 'seed': seed, 'best_epoch': best_ep,
-                              'epochs_ran': epochs_ran, 'best_val': round(float(best_score), 6),
-                              'device': device.type})
+            meta_jobs.append(job_meta)
         if verbose:
             elapsed = time.perf_counter() - t0
-            print(f'  finished refit={refit} elapsed={elapsed:.1f}s ({device.type})', flush=True)
+            tag = f'resumed={resumed_cnt}/3' if resumed_cnt else device.type
+            print(f'  finished refit={refit} elapsed={elapsed:.1f}s ({tag})', flush=True)
 
     ens_eq = ensemble_scores([seed_scores_eq[s] for s in range(len(SEEDS))])
     ens_gam = ensemble_scores([seed_scores_gam[s] for s in range(len(SEEDS))])
@@ -487,6 +912,126 @@ def train_grid_walkforward(model_factory, cache: dict, *, is_sequence: bool, fea
         np.savez_compressed(save_dir / 'seed_paths.npz', seed_paths=seed_paths)
         (save_dir / 'jobs_meta.json').write_text(json.dumps(meta_jobs, indent=2), encoding='utf-8')
     return res
+
+
+def causal_walkforward_ridge_panel(cache: dict, *, feature_key: str = 'X_sm72',
+                                   alpha: float = 300.0) -> tuple[np.ndarray, np.ndarray]:
+    """Deterministic zero-seed causal walk-forward ridge regression over 7d path targets."""
+    import institutional_execution as ie
+
+    mask = np.asarray(cache['mask'], dtype=bool)
+    yz = np.asarray(cache['Yz'], dtype=np.float64)
+    grid_x, _, n_feat = _build_grid_inputs(cache, is_sequence=False, feature_key=feature_key)
+    t_days, n_coins = mask.shape
+    paths = np.full((t_days, n_coins, HORIZON), np.nan, dtype=np.float32)
+
+    reg = float(alpha) * np.eye(n_feat + 1, dtype=np.float64)
+    reg[-1, -1] = 0.0  # Do not shrink intercept
+
+    for refit in REFITS:
+        tr, va, pred = refit_split_rows(cache, refit)
+        train_rows = np.r_[tr, va]
+        tr_valid = mask[train_rows] & np.isfinite(yz[train_rows]).all(axis=2)
+        x_tr = np.asarray(grid_x[train_rows][tr_valid], dtype=np.float64)
+        y_tr = np.asarray(yz[train_rows][tr_valid], dtype=np.float64)
+        if len(x_tr) < n_feat + 5:
+            continue
+        x_aug = np.column_stack([x_tr, np.ones(len(x_tr), dtype=np.float64)])
+        coef = np.linalg.solve(x_aug.T @ x_aug + reg, x_aug.T @ y_tr)  # [P+1, 7]
+
+        p_valid = mask[pred]
+        x_pr = np.asarray(grid_x[pred], dtype=np.float64)
+        pred_7 = x_pr @ coef[:-1] + coef[-1]
+        paths[pred] = np.where(p_valid[:, :, None], pred_7.astype(np.float32), np.nan)
+
+    s_g10 = _zscore_2d(ie.horizon_weighted_scores(paths, gamma=1.0), mask)
+    s_g08 = _zscore_2d(ie.horizon_weighted_scores(paths, gamma=0.80), mask)
+    return s_g10, s_g08
+
+
+def causal_settled_invvol_weights(
+    score_panels: dict[str, np.ndarray],
+    cache: dict,
+    *,
+    prior_weights: dict[str, float],
+    halflife: float = 60.0,
+    prior_mix: float = 0.35,
+    min_settled: int = 60,
+    top_k: int = 3,
+) -> tuple[np.ndarray, list[str]]:
+    """Causal settled portfolio-space inverse-vol + positive-skill weighting (Gen 16 Branch 2).
+
+    At each decision day ``t`` (``ts[t]``), updates EWMA realized net 1d L/S returns and
+    second moments of each architecture strictly from settled days ``u`` where
+    ``label_end1[u] <= ts[t]`` on Tier-1 ``exec_mask``. Assigns dynamic share proportional
+    to ``max(sharpe_k, 0) / vol_k`` blended with ``prior_weights`` via ``prior_mix``.
+    """
+    names = list(score_panels.keys())
+    k_cnt = len(names)
+    mask = np.asarray(cache['mask'], dtype=bool)
+    exec_mask = np.asarray(cache['exec_mask'], dtype=bool)
+    ts_ns = np.asarray(cache['timestamps_ns'], dtype=np.int64)
+    end1_ns = np.asarray(cache['label_end1_ns'], dtype=np.int64)
+    fwd1 = np.asarray(cache['fwd1'], dtype=float)
+    cost = np.asarray(cache['cost'], dtype=float)
+    T, N = mask.shape
+
+    prior = np.array([max(float(prior_weights.get(nm, 0.0)), 0.0) for nm in names], dtype=float)
+    prior = prior / prior.sum() if prior.sum() > 0 else np.full(k_cnt, 1.0 / k_cnt)
+
+    # Precompute daily realized 1d L/S net returns per candidate (consumed ONLY after label_end1 <= ts[t]).
+    z_mats = np.stack([_zscore_2d(np.asarray(score_panels[nm], dtype=float), mask) for nm in names], axis=0)
+    ls_ret1 = np.full((k_cnt, T), np.nan, dtype=float)
+    for m_i in range(k_cnt):
+        prev_w = np.zeros(N, dtype=float)
+        for u in range(T):
+            ok = exec_mask[u] & np.isfinite(z_mats[m_i, u])
+            if ok.sum() >= max(6, 2 * top_k):
+                vals = z_mats[m_i, u, ok]
+                c = vals - vals.mean()
+                denom = float(np.abs(c).sum())
+                w = np.zeros(N, dtype=float)
+                if denom > 1e-12:
+                    w[ok] = c / denom
+                if np.isfinite(fwd1[u, ok]).any():
+                    r_vec = np.nan_to_num(fwd1[u, ok], nan=0.0)
+                    c_vec = np.nan_to_num(cost[u], nan=0.0009)
+                    ls_ret1[m_i, u] = float(np.nansum(w[ok] * r_vec)) - float(np.sum(np.abs(w - prev_w) * c_vec))
+                prev_w = w
+
+    decay = math.exp(-math.log(2.0) / float(halflife))
+    ew_ret = np.zeros(k_cnt, dtype=float)
+    ew_ret2 = np.full(k_cnt, 1e-4, dtype=float)
+    ew_cnt = np.zeros(k_cnt, dtype=float)
+    weights_hist = np.broadcast_to(prior, (T, k_cnt)).copy()
+
+    ptr = 0
+    for t in range(T):
+        cur_ns = int(ts_ns[t])
+        while ptr < t and end1_ns[ptr] > 0 and end1_ns[ptr] <= cur_ns:
+            for m_i in range(k_cnt):
+                r = ls_ret1[m_i, ptr]
+                if np.isfinite(r):
+                    ew_ret[m_i] = decay * ew_ret[m_i] + (1.0 - decay) * r
+                    ew_ret2[m_i] = decay * ew_ret2[m_i] + (1.0 - decay) * (r * r)
+                    ew_cnt[m_i] += 1.0
+            ptr += 1
+
+        if np.min(ew_cnt) >= min_settled:
+            var = np.maximum(ew_ret2 - ew_ret * ew_ret, 1e-8)
+            vol = np.sqrt(var)
+            sr_pos = np.maximum(ew_ret / np.maximum(vol, 1e-4), 0.0)
+            raw = sr_pos / np.maximum(vol, 1e-4)
+            if float(raw.sum()) > 1e-12:
+                dyn = raw / float(raw.sum())
+            else:
+                # Fallback to pure inverse-vol if all trailing sharpes are <= 0
+                iv = 1.0 / np.maximum(vol, 1e-4)
+                dyn = iv / float(iv.sum())
+            weights_hist[t] = (1.0 - float(prior_mix)) * dyn + float(prior_mix) * prior
+        else:
+            weights_hist[t] = prior
+    return weights_hist, names
 
 
 def predict_grid_from_checkpoints(save_dir: Path, model_factory, cache: dict, *, is_sequence: bool,

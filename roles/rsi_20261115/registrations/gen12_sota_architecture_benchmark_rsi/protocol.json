@@ -1,0 +1,16 @@
+{
+  "gen_id": "gen12_sota_architecture_benchmark_rsi",
+  "gen_num": 12,
+  "hypothesis": "Benchmark 4 leading 2024-2026 SOTA tabular/financial architectures (TabM, MASTER, TimeMixer, MambaStock) head-to-head on M and zero-training post-hoc bear crash to test orthogonality vs w16 and regime robustness.",
+  "spec": {
+    "architectures": [
+      "TabM (ICLR 2025, BatchEnsemble K=8, X_sm72)",
+      "MASTER-Lite (AAAI 2024, Market-Guided Feature Gating, F24_v2 L=21)",
+      "TimeMixer-Lite (ICLR 2024, Multi-Scale PDM+FMM, F24_v2 L=63)",
+      "MambaStock-Lite (2024-26, Selective SSM S6 + Rank/Cost loss, F24_v2 L=21)"
+    ],
+    "protocol": "18 walk-forward jobs (6 refits x 3 seeds), 4-thread CPU, exact C0 caps"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749",
+  "forward_oos_tuned": false
+}

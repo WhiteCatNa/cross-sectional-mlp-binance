@@ -1,0 +1,45 @@
+{
+  "gen_id": "gen14_multi_arch_sota_portfolio_rsi",
+  "gen_num": 14,
+  "hypothesis": "Combine 4-to-5 truly heterogeneous model families (TFT + TabM + TimeMixer + SmoothCrossMamba + deterministic CausalRidge) in portfolio-weight space with fixed prior weights.",
+  "spec": {
+    "models": {
+      "w16": "Frozen 24ch TFT (F24_v1)",
+      "tabm": "CrossSectionalTabM(X_sm72, hidden=48, k=8, exec_loss_weight=0.40)",
+      "timemixer": "CausalTimeMixer(F24_v2, L=63, d_model=32, exec_loss_weight=0.30)",
+      "mamba": "CausalSmoothCrossMamba(F24_sm72, L=21, d_model=24, d_state=8)",
+      "ridge": "causal_walkforward_ridge_panel(X_sm72, alpha=300.0)"
+    },
+    "neural_weights": {
+      "w16": 1.0,
+      "w16_s": 0.5,
+      "tabm": 0.6,
+      "timemixer": 0.45,
+      "mamba": 0.45
+    },
+    "neural_weights_with_ridge": {
+      "w16": 0.9,
+      "w16_s": 0.45,
+      "tabm": 0.55,
+      "timemixer": 0.4,
+      "mamba": 0.4,
+      "ridge": 0.3
+    },
+    "emas": {
+      "w16": 0.45,
+      "w16_s": 0.25,
+      "tabm": 0.45,
+      "timemixer": 0.4,
+      "mamba": 0.35,
+      "ridge": 0.5
+    },
+    "modes": [
+      "exec_multi_arch_unhedged_vhl15",
+      "exec_multi_arch_cont_cg",
+      "exec_multi_arch_dn_nr",
+      "exec_multi_arch_ridge_dn_nr"
+    ]
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3",
+  "forward_oos_tuned": false
+}

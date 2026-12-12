@@ -1,0 +1,17 @@
+model,elim_order,ann_sharpe,mean_daily_bps,mcs_p_value,in_mcs_90,in_mcs_95
+tft,16,1.2263,1.745,1.0,True,True
+round5,15,1.0934,1.491,0.9485,True,True
+stec,14,1.0771,1.514,0.9485,True,True
+sharpe_orig,12,1.0773,1.194,0.9365,True,True
+ridge_h7,13,0.9457,1.284,0.9365,True,True
+sharpe_fix,9,0.6929,0.721,0.9155,True,True
+listnet_h7,10,0.6526,0.833,0.9155,True,True
+lstm,11,0.6151,0.923,0.9155,True,True
+attn_h7,7,0.5956,0.753,0.9155,True,True
+listnet_h1,8,0.5495,0.675,0.9155,True,True
+attn_h1,6,0.5454,0.67,0.9155,True,True
+ridge_h1,4,0.3875,0.52,0.9155,True,True
+mse_twin,5,0.1785,0.239,0.9155,True,True
+xsmom,3,0.1408,0.188,0.9155,True,True
+nn3_h7,2,0.0722,0.084,0.195,True,True
+nn3_h1,1,-0.5631,-0.629,0.021,False,False

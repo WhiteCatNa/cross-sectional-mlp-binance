@@ -231,13 +231,66 @@ def map_panel_to_exec(panel_timestamps: pd.DatetimeIndex, training_symbols: list
     return out
 
 
+def reconstruct_width16_paths(cache: dict | None = None, weights_dir: Path | None = None) -> np.ndarray:
+    """Reconstruct frozen width16 (v000) 7-day seed paths [3, T_days, 60, 7] on F24_v1."""
+    import torch
+    import institutional_execution as ie
+    from xs_models import ensemble_scores
+    from xs_seq import HORIZON
+    from xs_seq_models import build, predict_with
+
+    if cache is None:
+        cache = build_or_load_cache(forward=False)
+    w_dir = Path(weights_dir) if weights_dir is not None else (RSI_DIR / 'runs' / 'frozen_w16_v000' / 'weights')
+    if not w_dir.is_dir():
+        raise FileNotFoundError(f'Missing frozen width16 weights directory: {w_dir}')
+
+    f24_v1 = np.asarray(cache['F24_v1'], dtype=np.float32)
+    mask = np.asarray(cache['mask'], dtype=bool)
+    paths = np.full((len(SEEDS), mask.shape[0], mask.shape[1], HORIZON), np.nan, dtype=np.float32)
+
+    for refit in REFITS:
+        _, _, pred = refit_split_rows(cache, refit)
+        for s_idx, seed in enumerate(SEEDS):
+            cand = w_dir / refit / f'seed_{seed}.pt'
+            if not cand.is_file():
+                cand = w_dir / refit / f'seed_{seed}' / 'state_dict.pt'
+            if not cand.is_file():
+                raise FileNotFoundError(f'Missing width16 checkpoint for {refit} seed={seed} under {w_dir}')
+            state = torch.load(cand, map_location='cpu', weights_only=True)
+            model = build('tft', f24_v1.shape[2], mask.shape[1], d=16)
+            model.load_state_dict(state, strict=True)
+            _, p = predict_with(model, f24_v1, mask, pred, return_path=True)
+            paths[s_idx, pred] = p.astype(np.float32)
+
+    scores_dir = RSI_DIR / 'runs' / 'scores'
+    scores_dir.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(scores_dir / 'width16_seed_paths.npz', seed_paths=paths)
+    for gamma, tag in ((1.0, 'g10'), (0.80, 'g08')):
+        per_seed = [ie.horizon_weighted_scores(paths[s], gamma=gamma) for s in range(len(SEEDS))]
+        ens = ensemble_scores(per_seed).astype(np.float32)
+        np.save(scores_dir / f'width16_{tag}.npy', ens, allow_pickle=False)
+    return paths
+
+
 def load_width16_paths(*, include_forward: bool = False) -> np.ndarray:
     """Load frozen baseline width16 seed paths [3, T_days, 60, 7] without touching weights."""
-    hist = np.load(ROOT / 'roles/strategy_optimization_20261114/width16_seed_paths.npz',
-                   allow_pickle=False)['seed_paths']
+    legacy_path = ROOT / 'roles/strategy_optimization_20261114/width16_seed_paths.npz'
+    local_path = RSI_DIR / 'runs/scores/width16_seed_paths.npz'
+    if legacy_path.is_file():
+        hist = np.load(legacy_path, allow_pickle=False)['seed_paths']
+    elif local_path.is_file():
+        hist = np.load(local_path, allow_pickle=False)['seed_paths']
+    else:
+        hist = reconstruct_width16_paths()
     if not include_forward:
         return hist
-    fwd = np.load(ROOT / 'roles/forward_oos_20261114/artifacts/forward_paths.npy', allow_pickle=False)
+    fwd_path = ROOT / 'roles/forward_oos_20261114/artifacts/forward_paths.npy'
+    if not fwd_path.is_file():
+        raise FileNotFoundError(
+            f'Missing forward_oos width16 paths ({fwd_path}); set include_forward=False when running M-only evaluation.'
+        )
+    fwd = np.load(fwd_path, allow_pickle=False)
     out = np.full((3, hist.shape[1] + fwd.shape[1], hist.shape[2], hist.shape[3]), np.nan, dtype=float)
     out[:, :hist.shape[1]] = hist
     out[:, hist.shape[1]:] = fwd

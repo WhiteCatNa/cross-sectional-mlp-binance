@@ -1,0 +1,9 @@
+comparison,base,cand,dSR_1x,p_LW_1x_1s,dSR_2x,p_LW_2x_1s,base_mdd,cand_mdd,mdd_red_pct,p_mdd_1s,dCalmar,p_calmar_1s,to_red_pct,p_to_1s,base_net,cand_net,p_net_1s
+PN_risk_fix_vs_w16,baseline_w16_neural,gen10_pn_dual_ma_dd_corr,0.2661,0.1574,0.2882,0.1174,-0.0374,-0.0248,33.64,0.0225,1.19,0.108,38.62,0.0,0.0816,0.0513,0.0
+ContTrend_NoReinflate_vs_Iter8,baseline_iter8_multiscale,gen10_cont_trend_no_reinflate,-0.0559,0.5722,-0.04,0.5517,-0.0258,-0.0201,22.16,0.028,-0.553,0.79,38.69,0.0,0.0827,0.055,0.0
+ContTrend_ConvGate_vs_Iter8,baseline_iter8_multiscale,gen10_cont_trend_conv_gate,-0.0742,0.7026,-0.0695,0.6907,-0.0258,-0.0222,14.02,0.241,-0.064,0.733,17.55,0.0,0.0827,0.0618,0.0
+DN16_NoReinflate_vs_DN16_Canon,gen9_dn16_canonical,gen10_dn_no_reinflate,0.1468,0.1404,0.1307,0.1609,-0.0266,-0.0202,24.18,0.013,0.272,0.311,18.22,0.0,0.0187,0.02,0.8905
+DU20m_DN_NoReinflate_vs_DN16_Canon,gen9_dn16_canonical,gen11_du20m_dn_no_reinflate,0.1748,0.2689,0.1733,0.2749,-0.0266,-0.0167,37.35,0.0045,0.191,0.299,48.77,0.0,0.0187,0.0258,1.0
+DU20m_DN_ConvGate_vs_DN16_Canon,gen9_dn16_canonical,gen11_du20m_dn_conv_gate,0.2092,0.2064,0.2014,0.2274,-0.0266,-0.0207,22.42,0.0235,0.475,0.201,27.29,0.0,0.0187,0.0338,1.0
+DU20m_DualMA_NoReinflate_vs_Iter8,baseline_iter8_multiscale,gen11_du20m_dual_ma_no_reinflate,-0.1996,0.7731,-0.1829,0.7726,-0.0258,-0.0176,31.81,0.016,-0.722,0.6115,51.34,0.0,0.0827,0.0648,0.0
+DU50m_Cont_ConvGate_vs_Iter8,baseline_iter8_multiscale,gen11_du50m_cont_conv_gate,-0.0764,0.6502,-0.0633,0.6377,-0.0258,-0.0237,8.3,0.164,-0.533,0.5205,29.31,0.0,0.0827,0.0724,0.001

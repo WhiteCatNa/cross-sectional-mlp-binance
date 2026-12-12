@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-19T13:56:28.537791+08:00",
+  "gen_id": "gen12_sota_architecture_benchmark_rsi",
+  "protocol_sha256": "990d599b33823737f2af13ebdc66db83f387fed3e45b2b9f856342437ba63ff8",
+  "code_sha256": {
+    "__init__.py": "040009c16af40587370f5d4a2c2c741d5129c84252f146c56f0c389c3ef81d4a",
+    "causal_data.py": "0057e1608ef40f8a54a5ea921db8b27eea29b97cead910cf630e1cedcff38971",
+    "diagnostics.py": "a07727eeab0c97f56a3ad7db47c5d1180a75f6be1484c3369ee7df395e3dbc70",
+    "knowledge_base.py": "63b01dc57a182ec18b62ccb6ed859a422d057fcddd034628a99c33773b841c4c",
+    "registry.py": "c62b03acc0c41c10dec78318f030735eb2e0a0bf7096b6632bf113c8bd3aab33",
+    "evaluators.py": "54bd0e6813eef252e847245313f41690f230a39c1e774b54e2d5d8002d14197c",
+    "models_rsi.py": "b656ad0f1e1371378256bf34d9006df46bbbd8c0f5fbc9ef21f252bbcdcc9ac0",
+    "rsi_loop.py": "be30ffef33a668fb0d5dfdee9da12630b428c402ba95e3a994df4bb73bf9f291",
+    "test_rsi.py": "81c22465ab4cf4ba6693baf18b769c26b25771f603e5020c0ab91a3f44f1407f"
+  },
+  "cache_identity": "25f33ef98ffa75ac99eb0bb9e4dcb1c9750db6998ddcccdf4304a0a733088749"
+}
