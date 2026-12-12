@@ -9,6 +9,8 @@
     python nn_ew_live.py reset-kill-switch       # 回撤熔断后人工复位（权益峰值从当前权益重新算）
     python nn_ew_live.py train                   # 只训练当前重训时点的模型（第一次上线前可以先跑，最慢的一步）
     python nn_ew_live.py report                  # 画权益 / 回撤图 results/nn_ew/live/equity.png
+    python nn_ew_live.py health                  # 健康检查（数据、模型、决策进度、回撤、告警、定时任务…），有错误时退出码 1
+    python nn_ew_live.py status --json           # 状态快照 JSON；网页操作界面：python nn_ew_console.py（见 docs/操作界面.md）
 
     # 实盘（币安 U 本位永续，单向持仓；建议用专门的子账户；完整步骤见 docs/实盘上线.md）：
     export BINANCE_API_KEY=... BINANCE_API_SECRET=...                  # 只放环境变量（或 ~/.nn_ew_env），不写进仓库
@@ -195,6 +197,14 @@ def ledger(paths: Paths, event: str, state: dict, n_orders=None, note: str = "")
     paths.root.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([row], columns=LEDGER_COLS).to_csv(paths.ledger, mode="a", header=not paths.ledger.exists(),
                                                     index=False)
+
+
+def record_positions(paths: Paths, ts, positions: dict, event: str) -> None:
+    """每次调仓后的目标权重追加一行到 positions.jsonl（操作界面画持仓和调仓点、算按币贡献用；只追加）"""
+    paths.root.mkdir(parents=True, exist_ok=True)
+    with open(paths.root / "positions.jsonl", "a") as f:
+        f.write(json.dumps({"t": str(pd.Timestamp(ts)), "event": event,
+                            "w": {k: round(float(v), 8) for k, v in (positions or {}).items()}}) + "\n")
 
 
 def as_vec(d: dict, symbols) -> np.ndarray:
@@ -652,6 +662,7 @@ def decide(state, m, paths: Paths, workers: int, now=None, account=None, flatten
         state["status"] = "killed"
     save_state(state, paths)
     ledger(paths, "kill_switch" if killed else reason, state, n_orders=len(orders))
+    record_positions(paths, ts, state["positions"], "kill_switch" if killed else reason)
     log(f"{'熔断清仓' if killed else reason}：决策 {ts}，{len(orders)} 条订单；权益 {equity_after:.4f}，"
         f"回撤 {equity_after / peak - 1:.2%}；总杠杆 {np.abs(target).sum():.2f}，净敞口 {target.sum():+.2f}", paths)
     return {"status": "killed" if killed else "ok", "orders": orders, "target": target, "equity": equity_after}
@@ -743,6 +754,9 @@ def continue_liquidation(state, paths: Paths, acct, destination=None):
         alert(f"清仓尚未确认（{type(exc).__name__}）；保留减仓状态，下次继续对账", paths)
     save_state(state, paths)
     ledger(paths, 'liquidation', state, n_orders=len(orders), note=state['status'])
+    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None),
+                     state.get("positions") or {},
+                     "kill_switch" if state["status"] == "killed" else "liquidation")
     return {'status': state['status'], 'orders': orders, 'equity': state.get('equity'),
             'residual_qty': state.get('live_qty'), 'risk_error': state.get('risk_error')}
 
@@ -770,6 +784,8 @@ def intraday_check(state, paths: Paths, account=None) -> dict:
             if not state['live_qty']:
                 state.update(status=state.get('liquidation_destination', 'killed'), positions={}, prev_target={})
                 save_state(state, paths)
+                if not latched:
+                    record_positions(paths, pd.Timestamp.now(tz="UTC").tz_localize(None), {}, "kill_switch")
                 return {'status': state['status'], 'equity': equity}
             return continue_liquidation(state, paths, acct)
         save_state(state, paths)
@@ -1012,6 +1028,11 @@ def cmd_reset(a, paths: Paths, account=None) -> dict:
 
 
 def cmd_status(a, paths: Paths) -> dict:
+    if getattr(a, 'json', False):
+        import nn_ew_ops
+        snap = nn_ew_ops.snapshot(paths, Path(a.data_dir))
+        print(json.dumps(snap, ensure_ascii=False, indent=2, default=str))
+        return snap
     state = load_state(paths)
     eq, pk = float(state.get("equity") or 1), float(state.get("peak_equity") or 1)
     pos = pd.Series(state.get("positions") or {}, dtype=float).sort_values()
@@ -1029,6 +1050,16 @@ def cmd_status(a, paths: Paths) -> dict:
     if len(pos):
         print(pd.concat([pos.head(5), pos.tail(5)]).drop_duplicates().round(4).to_string())
     return state
+
+
+def cmd_health(a, paths: Paths) -> dict:
+    import nn_ew_ops
+    h = nn_ew_ops.health(paths, Path(a.data_dir))
+    if getattr(a, 'json', False):
+        print(json.dumps(h, ensure_ascii=False, indent=2))
+    else:
+        nn_ew_ops.print_health(h)
+    return h
 
 
 def cmd_train(a, paths: Paths) -> None:
@@ -1067,7 +1098,8 @@ def cmd_report(a, paths: Paths) -> Optional[Path]:
 
 def parser():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["on", "off", "run", "risk-check", "status", "reset-kill-switch", "train", "report"])
+    ap.add_argument("cmd", choices=["on", "off", "run", "risk-check", "status", "reset-kill-switch", "train", "report",
+                                    "health"])
     ap.add_argument("--mode", choices=["paper", "live"], default="paper")
     ap.add_argument("--preset", choices=list(PRESETS), default="tft2", help="组合权重：tft2（TFT 2 倍，默认）或 ew（纯等权）")
     ap.add_argument("--confirm", default="", help=f"实盘上线要写 {CONFIRM_WORD}")
@@ -1082,6 +1114,7 @@ def parser():
     ap.add_argument("--data-dir", default=str(LIVE_DATA_DIR))
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--json", action="store_true", help="status / health 输出 JSON")
     return ap
 
 
@@ -1089,7 +1122,12 @@ def main(argv=None):
     a = parser().parse_args(argv)
     paths = Paths(Path(a.out))
     fn = {"on": cmd_on, "off": cmd_off, "run": cmd_run, "status": cmd_status, "reset-kill-switch": cmd_reset,
-          "train": cmd_train, "report": cmd_report, "risk-check": cmd_risk}[a.cmd]
+          "train": cmd_train, "report": cmd_report, "risk-check": cmd_risk, "health": cmd_health}[a.cmd]
+    if a.cmd == "health":
+        h = fn(a, paths)
+        if h["level"] == "error":
+            raise SystemExit(1)
+        return h
     if a.cmd in ("status", "report"):
         return fn(a, paths)
     try:
@@ -1114,7 +1152,16 @@ def dispatch(a, paths, fn):
                     return checked
                 return {'status': 'busy', 'account_guard': checked['status']}
             raise SystemExit("另一个 nn_ew_live 进程正在运行（可能在训练模型），等它结束再试")
-        return fn(a, paths)
+        try:
+            return fn(a, paths)
+        except AccountBusy:
+            raise
+        except (SystemExit, Exception) as e:
+            # on / run 在线时被拦下（例如数据缺口没补）不能只打一行字就退出：后台跑时没人看得到
+            msg = e.code if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+            if a.cmd in ("on", "run") and isinstance(msg, str) and msg and load_state(paths)["status"] == "on":
+                alert(f"{a.cmd} 没能完成：{msg.splitlines()[0]}", paths)
+            raise
 
 
 if __name__ == "__main__":
