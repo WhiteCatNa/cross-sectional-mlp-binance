@@ -5,7 +5,7 @@
 ## 1. 快速启动 Web 控制台（推荐先跑 Paper 模拟盘）
 
 ```bash
-cd /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114
+cd /path/to/cross-sectional-mlp-binance
 python3 -m roles.rsi_20261115.live_system.live_runner serve --host 127.0.0.1 --port 8765
 ```
 浏览器打开 `http://127.0.0.1:8765`，即可查看实时净值、历史 2.87 年收益/回撤交互曲线、BTC 因果市场状态、目标多空权重、先平后开订单队列与上线前风控自检。

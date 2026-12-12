@@ -1,10 +1,23 @@
-# Binance 永续合约横截面多策略研究
+# Binance 永续合约横截面多策略与神经网络量化研究
 
-币安 U 本位永续合约上的量化研究项目。目前推荐使用的是**规则化的多策略族组合**（`ensemble_strategy.py`：趋势 + 横截面动量 + 资金费套利，60 币动态币池），配套前向检验与每日模拟盘。强化学习（PPO）和 MLP 选币是早期实验，保留作存档。
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-Cross--Sectional%20NN-ee4c2c?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
+[![Exchange](https://img.shields.io/badge/Market-Binance%20USDT--M%20Perp-f0b90b?style=flat-square)](https://data.binance.vision/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square)](./LICENSE)
 
-> **能下单的成品（2026-10）**：`nn_ew_live.py`，5 个神经网络（TFT 2 倍）横截面多空、目标波动 5%，默认模拟盘；
-> 币安 U 本位实盘的上线步骤、风控和出事处理见 [docs/实盘上线.md](docs/实盘上线.md)；
-> 网页操作界面 `bash deploy/nn_ew/console.sh` 和健康检查 `python nn_ew_live.py health` 见 [docs/操作界面.md](docs/操作界面.md)。下面的规则组合是更早的研究线。
+> ⚠️ **风险提示与免责声明**：本项目为量化策略研究、预注册样本外验证与模拟盘工程开源代码，**仅供学习与科研复现，不构成任何投资建议**。加密货币衍生品风险极高，历史回测与模拟表现不代表未来收益；所有运行入口默认模拟盘（不下单、不需要实盘密钥）。
+
+币安 U 本位永续合约上的系统性横截面量化研究仓库，包含完整的**数据防泄漏记账与风控内核**、**多策略族规则组合**、**横截面深度学习序列研究（MLP / Attention / TFT / STEC）**，以及配套的**模拟盘与本地网页监控台**。
+
+## 🧭 仓库三条主线导航
+
+| 路线 | 核心入口 | 定位与现状 |
+|---|---|---|
+| **1. 规则多策略族组合** | `ensemble_strategy.py` / `paper_trade.py` | 趋势 + 横截面动量 + 资金费套利（60 币动态币池，低回撤版目标波动 4.5%），配套前向检验与每日模拟盘 |
+| **2. 成品神经网络执行与控制台** | `nn_ew_live.py` / `deploy/nn_ew/console.sh` | 5 神经网络横截面多空集成（TFT 2× 权重、目标波动 5%，默认模拟盘），附网页监控台与健康检查（见 [docs/实盘上线.md](docs/实盘上线.md)、[docs/操作界面.md](docs/操作界面.md)） |
+| **3. 预注册神经网络与多资产研究** | `xs_nn_study.py` / `xs_seq_study.py` / `roles/rsi_20261115/` | 严格因果特征、Walk-Forward 重训、多重检验与显著性检验存档；早期 PPO 强化学习与 16 币 MLP 保留作反面对照 |
+
+> 本项目强调**诚实复盘与预注册研究纪律**：下文如实记录未达成的原始目标、被多次查看的测试集计数、以及未通过样本外门槛的失败模型，方便同行参考避坑。
 
 ## 🎯 目标与现状
 
@@ -576,7 +589,7 @@ python compare_models.py                # 两种模型在验证集上的对比�
 
 ## 📄 许可
 
-MIT License
+本项目采用 [MIT License](./LICENSE) 开源。`deploy/nn_ew/vendor/lightweight-charts.standalone.production.js` 遵循其附带的 Apache-2.0 协议（见 `deploy/nn_ew/vendor/LICENSE-lightweight-charts`）。
 
 ## 🤝 贡献
 

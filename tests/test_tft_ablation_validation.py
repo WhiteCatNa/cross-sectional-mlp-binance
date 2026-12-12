@@ -407,7 +407,7 @@ def test_02_audit_validates_checkpoint_serialized_on_cpu(tmp_path):
     np.testing.assert_array_equal(loaded['w'].numpy(),[1.,2.])
 
 
-FROZEN_MODELS = Path('/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/tft_ablation_models.py')
+FROZEN_MODELS = Path(__import__('os').environ.get('XSEC_FROZEN_MODELS', str(Path(__file__).resolve().parents[1] / 'tft_ablation_models.py')))
 
 
 @pytest.mark.skipif(not FROZEN_MODELS.is_file(), reason='frozen reference tree not present')

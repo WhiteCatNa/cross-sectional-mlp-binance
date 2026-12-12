@@ -1,6 +1,6 @@
 # 理论基础与正式数学命题（Theoretical Foundations for Publication）
 
-本文档将项目中通过实证与消融发现的四个核心机制形式化为严谨的数学定义、命题（Propositions）与完整证明，可直接作为学术论文的 *Methodology / Theoretical Analysis* 章节。所有闭式解均由 [external_validity.py](file:///c:/Users/Administrator/.gemini/antigravity/scratch/cross-sectional-mlp-binance/paper_upgrade/external_validity.py) 与 [test_paper_upgrade.py](file:///c:/Users/Administrator/.gemini/antigravity/scratch/cross-sectional-mlp-binance/tests/test_paper_upgrade.py) 进行数值验证。
+本文档将项目中通过实证与消融发现的四个核心机制形式化为严谨的数学定义、命题（Propositions）与完整证明，可直接作为学术论文的 *Methodology / Theoretical Analysis* 章节。所有闭式解均由 [external_validity.py](../../paper_upgrade/external_validity.py) 与 [test_paper_upgrade.py](../../tests/test_paper_upgrade.py) 进行数值验证。
 
 ---
 
@@ -66,7 +66,7 @@ $$y = \beta_0 z_b + \varepsilon, \qquad \mathbb{E}[\varepsilon] = 0, \quad \text
    $$\text{Corr}(\hat{r}, y - z_b) = \sqrt{\frac{1 - \beta_0}{2}} \cdot \frac{\mathbb{E}[d]}{\sqrt{\mathbb{E}[d^2]}} > 0.$$
    特别地，若 $d = |Z|$（半正态分歧度，$\mathbb{E}[d] = \sqrt{2/\pi}, \mathbb{E}[d^2]=1$），则
    $$\gamma^* = -(1 - \beta_0)\sqrt{\frac{2}{\pi}} \approx -0.798(1 - \beta_0), \qquad \text{Corr}(\hat{r}, y - z_b) = \sqrt{\frac{1 - \beta_0}{\pi}} \approx 0.564\sqrt{1 - \beta_0}.$$
-   即使没有任何真实 alpha，滚动检验也会持续观测到高达 $0.50+$ 的“残差 IC”，导致任何基于残差 IC 阈值的自门控机制（self-gating）永久失效（这精确解释了 [POST_GEN5_DIAGNOSTICS.md](file:///c:/Users/Administrator/.gemini/antigravity/scratch/cross-sectional-mlp-binance/roles/rsi_20261115/POST_GEN5_DIAGNOSTICS.md#L9-L16) 中观测到的滚动残差 IC `0.22 -> 0.57` 及负斜率现象）。
+   即使没有任何真实 alpha，滚动检验也会持续观测到高达 $0.50+$ 的“残差 IC”，导致任何基于残差 IC 阈值的自门控机制（self-gating）永久失效（这精确解释了 [POST_GEN5_DIAGNOSTICS.md](../../roles/rsi_20261115/POST_GEN5_DIAGNOSTICS.md#L9-L16) 中观测到的滚动残差 IC `0.22 -> 0.57` 及负斜率现象）。
 3. **正交补投影的无偏识别定理**：定义线性投影算子 $P_{z_b}^\perp u := u - \frac{\text{Cov}(u, z_b)}{\text{Var}(z_b)} z_b$。对目标与特征同步投影至 $z_b$ 的正交补空间，得到 $y^\perp = P_{z_b}^\perp y = \varepsilon$ 与 $g^\perp = P_{z_b}^\perp g = z_b(d - \mathbb{E}[d])$。则在此正交空间上的最优斜率与残差相关满足：
    $$\gamma^\perp = \frac{\text{Cov}(g^\perp, y^\perp)}{\text{Var}(g^\perp)} = \frac{\text{Cov}(g, \varepsilon)}{\text{Var}(g^\perp)} = 0 \iff \text{特征 } g \text{ 对真实创新无增量信息}.$$
 

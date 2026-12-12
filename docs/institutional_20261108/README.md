@@ -1,6 +1,6 @@
 # 量化研究团队与目标
 
-应用项目：New project 2。实际代码：`/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance`。
+应用项目：New project 2。实际代码：`.`。
 
 总目标：统一 TFT、STEC+TFT 与五模型组合的执行和风险口径，固定加入低资金费及资金费/动量，复用缓存完成66组净回测和独立验证。完成不以盈利为条件。
 

@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +14,7 @@ from scipy.stats import norm
 from roles.rsi_20261115.multi_asset import unified_120asset_v24_cluster_blockcorr_apex as ref
 from roles.rsi_20261115.multi_asset import unified_120asset_v25_ortho_riskcost_apex as v
 
-CACHE = Path('/Users/jiangzhiwei/.gemini/antigravity/brain/9cff7981-919b-416e-a290-6e395de91f2b/scratch/u120_cache')
+CACHE = Path(os.environ.get('U120_CACHE_DIR', '.cache/u120_cache'))
 
 
 @pytest.fixture(scope='module', autouse=True)

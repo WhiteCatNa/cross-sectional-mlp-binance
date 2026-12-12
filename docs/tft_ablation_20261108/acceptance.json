@@ -1,7 +1,7 @@
 {
   "status": "complete",
   "completed_utc": "2026-11-10T06:46:04.197470+00:00",
-  "formal_output": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_02",
+  "formal_output": "./local_runs/tft_ablation_20261108_02",
   "manifest_identity": "ed11e2bf0c8a5b067d64e1b3d42cb2e0659c2c3d084e70dfc58ee7e1c4c16861",
   "frozen_inputs_verified": 325,
   "training_jobs": 54,

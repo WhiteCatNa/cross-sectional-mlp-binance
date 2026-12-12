@@ -109,7 +109,7 @@ Ep  990 | 训练: 年化 2718.55% 夏普  6.30 回撤 -16.21% | 验证: 年化  
 Ep 1000 | 训练: 年化 4476.77% 夏普  8.83 回撤  -8.45% | 验证: 年化   34.72% 夏普  0.89 回撤 -34.81%
 ================================================================================
 训练完成！最佳验证夏普: 1.394 (Episode 760)
-模型已加载: /Users/jiangzhiwei/Desktop/code/横截面+mlp选股策略binance_ver/checkpoints/best_model.pth
+模型已加载: ./checkpoints/best_model.pth
 
 split strategy total_return annual_return sharpe_ratio max_drawdown volatility calmar avg_turnover
   val  RL(PPO)       83.53%        68.25%         1.39      -29.09%     44.35%   2.35         0.83

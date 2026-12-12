@@ -1,9 +1,10 @@
 """Recursive Self-Improvement (RSI) Engine for Cross-Sectional Crypto Alpha."""
+import os
 from pathlib import Path
 
 RSI_DIR = Path(__file__).resolve().parent
 ROOT = RSI_DIR.parents[1]
-FROZEN_ROOT = Path('/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance')
+FROZEN_ROOT = Path(os.environ.get('XSEC_FROZEN_ROOT', str(ROOT)))
 
 WINDOWS_M = (
     ('continuous', '2024-01-01', '2026-09-01'),
