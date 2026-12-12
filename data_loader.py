@@ -36,6 +36,9 @@ def load_funding_rate(symbol: str, data_dir: Path = config.DATA_DIR) -> pd.DataF
     out = pd.DataFrame({'funding_rate': funding_buckets(t, r, how='last'),
                         'funding_settle': funding_buckets(t, r, how='sum')})
     out.index.name = 'timestamp'
+    # Preserve actual settlement times for next-open execution accounting.
+    # Immutable tuples avoid ambiguous DataFrame.attrs equality during joins.
+    out.attrs['funding_events'] = tuple(zip(map(int, t), map(float, r)))
     return out
 
 
@@ -53,9 +56,11 @@ def load_all_data() -> Dict[str, pd.DataFrame]:
             klines = klines.join(funding, how='left')
             klines['funding_settle'] = klines['funding_settle'].fillna(0.0)
             klines['funding_rate'] = klines['funding_rate'].ffill()
+            klines.attrs['funding_events'] = funding.attrs['funding_events']
         else:
             klines['funding_rate'] = 0.0
             klines['funding_settle'] = 0.0
+            klines.attrs['funding_missing'] = True
 
         data[symbol] = klines
 

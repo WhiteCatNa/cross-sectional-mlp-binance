@@ -4,13 +4,15 @@
 - 持仓以合约数量 units 记录（正=多、负=空），每根 K 线按收盘价把盈亏结算进 capital
 - 目标仓位以"权益占比"给出；下单时 units = 权重 × 权益 / 价格，交易成本按成交名义价值收取
 - 权益曲线每根 K 线记录一次，与时间索引一一对应（无持仓时也记录）
-- 止损每根 K 线检查；被止损的品种在当根 K 线不再重新开仓
+- 收盘信号与止损在下一根 K 线开盘执行；同次止损后不重新开仓
+- 精确开盘时刻的资金费先由旧仓结算，再成交；桶内资金费由新仓承担
+- 资金费名义价值使用 K 线开盘价近似（本地未提供结算标记价）
 - 权益 <= 0 时强制清算全部持仓并停止回测（bankrupt_at 记录时刻）
 """
 import pandas as pd
 import numpy as np
 from typing import Dict, List, Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import config
 from accounting import BARS_PER_DAY
 from position_manager import allocate_portfolio, stop_loss_triggered
@@ -24,6 +26,7 @@ class BacktestResult:
     trades: List[Dict]
     metrics: Dict[str, float]
     bankrupt_at: Optional[pd.Timestamp] = None  # 权益 <= 0 被强制清算的时刻；None 表示没有发生
+    funding_history: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 class Backtester:
@@ -31,10 +34,25 @@ class Backtester:
 
     MIN_TRADE_FRACTION = 0.001  # 忽略小于权益 0.1% 的微小调整
 
-    def __init__(self, initial_capital: float = None, trading_fee: float = None, slippage: float = None):
+    def __init__(self, initial_capital: float = None, trading_fee: float = None, slippage: float = None,
+                 retain_rank: int = None, no_trade_band: float = 0.0, liquidate_at_end: bool = False,
+                 decision_hour: int = None, enable_stop_loss: bool = True):
         self.initial_capital = initial_capital if initial_capital is not None else config.INITIAL_CAPITAL
         self.trading_fee = trading_fee if trading_fee is not None else config.TRADING_FEE
         self.slippage = slippage if slippage is not None else config.SLIPPAGE
+
+        if not np.isfinite(no_trade_band) or no_trade_band < 0:
+            raise ValueError("no_trade_band must be finite and nonnegative")
+        self.retain_rank, self.no_trade_band = retain_rank, no_trade_band
+        self.liquidate_at_end = liquidate_at_end
+        # P2 (2026-11-15): the institutional replay has no single-coin stop loss. Screening paths that
+        # claim comparability with it can disable the 3% stop explicitly; the default keeps legacy runs.
+        self.enable_stop_loss = bool(enable_stop_loss)
+        if decision_hour is not None and decision_hour not in range(0, 24, 4):
+            raise ValueError('decision_hour must be a UTC 4h candle open hour')
+        self.decision_hour = decision_hour
+        self.funding_history = []
+        self.price_pnl = self.trading_cost = self.funding_pnl = 0.0
 
         self.capital = self.initial_capital
         self.units: Dict[str, float] = {}  # symbol -> 合约数量（正多负空）
@@ -61,7 +79,9 @@ class Backtester:
             if units == 0 or symbol not in prices:
                 continue
             price = prices[symbol]
-            self.capital += units * (price - self.last_price[symbol])
+            pnl = units * (price - self.last_price[symbol])
+            self.capital += pnl
+            self.price_pnl += pnl
             self.last_price[symbol] = price
         self._update_drawdown()
 
@@ -101,6 +121,7 @@ class Backtester:
         capital_before = self.capital
         cost = trade_value * (self.trading_fee + self.slippage)
         self.capital -= cost
+        self.trading_cost += cost
 
         trade = {
             'timestamp': timestamp,
@@ -149,8 +170,23 @@ class Backtester:
     ):
         """按预测重新分配组合（调用前需已 mark_to_market）"""
         target_positions = allocate_portfolio(
-            predictions, volatilities, self.current_drawdown, price_data
+            predictions, volatilities, self.current_drawdown, price_data,
+            current_positions=self.position_weights(), retain_rank=self.retain_rank
         )
+
+        # A band never blocks exits, flips or a reduction required by a risk cap.
+        from position_manager import calculate_dynamic_position
+        current = self.position_weights()
+        for symbol, target in list(target_positions.items()):
+            old = current.get(symbol, 0.0)
+            cap = abs(calculate_dynamic_position(np.sign(target), self.current_drawdown,
+                                                 volatilities.get(symbol)))
+            if (old * target > 0 and abs(old - target) < self.no_trade_band
+                    and abs(old) <= cap):
+                target_positions[symbol] = old
+        gross = sum(map(abs, target_positions.values()))
+        if gross > 1.0:
+            target_positions = {s: w / gross for s, w in target_positions.items()}
 
         # 先平掉不在目标中的持仓，再建新仓，避免瞬时杠杆超限
         held = set(s for s, u in self.units.items() if u != 0)
@@ -167,6 +203,9 @@ class Backtester:
             'equity': self.capital,
             'drawdown': self.current_drawdown,
             'leverage': sum(abs(w) for w in weights.values()),
+            'net_exposure': sum(weights.values()),
+            'price_pnl': self.price_pnl, 'trading_cost': self.trading_cost,
+            'funding_pnl': self.funding_pnl,
         }
         for symbol in config.SYMBOLS:
             record[symbol] = weights.get(symbol, 0.0)
@@ -199,50 +238,64 @@ class Backtester:
         vols = np.stack([data[s]['volatility'].reindex(common_index).values for s in symbols], axis=1)
         preds = np.stack([predictions[s].reindex(common_index).values for s in symbols], axis=1)
 
-        start_i = config.LOOKBACK_BARS
+        start_i = config.LOOKBACK_BARS + 1
         if start is not None:
-            start_i = max(start_i, int(common_index.searchsorted(pd.Timestamp(start), side='left')))
+            # start is the first permitted SIGNAL candle; execution is later.
+            start_i = max(start_i, int(common_index.searchsorted(pd.Timestamp(start), side='left')) + 1)
 
-        for i in range(start_i, len(common_index)):
-            timestamp = common_index[i]
-            row_close = closes[i]
-            current_prices = {s: float(row_close[j]) for j, s in enumerate(symbols) if np.isfinite(row_close[j])}
+        if rebalance_interval < 1:
+            raise ValueError("rebalance_interval must be positive")
+        if not common_index.is_unique or not common_index.is_monotonic_increasing:
+            raise ValueError("K-line timestamps must be sorted and unique")
+        # Do not silently jump over missing candles and skip settlement events.
+        live_index = common_index[max(start_i - 1, 0):]
+        if (live_index.to_series().diff().dropna() != pd.Timedelta(hours=4)).any():
+            raise ValueError("Evaluation window contains missing 4h candles")
+        opens = np.stack([data[s]['open'].reindex(common_index).values for s in symbols], axis=1)
+        if not np.isfinite(opens).all() or not np.isfinite(closes).all() or (opens <= 0).any() or (closes <= 0).any():
+            raise ValueError("Prices must be positive and finite")
+        boundary, inside = self._funding_arrays(data, symbols, common_index)
 
-            # 1) 逐 K 线结算盈亏
-            self.mark_to_market(current_prices)
-
-            # 权益 <= 0：按当前价（缺价时用最近结算价）强制清算全部持仓，记录后停止回测
+        for i in range(max(start_i, 1), len(common_index)):
+            timestamp = common_index[i]  # actual next-bar open execution time (UTC)
+            current_open = dict(zip(symbols, map(float, opens[i])))
+            current_close = dict(zip(symbols, map(float, closes[i])))
+            # Existing units bear the gap and exact-open funding before orders.
+            self.mark_to_market(current_open)
+            self._settle_funding(timestamp, symbols, boundary[i], current_open)
             if self.capital <= 0:
-                for symbol in [s for s, u in self.units.items() if u != 0]:
-                    self.execute_trade(symbol, 0.0, current_prices.get(symbol, self.last_price[symbol]),
-                                       timestamp, reason='liquidation')
-                self.bankrupt_at = timestamp
+                self._liquidate(timestamp, current_open)
                 self._record(timestamp)
-                print(f"[LIQUIDATION] {timestamp}: 权益 {self.capital:.2f} <= 0，已清算全部持仓并停止回测")
                 break
 
-            # 2) 每根 K 线检查止损；被止损的品种当根不再开仓
-            stopped = stop_loss_triggered(self.position_weights(), self.entry_prices, current_prices)
+            # Signals, volatility and stops use the PREVIOUS completed candle only.
+            previous_close = dict(zip(symbols, map(float, closes[i - 1])))
+            stopped = (stop_loss_triggered(self.position_weights(), self.entry_prices, previous_close)
+                       if self.enable_stop_loss else set())
             for symbol in stopped:
-                self.execute_trade(symbol, 0.0, current_prices.get(symbol), timestamp, reason='stop_loss')
-
-            # 3) 调仓日
-            if i % rebalance_interval == 0:
-                current_predictions, current_volatilities, price_series = {}, {}, {}
-                for j, s in enumerate(symbols):
-                    if s in stopped or s not in current_prices or not np.isfinite(preds[i, j]):
-                        continue
-                    current_predictions[s] = float(preds[i, j])
-                    current_volatilities[s] = float(vols[i, j]) if np.isfinite(vols[i, j]) else 0.0
-                    if i >= 60:
-                        price_series[s] = pd.Series(closes[i - 59:i + 1, j], index=common_index[i - 59:i + 1])
-
-                if current_predictions:
-                    self.rebalance(timestamp, current_predictions, current_volatilities,
-                                   current_prices, price_series)
-
-            # 4) 记录权益（每根 K 线一次）
-            self._record(timestamp)
+                self.execute_trade(symbol, 0.0, current_open[symbol], timestamp, reason='stop_loss')
+            j = i - 1
+            is_decision = (j % rebalance_interval == 0 if self.decision_hour is None
+                           else common_index[j].hour == self.decision_hour)
+            if is_decision:
+                pp = {s: float(preds[j, k]) for k, s in enumerate(symbols)
+                      if s not in stopped and np.isfinite(preds[j, k])}
+                vv = {s: float(vols[j, k]) for k, s in enumerate(symbols)}
+                if pp:
+                    self.rebalance(timestamp, pp, vv, current_open)
+            # Intrabar settlements apply to the units held after open execution.
+            # Mark prices are unavailable locally: use this candle's OPEN as proxy.
+            self._settle_funding(timestamp, symbols, inside[i], current_open)
+            self.mark_to_market(current_close)
+            if self.capital <= 0:
+                self._liquidate(timestamp + pd.Timedelta(hours=4), current_close)
+            elif self.liquidate_at_end and i == len(common_index) - 1:
+                for s, units in list(self.units.items()):
+                    if units:
+                        self.execute_trade(s, 0.0, current_close[s], timestamp + pd.Timedelta(hours=4), reason='fold_end')
+            self._record(timestamp + pd.Timedelta(hours=4))
+            if self.bankrupt_at is not None:
+                break
 
         equity_curve = pd.Series(
             [e for _, e in self.equity_curve],
@@ -257,7 +310,62 @@ class Backtester:
             trades=self.trades,
             metrics=metrics,
             bankrupt_at=self.bankrupt_at,
+            funding_history=pd.DataFrame(self.funding_history),
         )
+
+    @staticmethod
+    def _funding_arrays(data, symbols, index):
+        """Exact-open settles old units; later events in [open, close) settle new units.
+
+        Bucket-only synthetic inputs are interpreted as exact-open settlements.
+        Real data from data_loader preserves millisecond settlement timestamps.
+        """
+        boundary = np.zeros((len(index), len(symbols)))
+        inside = np.zeros_like(boundary)
+        ns = index.to_numpy(dtype='datetime64[ns]').astype(np.int64)
+        for k, s in enumerate(symbols):
+            frame = data[s]
+            if frame.attrs.get('funding_missing'):
+                raise ValueError(f"{s}: funding file missing")
+            events = frame.attrs.get('funding_events')
+            if events is None:
+                if 'funding_settle' not in frame:
+                    raise ValueError(f"{s}: funding settlements missing")
+                values = frame['funding_settle'].reindex(index).to_numpy(dtype=float)
+                if not np.isfinite(values).all():
+                    raise ValueError(f"{s}: funding settlements not finite")
+                boundary[:, k] = values
+                continue
+            if not events:
+                raise ValueError(f"{s}: funding events empty")
+            times = np.array([int(t) * 1_000_000 for t, _ in events], dtype=np.int64)
+            rates = np.array([r for _, r in events], dtype=float)
+            if not np.isfinite(rates).all() or len(np.unique(times)) != len(times):
+                raise ValueError(f"{s}: invalid/duplicate funding events")
+            rows = np.searchsorted(ns, times, side='right') - 1
+            valid = (rows >= 0) & (times < ns[-1] + pd.Timedelta(hours=4).value)
+            rows, times, rates = rows[valid], times[valid], rates[valid]
+            exact = times == ns[rows]
+            np.add.at(boundary[:, k], rows[exact], rates[exact])
+            np.add.at(inside[:, k], rows[~exact], rates[~exact])
+        return boundary, inside
+
+    def _settle_funding(self, timestamp, symbols, rates, prices):
+        for s, rate in zip(symbols, rates):
+            units = self.units.get(s, 0.0)
+            if units and rate:
+                pnl = -units * prices[s] * float(rate)
+                self.capital += pnl
+                self.funding_pnl += pnl
+                self.funding_history.append({'bar_open': timestamp, 'symbol': s,
+                    'units': units, 'rate_sum': float(rate), 'price_proxy': prices[s], 'pnl': pnl})
+        self._update_drawdown()
+
+    def _liquidate(self, timestamp, prices):
+        for s, units in list(self.units.items()):
+            if units:
+                self.execute_trade(s, 0.0, prices[s], timestamp, reason='liquidation')
+        self.bankrupt_at = timestamp
 
     # ------------------------------------------------------------------ 指标
     def calculate_metrics(self, equity: pd.Series = None) -> Dict[str, float]:
@@ -267,7 +375,8 @@ class Backtester:
         if len(equity) < 2:
             return {}
 
-        returns = equity.pct_change().dropna()
+        values = np.r_[self.initial_capital, equity.to_numpy(dtype=float)]
+        returns = pd.Series(values[1:] / values[:-1] - 1)
         periods_per_year = 365 * BARS_PER_DAY
         total_return = equity.iloc[-1] / self.initial_capital - 1
         years = len(returns) / periods_per_year
@@ -280,8 +389,7 @@ class Backtester:
         volatility = std * np.sqrt(periods_per_year)
         sharpe_ratio = returns.mean() / std * np.sqrt(periods_per_year) if std > 0 else 0.0
 
-        cummax = equity.cummax()
-        max_drawdown = ((equity - cummax) / cummax).min()
+        max_drawdown = float((values / np.maximum.accumulate(values) - 1).min())
 
         closes = [t['pnl'] for t in self.trades if 'pnl' in t]
         win_rate = sum(1 for p in closes if p > 0) / len(closes) if closes else 0.0
@@ -298,6 +406,8 @@ class Backtester:
             'calmar_ratio': calmar_ratio,
             'total_trades': len(self.trades),
             'final_equity': equity.iloc[-1],
+            'price_pnl': self.price_pnl, 'trading_cost': self.trading_cost,
+            'funding_pnl': self.funding_pnl,
         }
 
 

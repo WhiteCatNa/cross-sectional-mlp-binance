@@ -1,0 +1,17 @@
+{
+  "registered_at": "2026-11-21T21:54:57.193016+08:00",
+  "gen_id": "gen13_smooth_cross_mamba_rsi",
+  "protocol_sha256": "5cc80a81f8ad9e39fea8dea524e20524fa41914edb1aaf26f78257c2759b798c",
+  "code_sha256": {
+    "__init__.py": "e9d0a221848d9f9c9beadb528dc4378a32ca360dab45699957b79c959735a127",
+    "causal_data.py": "bf1bfbdf83ec902321e5415dcf7b4a60f414ff2aea1813bc2dfa72c295495ad6",
+    "diagnostics.py": "6cb072923020e85f174ba4a9f0df2d7ddebb00fdeedf56650d067cdc184d5b00",
+    "knowledge_base.py": "7d53ba2ce0af92fb3daaa4d8d42452a453171879da87534e23d31eb4e4c1556c",
+    "registry.py": "1daa3482bf3ad2527d370c04f270e5a5ea2df034f67e1b968737a6bab320ecc5",
+    "evaluators.py": "7df10c990e81f6b959f57f9f15ce39df78911d86ae6409ec48653904d26191bd",
+    "models_rsi.py": "788a93ed9f6f6dc79f81465760637e51d1049f6d01b2cd72bb240df5df878673",
+    "rsi_loop.py": "1c5eb9823f33c688043e299b815197abe4f6c961e73f7d4a184c1bf575c8eab9",
+    "test_rsi.py": "6fbc10aad165e788fec25be988f859a8a5abf23ed06f61b45310ab026fdd021a"
+  },
+  "cache_identity": "3064ef7f738a54a19e9a2b2fff1125cc6b57bfcd4e0359822ed12ea2fb0026e3"
+}

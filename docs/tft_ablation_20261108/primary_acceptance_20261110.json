@@ -1,0 +1,41 @@
+{
+  "status": "primary_passed_continuous_supplement_in_progress",
+  "created_utc": "2026-11-10T06:36:13.941502+00:00",
+  "jobs": 54,
+  "formal_replays": 18,
+  "focused_tests_passed": 67,
+  "independent_validation": "passed",
+  "risk_report": "complete_18_of_18",
+  "execution_constraint_breaches": 0,
+  "common_eligibility_days_verified": 974,
+  "funding_rows_reconstructed": 93612,
+  "canonical_first_model_prediction_max_difference": 0.0,
+  "formal_curve_visual_inspection": "six panels readable, all arms and costs retained",
+  "parameters_unchanged_after_previews": true,
+  "interim_previews_already_seen": [
+    "2024 H1",
+    "2025 January",
+    "calendar 2025"
+  ],
+  "historical_data_previously_inspected": true,
+  "source_hashes": {
+    "local_runs/tft_ablation_20261108_02/manifest.json": "fb9486f82b0488f3977332d99f3f0ff2c6daf9b69247032b730ccc658f19f2b8",
+    "local_runs/tft_ablation_20261108_02/TRAINING_COMPLETE.json": "e49d28902ffb776116d38fb2930715f7cf754faf937ceeceed39478b3f015f96",
+    "local_runs/tft_ablation_20261108_02/COMPLETE.json": "e551eee365c2a5b5109caf99dc5386818a3e532263785edabcac6054e3dbbf1d",
+    "local_runs/tft_ablation_20261108_02/comparison.csv": "575403a3d7dfeec15b01324fd0f035b767bee85ccbbb4cf363ec1e2ae52f1ca4",
+    "local_runs/tft_ablation_20261108_02/report/report_summary.json": "e6607ada6f2ae3fa223890349cd08099fe46018b59dbc66c3b39110152aa6a45",
+    "roles/tft_ablation_20261108/validation/formal_acceptance_02.json": "aac6d1c6f3109a206047b433e04d943686074cc40d716d7786398b18c4c79fb0",
+    "local_runs/tft_ablation_20261108_02/prediction_diagnostics/diagnostic_metadata.json": "0074157eb1a9b6a6099754e61318390f20601a96e1fa4edab1dd78679017ae33",
+    "local_runs/tft_ablation_20261108_02/formal_curves/all_windows.png": "d65dd0da82df8fd03281eab7838ba88428beefd8b690679cd0c388d2184cbd37",
+    "local_runs/tft_ablation_20261108_02/formal_curves/all_windows.pdf": "c873fc2251d49184c5ad4c176ada864296038aef21c03d42676a3b2c1adf13d7",
+    "local_runs/tft_ablation_20261108_02/preview_2025_full_20261110_01/receipt.json": "b1adf65130558087f362ee8782612ffacbeae749252a353c6d01b10c876b6105"
+  },
+  "continuous_supplement_owner": "roles/continuous_account_20261109/",
+  "limitations": [
+    "60 training-context symbols and 16 traded symbols",
+    "three seeds are not independent market samples",
+    "funding uses open-price proxy; next-open fills are simulated",
+    "5% ex-ante risk target is not an ex-post volatility cap",
+    "no per-seed net-return evidence"
+  ]
+}

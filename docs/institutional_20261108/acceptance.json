@@ -1,0 +1,56 @@
+{
+  "status": "accepted_for_local_cached_signal_replay",
+  "date": "2026-11-08",
+  "coordinator_role": "本主对话／研究总协调",
+  "project": "New project 2",
+  "code_root": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance",
+  "output_directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/institutional_20261108_01",
+  "chat_count": 6,
+  "completed_runs": 66,
+  "frozen_manifest_entries_checked": 161,
+  "current_input_hash_mismatches": [],
+  "focused_integration_tests": {
+    "passed": 98,
+    "failed": 0,
+    "scope": "institutional cache/signals/execution/independent tests plus relevant previous MLP/factor/accounting regressions",
+    "command": "pytest -q tests/test_institutional_cache.py tests/test_institutional_signals.py tests/test_institutional_execution.py tests/test_institutional_validation.py tests/test_mlp_execution.py tests/test_signal_research.py tests/test_fixed_signal_combinations.py tests/test_strategy.py tests/test_review_fixes.py tests/test_research_compare.py"
+  },
+  "research_conditions_technical_closure": {
+    "R1": "NaN保留和固定16币排名规则在结果前明确；原始特征最小样本规则保留，资金费及60日回看覆盖硬检查；共同E逐源时点审计通过。",
+    "R2": "原始毫秒资金费覆盖含回看期检查；精确开盘旧仓、桶内新仓、符号及时间边界测试；530712条流水从原始事件和成交复算通过。覆盖仍依赖现有8小时间隔约定。",
+    "R3": "10份缓存哈希及结构审计、2025-09-01严格拼接、三窗口974个共同E时点通过；历史训练时序未被缓存独立证明，保留为限制。",
+    "R4": "固定神经内部权重与50:50袖套、合并后5%归一及平滑/不交易区间后下调约束通过测试；66组执行权重及协方差复算通过。",
+    "R5": "正式结果前冻结输入；下一开盘成交、正常/双倍交易成本、资金费不加倍、终点平仓及66组权益恒等式通过审计。",
+    "R6": "三个独立半开窗口、时点网格、初值及终点清仓均通过；退化/缺失数据路径有测试，稳定输入顺序打破并列已在结果前接受并保留限制。"
+  },
+  "independent_validation": {
+    "all_runs_audited": 66,
+    "source_mask_times": 974,
+    "funding_rows_reconstructed": 530712,
+    "one_preselected_run_replayed": true,
+    "equity_points": 2196,
+    "equity_max_abs_difference": 1.8189894035458565e-12
+  },
+  "evidence_sha256": {
+    "local_runs/institutional_20261108_01/comparison.csv": "6c8e10b415bebf8163be955fd6c74ff78633b31541d5bfcc66cc4e6555802650",
+    "local_runs/institutional_20261108_01/manifest.json": "68ad5aee14916527877a4ec09f7018afb7529ac3ccba55a941386037a68b4f84",
+    "local_runs/institutional_20261108_01/integration_tests.json": "d3ecc97bebc0334c738c6014195afd2e06971cf66620668fcb36745540e7bf04",
+    "roles/institutional_20261108/risk/acceptance.json": "877a1527aa75087d48b8c8daaaea86514fc7fab38995ce9e30ad85f37c95a68d",
+    "roles/institutional_20261108/validation/FINAL_REPORT.md": "d6b629b24ca0f65e665e186d0061ea576c65f6e11b4f2d452dc80775c3c118db",
+    "roles/institutional_20261108/validation/deep_audit.json": "1d6e09a58ee5f7f35aeb10e0411aa4f60ecf2740718ad9fd95d74b62ab91e8bb",
+    "roles/institutional_20261108/validation/reproduction.json": "ee3041662c0727e33063b20a60599c43e9859322b904a78d4964439089202184",
+    "local_runs/institutional_20261108_01/report/comparison.pdf": "563a80bbe93893de439db3ae9dd183e7851b3b18f6d076f5fdd04b8a5167543b"
+  },
+  "limits": [
+    "本轮历史已查看，不是全新未触碰样本外检验。",
+    "缓存聚合种子且历史训练时序不能独立证明，不作独立种子显著性检验。",
+    "共同16币幸存子集，模型保留原60币训练上下文。",
+    "资金费开盘价代理、理想下一开盘成交及固定滑点假设；未复刻实盘止损或杀开关。",
+    "风险约束检查执行后权重，非持续约束；事前5%不保证事后波动。",
+    "排名并列沿用固定输入顺序，恒定信号可能产生顺序驱动持仓。",
+    "单组重跑使用同一冻结实现，并非另一独立引擎或66组全量重跑。"
+  ],
+  "no_retraining": true,
+  "no_live_orders": true,
+  "weights_changed_after_results": false
+}
