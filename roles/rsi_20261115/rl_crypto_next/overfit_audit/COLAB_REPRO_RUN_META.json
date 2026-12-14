@@ -1,0 +1,11 @@
+{
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "cpus": 2,
+  "ram_gb": 12.67,
+  "rc_prosecutor1": 0,
+  "rc_prosecutor2": 0,
+  "rc_pytest": 0,
+  "total_elapsed_sec": 1415.82,
+  "pytest_stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.13.18, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: /content/quant_audit_work\nplugins: anyio-4.16.0, platformdirs-4.14.9, langsmith-0.16.6, typeguard-4.6.1\ncollecting ... collected 8 items\n\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_exact_phipson_smyth_and_clopper_pearson_math PASSED [ 12%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_json_finiteness_sha256_and_zero_host_paths PASSED [ 25%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_p1_zero_blind_lockbox_leakage PASSED [ 37%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_p1_placebo_b20_finite_sample_calibration_and_provenance PASSED [ 50%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_p2_epistemic_calibration_zero_effect_and_paired_boot PASSED [ 62%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_all_124_2x2_interaction_identities_exact PASSED [ 75%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_markdown_epistemic_discipline_no_overclaims PASSED [ 87%]\nroles/rsi_20261115/rl_crypto_next/overfit_audit/test_overfit_audit_repro.py::test_cross_os_parity_against_v1_mac_baseline PASSED [100%]\n\n============================== 8 passed in 0.57s ===============================\n"
+}

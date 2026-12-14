@@ -1,0 +1,66 @@
+{
+  "gate_version": "opt10_promotion_gate_v2.3",
+  "author": "安徽铁建工程有限公司 蒋志伟",
+  "audit_mode": "pure_json_read_only_pre_colab_cloud_rule_v4",
+  "historical_bundles_loaded_on_mac": false,
+  "experiment_jsons_scanned": 124,
+  "synthetic_stress_jsons_excluded": 3,
+  "tier_a_core_trained_baseline": 186,
+  "recursive_sibling_trials_total": 1575,
+  "estimated_n_nominal_total": 1761,
+  "trials_by_agent": {
+    "agent01_1h_lowto": 91,
+    "agent02_mode_a_v2": 132,
+    "agent03_v17_features": 198,
+    "agent04_generalization": 223,
+    "agent05_reward_cvar": 44,
+    "agent06_architecture": 47,
+    "agent07_ensemble_risk": 148,
+    "agent08_execution_stress": 428,
+    "agent09_interpretability": 264
+  },
+  "hygiene_findings": [
+    {
+      "agent": "agent01_1h_lowto",
+      "severity": "INFO",
+      "topic": "1h_mode_b_postproc_ceiling_and_plateau",
+      "detail": "Tested 26 1h post-proc configs on H1_Fam1; best=L1Prox_0.015_6h (1x=+0.606, 2x=+0.491, TO=8.4x); plateau>=85%=0.04 (sharp peak!). Still far below promotion bar (requires Mode B v2 retrain)."
+    },
+    {
+      "agent": "agent03_v17_features",
+      "severity": "INFO",
+      "topic": "train_locked_6law_composite_and_trial_accounting",
+      "detail": "Screened 35 odd feature candidates (10 passed <=2023-12-31 train-locked filter). Round 1 locked 6 odd laws + 3 even gates: standalone 6-law composite 1x=+1.72/2x=+1.54/JA26=+4.36 (80/20 V16_Fam1 blend: 1x=+2.57, Calmar=5.91, JA26=-0.29 — still <0 on JA26, recommend exporting .npz & testing 70/30 with V16_WtEns). All hypotheses counted in Opt-10 cumulative N_nominal_total=1761 ledger."
+    },
+    {
+      "agent": "agent02_mode_a_v2",
+      "severity": "INFO",
+      "topic": "mode_a_v2_parameter_plateau_verified",
+      "detail": "Opt-02 Round 1 threshold sweep (4 thresholds): 4/4 win on all 6/6 champions with mean dSR_1x in [+0.137, +0.168] (broad flat plateau = 1.00)."
+    },
+    {
+      "agent": "agent09_interpretability",
+      "severity": "P2_METHOD_RISK",
+      "topic": "soft_dsr_trial_count",
+      "detail": "Opt-09 Round 1 comparison_table reports `dsr_n40` (N=40), understating true cumulative trials (N_nominal_total=1761, N_eff_corr=300). Use Opt-10 HAC-DSR(N_nominal=1761) as canonical promotion DSR."
+    },
+    {
+      "agent": "agent08_execution_stress",
+      "severity": "P2_SOFT_TRIAL_COUNT",
+      "topic": "soft_dsr_trial_count",
+      "detail": "Soft DSR trial-count detected (ROUND_1_REPORT.json:data_protocol.n_trials_dsr=28; ROUND_2_REPORT.json:data_protocol.n_trials_dsr=45); canonical gate uses N_nominal_total=1761."
+    },
+    {
+      "agent": "agent08_execution_stress",
+      "severity": "P2_UNADJUSTED_1H_VR",
+      "topic": "missing_utc_4h_compounded_sharpe_on_1h",
+      "detail": "1h metric files (ROUND_5_REPORT.json, ROUND_6_REPORT.json) omit UTC 4h-compounded Sharpe (`sr_1x_4h_equiv` / `vr_4h_over_4x1h`); Opt-10 Gate 4 enforces mandatory 4h-clock parity."
+    },
+    {
+      "agent": "agent09_interpretability",
+      "severity": "P2_UNADJUSTED_1H_VR",
+      "topic": "missing_utc_4h_compounded_sharpe_on_1h",
+      "detail": "1h metric files (ROUND_13_REPORT.json, ROUND_6_REPORT.json) omit UTC 4h-compounded Sharpe (`sr_1x_4h_equiv` / `vr_4h_over_4x1h`); Opt-10 Gate 4 enforces mandatory 4h-clock parity."
+    }
+  ]
+}

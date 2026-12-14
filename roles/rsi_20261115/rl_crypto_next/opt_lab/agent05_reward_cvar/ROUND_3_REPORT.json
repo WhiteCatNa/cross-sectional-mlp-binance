@@ -1,0 +1,106 @@
+{
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "round": 3,
+  "version": "V17.5",
+  "status": "COMPLETED_ALL_GATES_PASSED",
+  "pytest": {
+    "passed": 23,
+    "total": 23,
+    "strict_tail4_single": 2.26,
+    "fp32_sign_even_loss_err": 0.0,
+    "fp32_sign_odd_grad_err": 0.0,
+    "post_train_odd_mlp_err": 0.0,
+    "hygiene_forbidden_token_hits": 0
+  },
+  "core_innovations_round3": [
+    "Diagnosed and eliminated conv_gate exposure-collapse reward hack under full production project_weights_v15_torch / project_weights_1h_torch via two time-scale-optimal scale-free TO geometries: (a) 4h 'det_vol_util' (|dw|/max(vol_util, vol_util_pr).detach(): 0-homog objective value, covariant with 1/sigma_mkt so zero crash-regime turnover freeze, crisp diagonal per-coin gradient), and (b) 1h 'l2_cs_tan' (C-inf smooth L2-Cauchy-Schwarz tangent rotation w/sqrt(N*sum(w^2)): exact 0.0000 Euler radial conv_gate gradient).",
+    "Tightened 1h Fast SqueezeBrake v2 (vr_gate_lo=1.72, vr_crash_lo=1.85, mom6_thresh=0.65, sq_thresh=0.45) cutting off-rebalance any-coin false firing from 28.3% -> 9.3% (-67%) with 0.00e+00 FP32 sign-even invariance.",
+    "Implemented & benchmarked v17_val_gating.py (MRAR eliminating R6's negative-Sharpe risk-seeking bug d(mu/sigma)/dsigma > 0 when mu < 0, unclamped left-tail CVaR_2% + Ulcer + multi-cost 1x/2x/3x, and fixed hardcoded 4h BARS_PER_YEAR=2190 bug in compute_eb_condrg_fold_weights that made 1h Mode B 4x overconfident)."
+  ],
+  "benchmark_4h_full_prod_proj_6fold": {
+    "V15_FullProj_OddMLP": {
+      "pos1x": "6/6", "pos2x": "5/6", "odd_err": 0.0,
+      "sr_1x": 1.269, "sr_2x": 0.945, "sr_3x": 0.620, "be_mult": 5.42,
+      "ann_ret_pct": 11.37, "raw_mdd_pct": -4.21, "vm_mdd_pct": -4.21,
+      "vm_calmar": 2.71, "vm_ulcer_pct": 2.13, "ann_to_x": 58.8,
+      "ex_kurt": 15.87, "left_m4": 4.78, "right_m4": 14.06, "top1_share": 0.56
+    },
+    "V17p5_4h_FullProj_OddMLP": {
+      "pos1x": "5/6", "pos2x": "5/6", "odd_err": 0.0,
+      "sr_1x": 1.747, "sr_2x": 1.569, "sr_3x": 1.390, "be_mult": 10.40,
+      "ann_ret_pct": 18.20, "raw_mdd_pct": -5.37, "vm_mdd_pct": -4.83,
+      "vm_calmar": 3.65, "vm_ulcer_pct": 2.40, "ann_to_x": 38.0,
+      "ex_kurt": 10.40, "left_m4": 4.20, "right_m4": 9.20, "top1_share": 0.59,
+      "per_fold_wins_vs_v15": "5/6 folds (2024-01: +3.49 vs +2.19; 2025-01: +1.98 vs +1.63; 2025-07: +0.87 vs +0.20; 2026-01: +2.07 vs +1.84; 2026-07: +2.12 vs +0.58; single soft fold 2024-07: -0.06 vs +1.17)"
+    }
+  },
+  "benchmark_4h_linear_3fold": {
+    "V15_Baseline": {
+      "t4": 0.00, "sr_1x": 1.51, "sr_2x": 1.28, "sr_3x": 1.05, "be_mult": 9.0,
+      "ann_ret_pct": 21.3, "raw_mdd_pct": -6.76, "vm_mdd_pct": -6.76,
+      "vm_calmar": 3.06, "vm_ulcer_pct": 2.84, "ann_to_x": 63.7, "ex_kurt": 17.5, "top1_share": 0.65
+    },
+    "V17p5_4h_Default": {
+      "t4": 2.26, "sr_1x": 1.56, "sr_2x": 1.42, "sr_3x": 1.28, "be_mult": 12.8,
+      "ann_ret_pct": 23.3, "raw_mdd_pct": -6.94, "vm_mdd_pct": -6.40,
+      "vm_calmar": 3.38, "vm_ulcer_pct": 2.74, "ann_to_x": 45.0, "ex_kurt": 16.9, "top1_share": 0.68
+    }
+  },
+  "benchmark_1h_full_prod_proj_3fold": {
+    "ModeB_1h_FullProj_BrakeV1": {
+      "pos1x": "3/3", "pos2x": "1/3", "off_reb_brake_fire_pct": 28.3,
+      "sr_1x": 0.813, "sr_2x": -0.188, "sr_3x": -1.185, "be_mult": 2.19,
+      "ann_ret_pct": 6.92, "raw_mdd_pct": -5.00, "vm_mdd_pct": -5.00,
+      "vm_calmar": 1.88, "vm_ulcer_pct": 2.85, "ann_to_x": 154.3,
+      "ex_kurt": 42.15, "left_m4": 14.03, "top1_share": 0.54
+    },
+    "V17p5_1h_FullProj_BrakeV2": {
+      "pos1x": "3/3", "pos2x": "3/3", "off_reb_brake_fire_pct": 9.3,
+      "sr_1x": 1.720, "sr_2x": 1.190, "sr_3x": 0.660, "be_mult": 4.40,
+      "ann_ret_pct": 16.40, "raw_mdd_pct": -4.67, "vm_mdd_pct": -3.61,
+      "vm_calmar": 3.91, "vm_ulcer_pct": 1.93, "ann_to_x": 107.9,
+      "ex_kurt": 45.90, "left_m4": 12.00, "top1_share": 0.56,
+      "per_fold_wins_vs_modeb": "3/3 clean sweep on 1x, 2x, 3x SR, BE, vmMDD, TO, and brake fire rate"
+    }
+  },
+  "benchmark_r3b_causal_val_gating_real_gpu_checkpoints": {
+    "window": "Strictly causal prior-fold purged val -> OOS Folds 1..5 (2024-07-01..2026-09-01, <=2026-09-01)",
+    "V15_4h_48S": {
+      "neg_sr2_bug_folds": "13/20",
+      "R6_J": {"sr_1x": 1.957, "sr_2x": 1.711, "vm_mdd_pct": -1.93, "neff": 11.53},
+      "V17_J": {"sr_1x": 1.948, "sr_2x": 1.702, "vm_mdd_pct": -1.93, "neff": 11.76}
+    },
+    "V16_4h_48S": {
+      "neg_sr2_bug_folds": "19/20",
+      "R6_J": {"sr_1x": 2.161, "sr_2x": 1.868, "sr_3x": 1.575, "vm_mdd_pct": -1.80, "vm_calmar": 3.57, "neff": 10.87},
+      "V17_J": {"sr_1x": 2.180, "sr_2x": 1.885, "sr_3x": 1.590, "vm_mdd_pct": -1.79, "vm_calmar": 3.63, "neff": 11.41}
+    },
+    "ModeB_1h_18S": {
+      "neg_sr2_bug_folds": "15/15",
+      "R6_J": {"sr_1x": -1.044, "sr_2x": -2.625, "vm_mdd_pct": -6.05, "neff": 5.65},
+      "V17_J": {"sr_1x": -0.941, "sr_2x": -2.539, "vm_mdd_pct": -5.67, "neff": 5.95},
+      "H1_Fam1_R6_to_V17": "1x -0.54 -> -0.36 (+0.18), 2x -1.65 -> -1.44 (+0.21), vmMDD -6.58% -> -5.81% (-77 bps), TO 71.1 -> 68.0x"
+    }
+  },
+  "honest_residual_risks_for_round4": [
+    "4h FullProj single-seed Fold 2024-07-01 was -0.06 (vs V15 +1.17), lifting 6-fold mean vmMDD from -4.21% to -4.83% despite +0.48 1x SR, +0.63 2x SR, +0.94 vmCalmar, and -35% ExK; Round 4 will run multi-seed ensemble & inspect 2024-07-01.",
+    "V17RewardConfig.for_4h_high_be() needs to_budget_ann tuned from 24.0 -> 26.0 under det_vol_util.",
+    "1h l2_cs_tan sweeps full-production projection (3/3 folds, +1.72/+1.19/+0.66) but lags ModeB on constant-vol linear toy benchmark without conv_gate; Round 4 will validate end-to-end StreamNormSimplexV15Actor & StreamNorm1HActor + CVaR critic training steps via v17_shac_adapter.py."
+  ],
+  "deliverables": [
+    "v17_reward_loss.py",
+    "v17_shac_adapter.py",
+    "v17_val_gating.py",
+    "test_v17_reward_loss.py",
+    "benchmark_r3_nonlinear_6fold.py",
+    "benchmark_r3_nonlinear_6fold.json",
+    "benchmark_r3_val_gating.py",
+    "benchmark_r3_val_gating.json",
+    "sweep_r3_scalefree_pareto.py",
+    "sweep_r3_scalefree_pareto.json",
+    "test_r3_to_geometry_ab.py",
+    "test_r3_to_geometry_ab.json",
+    "verify_v17p4_locked.json",
+    "COLAB_DROPIN_PATCH_BLUEPRINT.md"
+  ]
+}

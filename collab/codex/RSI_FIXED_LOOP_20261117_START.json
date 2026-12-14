@@ -1,0 +1,28 @@
+{
+  "recorded_at": "2026-11-17T21:46:25.896387+08:00",
+  "status": "smoke_passed_formal_cycle_running",
+  "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_fixed_loop_20261117_01",
+  "protocol_sha256": "3eac64fc87a3fba7a6aa09bf58fba3f51e7263f05267b1d8488d1ad5a2a7c171",
+  "registration_sha256": "f24ec42790dd33eba92a0aea3b5c39b9b6323c1de12e205af1ae6c6def1baeb6",
+  "input_pins": 134,
+  "controller_and_runner_tests": 12,
+  "smoke_accounts": 3,
+  "smoke_completed_at": "2026-11-17T21:45:09.252498+08:00",
+  "formal_replay_budget": 14,
+  "new_training": 0,
+  "new_model_inference": 0,
+  "new_network_calls": 0,
+  "live_orders": 0,
+  "evidence_level": "historical_descriptive_only",
+  "selection_windows": {
+    "development": [
+      "2024-01-01",
+      "2025-01-01"
+    ],
+    "validation": [
+      "2025-01-01",
+      "2025-09-01"
+    ]
+  },
+  "tail_policy": "report only, cannot modify frozen selection"
+}

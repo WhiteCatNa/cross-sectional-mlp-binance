@@ -1,0 +1,14 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=500 characters.
+
+Two new descriptive analyses (no new replays, no parameter changes):
+1) Leave-one-segment-out selection on the existing 10-config x 3-disjoint-segment metrics (2024; 2025 Jan-Aug; 2025 Sep-2026 Aug, all examined during design):
+   - hold out 2024: pick by other two -> iter7, held-out Sharpe 2.245 vs baseline 1.407, mean of all configs 2.022
+   - hold out 2025JanAug: pick iter8 -> 2.923 vs baseline 2.873, mean all 3.024
+   - hold out 2025Sep2026Aug: pick iter6b -> 2.127 vs baseline 1.304, mean all 1.862
+   - segment rank correlation (Spearman): 2024 vs last 0.407 (p=0.24); adjacent segments 0.809 (p=0.005)
+2) Risk-estimator stage-1 robustness (qlike difference candidate minus C0, 973 days): C3 mean -0.1188 but median +0.1178, 5% winsorized +0.0558, drop-worst-1 mean -0.0030, share of days with positive (worse) difference 67.7%. The single day 2024-12-03 contributes 97.5% of the mean.
+
+Questions:
+(1) Does the leave-one-segment-out result legitimately support "the improvement family beats baseline in every segment", given all three segments participated in design? What exactly can we claim and not claim?
+(2) Is the gap between the selected champion and the all-config segment mean a usable lower bound on selection optimism? Any trap in reading it that way?
+(3) Given this plus the 74-day forward result (-2.0) and width32 still running, what is the single most informative next analysis that does not reuse the forward window for tuning?

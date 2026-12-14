@@ -1,0 +1,14 @@
+You are the skeptical reviewer. Read-only, no tools, no runtime verification. Reply in Chinese, <=550 Chinese characters.
+
+New evidence (pre-registered before results, pipeline passed two hard gates: extended features identical to frozen cache on 2068 overlap rows, max abs error 0; frozen-checkpoint scores reproduce scores.npy with max error 0 on the 62 in-design rows):
+- Forward window 2026-09-01..2026-11-14, 74 daily decisions, unchanged frozen configs, net of costs+funding, 1x:
+  baseline_16w Sharpe -2.696; iter7_vhl15 -2.053; iter8_multiscale -1.973. 2x costs: -2.879 / -2.322 / -2.233.
+  Turnover 2.0-3.3x; ex-ante vol at the 5% cap; max drawdown -3.1% to -3.7%; price PnL -185..-234 USDT on 10,000.
+- Post-hoc diagnostic (labels used only to describe): mean rank IC +0.014, t=0.40; top-quintile 7d return -1.30%, bottom -0.07%, spread -1.23%; positive-spread days 52.9%.
+  Same diagnostic code on the in-design 62 rows gives IC +0.041, t=1.23 (sanity, in-sample).
+- Historical (2024-01..2026-09, repeatedly examined, candidate-only): 2.504 / 2.547 vs baseline 1.673.
+
+Questions:
+(1) Given 74 days (annualized-Sharpe SE ~2.2), what should this result change in our beliefs, and what must we refuse to conclude (either direction)?
+(2) Is "rank IC slightly positive but top-minus-bottom quintile negative" a sign of a pipeline bug, or a legitimate tail/noise phenomenon? What minimal check would distinguish them?
+(3) Minimal defensible next step: stop the program, keep accumulating forward evidence, or test one pre-registered hypothesis? No tuning on this window.

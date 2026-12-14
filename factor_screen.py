@@ -19,7 +19,13 @@ from xs_nn_study import expected_max_sharpe
 
 OUT = config.RESULTS_DIR / "factors"
 SPLITS = ('train', 'val')
+DIRECTIONS_PER_FEATURE = 2  # 每个特征同时测试 +1 / -1 两个方向并按训练集选优（Issue #21）
 _M = _P = None
+
+
+def screening_sharpe_bar(n_features: int, years: float) -> float:
+    """单因子双向筛选（2 * n_features 次检验）的零能力期望最大夏普门槛。"""
+    return expected_max_sharpe(DIRECTIONS_PER_FEATURE * n_features, years)
 
 
 def _init():
@@ -79,7 +85,8 @@ def main():
     best = best.drop(columns=[f'{s}_returns' for s in SPLITS]).merge(combo, on='feature')
 
     years = len(base['train']) / 365
-    bar = expected_max_sharpe(len(FEATURES), years)
+    n_trials = DIRECTIONS_PER_FEATURE * len(FEATURES)
+    bar = screening_sharpe_bar(len(FEATURES), years)
     b_dd_vol = -base_stats['train']['mdd'] / base_stats['train']['vol']
     best['c1_train_sharpe_vs_bar'] = best['train_sharpe'] > bar
     best['c2_val_positive'] = best['val_sharpe'] > 0
@@ -101,7 +108,7 @@ def main():
     passed = best[best.passed]
     lines = ["# 单因子筛选结论", "",
              f"round5：训练夏普 {base_stats['train']['sharpe']:.2f}、验证夏普 {base_stats['val']['sharpe']:.2f}；"
-             f"条件 1 的门槛（38 个零能力策略的期望最大夏普）{bar:.2f}。", ""]
+             f"条件 1 的门槛（{n_trials} 个零能力策略的期望最大夏普，{len(FEATURES)} 个因子 × 正反两方向）{bar:.2f}。", ""]
     if passed.empty:
         lines.append("**没有因子通过全部四个条件。**")
     else:

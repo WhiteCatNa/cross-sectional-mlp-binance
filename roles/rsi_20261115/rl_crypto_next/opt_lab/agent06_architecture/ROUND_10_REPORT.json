@@ -1,0 +1,83 @@
+{
+  "checks": {
+    "missing_oi_poison_err": {
+      "actor_mu": 0.0,
+      "simplex_w": 0.0,
+      "critic_q": 0.0,
+      "critic_cvar": 0.0,
+      "degenerate_1coin_oi_collapsed": true
+    },
+    "anti_mom_domination_adversarial_plus50_logit": {
+      "cap_mom": 0.45,
+      "observed_max_w_mom": 0.45,
+      "observed_min_w_carry": 0.195455,
+      "observed_min_w_nonbasis": 0.195455,
+      "simplex_sum_err": 0.0
+    },
+    "cross_stream_mom_1e5_shock_leak": {
+      "into_carry": 0.0,
+      "into_nonbasis": 0.0,
+      "into_crowd": 0.0
+    },
+    "oi_50pct_outage_global_reg_dilution_err": {
+      "oi_mean_err": 3.6e-08,
+      "oi_std_err": 5e-09
+    },
+    "temporal_causal_prefix_err": 0.0,
+    "all_params_live_grad": true,
+    "adversarial_post_step_min_q_gap": 0.080564,
+    "isolated_stream_grad_norms": {
+      "mom": 0.007476,
+      "carry": 0.003999,
+      "nonbasis": 0.004451,
+      "crowd": 0.00813
+    }
+  },
+  "presets": {
+    "V18_Grand4Stream_d16": {
+      "actor_params": 19198,
+      "critic_params": 13811,
+      "total_params": 33009,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 6e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 3e-08,
+      "min_quantile_gap": 0.163287
+    },
+    "V18_Compact4Stream_d12": {
+      "actor_params": 14207,
+      "critic_params": 7451,
+      "total_params": 21658,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 3e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 6e-08,
+      "min_quantile_gap": 0.163107
+    },
+    "V18_BasisNonBasis_SealedMom_d16": {
+      "actor_params": 19022,
+      "critic_params": 13811,
+      "total_params": 32833,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 6e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 6e-08,
+      "min_quantile_gap": 0.166519
+    },
+    "V18_V15Compat_4Stream_d16": {
+      "actor_params": 18491,
+      "critic_params": 13163,
+      "total_params": 31654,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 7.5e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 3e-08,
+      "min_quantile_gap": 0.170824
+    }
+  },
+  "elapsed_sec": 0.717
+}

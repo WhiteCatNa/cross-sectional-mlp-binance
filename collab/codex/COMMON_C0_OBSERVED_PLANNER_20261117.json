@@ -1,0 +1,101 @@
+{
+  "recorded_at_local_utc_label": "2026-11-17T09:59:30.605134+00:00",
+  "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_observed_planner_20261117_01",
+  "delivery_sha256": "42fd8a195554e21cb8070815f36c21d111d25a6b27b21675604ba87c2479ad9a",
+  "verification": {
+    "status": "passed_engineering_only",
+    "verified_at_local_utc_label": "2026-11-17T00:56:28.538630+00:00",
+    "tests_passed": 30,
+    "input_pins_verified": 1024,
+    "output_pins_verified": 814,
+    "historical_accounts": 6,
+    "historical_days": 7,
+    "events": 794,
+    "restarts": 82,
+    "duplicate_receipts_ignored": 82,
+    "financial_path_errors": {
+      "independent_cash": 0.0,
+      "independent_peak": 0.0,
+      "independent_units": 0.0,
+      "saved_cash": 0.0,
+      "saved_peak": 0.0,
+      "saved_units": 0.0,
+      "saved_weights": 0.0
+    },
+    "observed_admission": {
+      "account_capital": 10000.0,
+      "duplicate_receipts_ignored": 4,
+      "evidence": "Replay of actual original public observations; no new live collection and no strategy return",
+      "formal_execution_enabled": false,
+      "funding_settlements": 48,
+      "open_positions": 0,
+      "quote_symbols": 16,
+      "real_source_rejections": [
+        {
+          "case": "historical_plan",
+          "output_created": false,
+          "reason": "Historical cache is not a prospective signal"
+        },
+        {
+          "case": "stale_clock",
+          "output_created": false,
+          "reason": "Clock calibration expired"
+        }
+      ],
+      "recorded_observations_reused": 4,
+      "restart": true,
+      "status": "passed"
+    },
+    "new_training": 0,
+    "new_neural_inference": 0,
+    "new_market_requests": 0,
+    "formal_forward_run_started": false,
+    "prospective_strategy_days": 0,
+    "goal_achieved": false,
+    "limitations": [
+      "Observed planning/fill contracts use synthetic quote and generation providers in unit tests; no real future strategy intent/fill was executed.",
+      "The four actual HTTP observations were previously collected and replayed only into a zero-position account.",
+      "Funding late/conflict protection is active; correction/recovery and final liquidation/retry lifecycle still require completion.",
+      "No scheduler or exchange order client was installed or started."
+    ]
+  },
+  "expiry_audit": {
+    "status": "passed",
+    "tests_passed": 1,
+    "combined_tests": 31,
+    "scope": "opposite expiry-clock bounds and retained partially-filled holdings",
+    "source_registration_sha256": "0ddbbec8cf4706d92b4da576621bd46dcf85278405c89901c042ce6ced5f5db7",
+    "test_log_sha256": "33b662fdd3508192388779035d895f2d57122672755940fd2356172dbe21537b"
+  },
+  "antigravity": {
+    "status": "no_substantive_review_obtained",
+    "model": "gemini-3.8-flash-low",
+    "attempts": [
+      {
+        "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_observed_planner_20261117_01/antigravity_review",
+        "conversation_id": "",
+        "response_sha256": "ce1b0a306d71a822aa7a34d6705e120b21ac5e83ab08543a2cfc4b4d809958db",
+        "exit_code": 1,
+        "error": "Eligibility check failed: Post \"https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist\": EOF",
+        "num_turns": 0,
+        "reported_tokens": 0
+      },
+      {
+        "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_observed_planner_20261117_01/antigravity_review/retry_01",
+        "conversation_id": "",
+        "response_sha256": "ce1b0a306d71a822aa7a34d6705e120b21ac5e83ab08543a2cfc4b4d809958db",
+        "exit_code": 1,
+        "error": "Eligibility check failed: Post \"https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist\": EOF",
+        "num_turns": 0,
+        "reported_tokens": 0
+      }
+    ],
+    "retry_policy": "One retry only after confirmed terminal failure before conversation creation; not relaunched on timeout",
+    "source_sha256": {
+      "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_observed_planner_20261117_01/ingress.py": "7226ed9fdb0a0daec67d96b365e40aceb7368e8eafd9162a57d1205743fecbfa",
+      "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_observed_planner_20261117_01/execution_book.py": "c6ea3cd4f270fe0c1a0bba3318d2b476b427642d92f19c6a3a3fd47c66663edf"
+    },
+    "source_unchanged": true
+  },
+  "goal_achieved": false
+}

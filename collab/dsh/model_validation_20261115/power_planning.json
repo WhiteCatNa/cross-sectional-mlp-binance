@@ -1,0 +1,48 @@
+{
+ "rows": [
+  {
+   "true_sharpe": 0.5,
+   "years_needed_80pct": 24.73,
+   "days_needed": 9028
+  },
+  {
+   "true_sharpe": 1.0,
+   "years_needed_80pct": 6.18,
+   "days_needed": 2257
+  },
+  {
+   "true_sharpe": 1.5,
+   "years_needed_80pct": 2.75,
+   "days_needed": 1004
+  },
+  {
+   "true_sharpe": 2.0,
+   "years_needed_80pct": 1.55,
+   "days_needed": 565
+  },
+  {
+   "true_sharpe": 2.2,
+   "years_needed_80pct": 1.28,
+   "days_needed": 467
+  },
+  {
+   "true_sharpe": 2.5,
+   "years_needed_80pct": 0.99,
+   "days_needed": 362
+  },
+  {
+   "true_sharpe": 3.0,
+   "years_needed_80pct": 0.69,
+   "days_needed": 251
+  }
+ ],
+ "se_74d": 2.2209080198046096,
+ "power_74d": {
+  "0.0": 0.05,
+  "1.0": 0.116,
+  "1.5": 0.166,
+  "2.2": 0.256,
+  "2.5": 0.302
+ },
+ "assumptions": "iid daily returns, one-sided 5%, 80% power; autocorrelation ignored"
+}

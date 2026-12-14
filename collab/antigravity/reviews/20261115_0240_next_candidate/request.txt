@@ -1,0 +1,10 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=300 characters.
+
+Context: width32 matrix still running; the 2026-09..11 forward window has already been used once (3 configs + width32 to come). Evidence: historical 2.5 is selection-contaminated; forward 74d negative; sleeve forward IC ~0, TFT forward IC +0.076 (not significant).
+
+Proposal (draft only, not executed):
+1) Stability-screened sleeve: define feature stability using ONLY pre-2026-09 data (2021-2023 vs 2024-01..2026-09 sign agreement, |IC|>=0.02), rebuild the 40% sleeve, keep everything else frozen; historical descriptive, decision only on post-2026-11-15 forward data.
+2) Drop the sleeve, TFT only — explicitly rejected as post-hoc unless registered before seeing forward data (we already saw it).
+3) Stop iterating; paper-track the existing candidate.
+
+Question: is proposal 1 legitimate under the no-peeking rule, or does using 2024-01..2026-09 for the stability screen still contaminate it? One-line recommendation.

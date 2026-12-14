@@ -1,0 +1,29 @@
+{
+ "completed": 14,
+ "wall_minutes_between_completions": [
+  2.8,
+  4.2,
+  9.4,
+  67.0,
+  82.6,
+  22.6,
+  41.0,
+  20.5,
+  29.2,
+  28.0,
+  168.0,
+  84.5,
+  109.9
+ ],
+ "median_wall_min": 29.2,
+ "max_wall_min": 168.0,
+ "remaining_jobs": 4,
+ "eta_hours_at_median": 1.9,
+ "eta_hours_at_max": 11.2,
+ "note": "wall gaps include governor stop/start and MPS waits; job 15 started at the last completion",
+ "current_job": "2026-01-01/seed_2",
+ "current_elapsed_min": 19.9,
+ "remaining_jobs_incl_current": 4,
+ "projected_finish_if_typical": "2026-11-15 04:09",
+ "updated_at": "2026-11-15T02:32:51.263511+08:00"
+}

@@ -1,0 +1,31 @@
+{
+  "verified_at": "2026-11-15T02:06:14.256171+08:00",
+  "source": "roles/frozen_control_repair_20261115_01/ledgers/opt_frozen_risk_control_055__cost{1,2}/equity.csv.gz",
+  "method": "canonical 4h equity returns, sqrt(365*6) annualisation, ddof=1",
+  "reported": {
+    "cost1": {
+      "sharpe": 1.939,
+      "total_return_pct": 34.0412,
+      "max_drawdown_pct": -3.2563
+    },
+    "cost2": {
+      "sharpe": 1.6794,
+      "total_return_pct": 28.8323
+    }
+  },
+  "measured": {
+    "cost1": {
+      "sharpe": 1.9392,
+      "total_return_pct": 34.041,
+      "max_drawdown_pct": -3.256,
+      "points": 6288
+    },
+    "cost2": {
+      "sharpe": 1.6795,
+      "total_return_pct": 28.832,
+      "max_drawdown_pct": -3.454,
+      "points": 6288
+    }
+  },
+  "matches_reported": true
+}

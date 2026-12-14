@@ -1,0 +1,13 @@
+{
+  "fixed_at": "2026-11-15T02:40:07.728878+08:00",
+  "item": "stale audit test (test_02_audit_inspects_frozen_seed_and_device_code)",
+  "change": "test now reads the FROZEN trainer source (what audit_formal_02 is meant to audit) and skips if that tree is absent; worktree source is a different implementation (audit #17)",
+  "files": {
+    "tests/test_tft_ablation_validation.py": {
+      "before": "ffa9e35c4337bce67df875622d52e523e3379f4fb7b8f5b4d4801bed26da9b64",
+      "after": "34cef0b1f1557bd9cab348cb5cdcc6d9d8f7277a8cee1af53f69ee75f7997d9d"
+    }
+  },
+  "suite": "371 passed, 0 failed (project tests + audit tests)",
+  "not_a_weakening": "the audit still asserts the frozen structure strictly; only the target file changed, and the worktree refactor is documented instead of audited"
+}

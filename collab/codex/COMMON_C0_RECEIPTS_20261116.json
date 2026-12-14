@@ -1,0 +1,12 @@
+{
+  "recorded_at": "2026-11-16T07:05:34.561548+00:00",
+  "role": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_receipts_20261116_03",
+  "status": "passed_offline_receipt_integration",
+  "verification_sha256": "e0c3a4e6c7c5960a9afda0ceff5a20087c49a28ff3a5859d294f8a598444d2e6",
+  "protocol_sha256": "a4b1bf19afe8f00fe7c7aaa48310289a0a4e284a8ca3d197671d5e642d1fc11a",
+  "execution_registration_sha256": "b72da8585659ebf376fe79425a654e59cb02cfdaf2ce79ecc8884389bbf771c9",
+  "tests_passed": 31,
+  "execution_fixtures": 6,
+  "goal_achieved": false,
+  "prospective_days": 0
+}

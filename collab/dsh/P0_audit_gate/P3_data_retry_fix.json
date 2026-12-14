@@ -1,0 +1,18 @@
+{
+  "fixed_at": "2026-11-15T00:44:46.898277+08:00",
+  "plan_item": "P3 incremental data retry",
+  "file": {
+    "path": "update_data.py",
+    "before": "f44caadb9ac0eb526335b10deb5830a285c18c3f6e737e84c47bffdc156b6dca",
+    "after": "b63df319095df2e9cd7454f08a02c1435b8ef4f672bb63f0917409223142a71f",
+    "patch": "roles/code_audit_20261114/patches/update_data.patch"
+  },
+  "changes": [
+    "_fetch_daily: 3 attempts with backoff; 404 = absent (not an error); bad zip/http/None retried then reported as failed",
+    "update_klines and _append_daily record every failed/absent day into _MISSING instead of silently skipping",
+    "main writes data_live/_missing_days.json and prints a warning when any day is missing"
+  ],
+  "scope": "data_live incremental pipeline only; frozen data/ is never written",
+  "tests": "roles/code_audit_20261114/tests/test_update_data_missing.py :: 5 passed",
+  "not_done": "download.py (the frozen-data builder) is untouched by design; the 2022 gaps in data/ remain and are documented, not backfilled"
+}

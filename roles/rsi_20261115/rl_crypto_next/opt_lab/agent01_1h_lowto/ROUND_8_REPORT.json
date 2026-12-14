@@ -1,0 +1,33 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 8,
+  "sprint_cycle": 3,
+  "version": "Mode B v2.4 Hardened End-to-End (Defensive MTF CLI Assembly + Boundary/Crash Hardening + Production Handoff)",
+  "cloud_rule_v4_compliance": {
+    "heavy_local_mac_compute": false,
+    "local_mac_verification": "py_compile all *.py + test_mode_b_v24_fast.py (T<=64, N=6 synthetic only -> 11/11 PASSED in 3.64s, 0 warnings, 0 forbidden hits)"
+  },
+  "sprint_cycle_3_deliverables": {
+    "train_1h_v2_gpu_v24_mtf_assembly": [
+      "Under --v24-preset, assembly automatically emits ModeB_V24_1h_WtEns_*_CausalInvCorrDD_Defensive (apply_causal_1h_v24_defensive_overlay, max_mult<=1.0) and MTF_4hModeA_1hModeBV24_DefensiveConvex (blend_mtf_4h_1h_defensive, convex sum<=1.0, 0.00e+00 causal & sign-odd, Hard C0).",
+      "Hardened small-synthetic split path so --smoke runs cleanly on ultra-tiny T=64, N=6 synthetic bundles (<1.5s) while remaining bit-identical on T>=180 and full 49,656-bar 1h bundles."
+    ],
+    "boundary_and_crash_hardening_proven": [
+      "All-dead coin bars (alive==False for all coins) -> exact 0.00 weights, zero NaN/Inf.",
+      "Single-alive coin bars -> exact 0.00 dead weights, Hard C0, zero div-by-zero.",
+      "Extreme -55% single-hour flash crash + 6x vol spike -> finite equity/kurtosis/Sharpe, mult in [min_total_mult, 1.0].",
+      "Mid-block UTC start (02:00) -> exact UTC 4h compounding bucket alignment.",
+      "End-to-end CLI smoke on --v24-preset --include-fam5 --only-family 4 (Fam5 NoCrowd) AND multi-family --v24-preset --mode-a-npz assembly verified in <1.5s."
+    ],
+    "production_handoff": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent01_1h_lowto/HANDOFF_MODE_B_V24.md"
+  },
+  "verification": {
+    "py_compile_all_py": "PASS",
+    "test_mode_b_v24_fast": "11/11 PASSED in 3.64s (0 warnings)",
+    "forbidden_token_hits": 0
+  },
+  "next_sprint_cycle_4_plan": [
+    "Check if Opt-16 landed colab_v24_defensive_audit.json or any hourly_1h_v24 checkpoints; if landed, dissect results immediately.",
+    "Otherwise engineer Mode B v2.4b cross-sectional Squeeze-Dispersion & Funding-Carry Regime Gate (strictly pre-2024 math derivation + synthetic verification <2s on Mac) and verify 100% AST/import cleanliness across all opt_lab/agent01_1h_lowto/ modules."
+  ]
+}

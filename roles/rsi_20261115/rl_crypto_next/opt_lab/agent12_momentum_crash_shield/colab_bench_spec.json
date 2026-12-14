@@ -1,0 +1,185 @@
+{
+  "spec_version": "1.3",
+  "owner": "Opt-12",
+  "agent": "agent12_momentum_crash_shield",
+  "title": "Momentum-Crash & Factor-Rotation Shield Colab CPU Benchmark Specification (Round 4)",
+  "execution_target": "colab_cpu",
+  "requires_gpu": false,
+  "module_path": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+  "runner_module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.colab_bench_runner",
+  "v18_hook_symbol": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield.apply_momentum_crash_shield_causal",
+  "torch_end_to_end_symbol": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield.MomentumCrashShieldTorch.forward_end_to_end_single",
+  "data_ceiling_iso": "2026-09-01",
+  "oos_window": "2024-01-01 .. 2026-09-01",
+  "bundles": {
+    "u16_4h": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+    "u60_4h": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz"
+  },
+  "invariants_required": {
+    "sign_odd_max_abs_err_fp32": 0.0,
+    "sign_even_hazard_max_abs_err_fp32": 0.0,
+    "prefix_causality_max_abs_err": 0.0,
+    "coin_permutation_max_abs_err": 1e-6,
+    "pillar_key_order_max_abs_err": 0.0,
+    "scale_down_only_max_mult": 1.0,
+    "max_total_pillar_alloc": 1.0,
+    "hard_c0_max_coin": 0.18,
+    "hard_c0_max_gross": 2.0,
+    "hard_c0_max_abs_net": 0.05,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "benchmarks": [
+    {
+      "id": "opt12_u16_u60_u44_pillar_rotation_and_surgical_shield",
+      "description": "Evaluate all 6 pre-registered scale-down-only Momentum-Crash Shield presets on frozen u16_4h, u60_4h, and disjoint BTC-absent u44_4h (<= 2026-09-01).",
+      "gpu_tier": "cpu",
+      "requires_gpu": false,
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.colab_bench_runner",
+      "entrypoint": "benchmark_bundle",
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.colab_bench_runner --u16-bundle checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz --u60-bundle checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz --out-json roles/rsi_20261115/rl_crypto_next/opt_lab/agent12_momentum_crash_shield/COLAB_BENCH_RESULTS.json",
+      "variants": [
+        {
+          "name": "MCS_Balanced_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_pillar_rotation",
+          "params": {
+            "hazard_knee": 0.22,
+            "max_rotation_frac": 0.70,
+            "rotation_reinvest_frac": 0.85,
+            "scale_floor": 0.55,
+            "mom_subspace_floor": 0.25,
+            "max_net": 0.05,
+            "exact_zero_center": false
+          }
+        },
+        {
+          "name": "MCS_Conservative_LowTO_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_pillar_rotation",
+          "params": {
+            "hazard_knee": 0.30,
+            "attack_alpha": 0.35,
+            "release_alpha": 0.10,
+            "max_rotation_frac": 0.55,
+            "rotation_reinvest_frac": 0.90,
+            "scale_floor": 0.70,
+            "mom_subspace_floor": 0.40,
+            "deadband": 0.004,
+            "max_net": 0.05,
+            "exact_zero_center": false
+          }
+        },
+        {
+          "name": "MCS_SqueezeAware_BasisRot_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_pillar_rotation",
+          "params": {
+            "w_wl_rev": 0.28,
+            "w_rebound_asym": 0.24,
+            "w_crowding": 0.26,
+            "w_squeeze_joint": 0.22,
+            "hazard_knee": 0.20,
+            "max_rotation_frac": 0.80,
+            "rotation_reinvest_frac": 0.80,
+            "squeeze_carry_discount": 0.90,
+            "scale_floor": 0.50,
+            "mom_subspace_floor": 0.20,
+            "max_net": 0.05,
+            "exact_zero_center": false
+          }
+        },
+        {
+          "name": "MCS_Comomentum_Focus_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_pillar_rotation",
+          "params": {
+            "w_wl_rev": 0.25,
+            "w_rebound_asym": 0.20,
+            "w_crowding": 0.45,
+            "w_squeeze_joint": 0.10,
+            "hazard_knee": 0.22,
+            "max_rotation_frac": 0.65,
+            "rotation_reinvest_frac": 0.85,
+            "scale_floor": 0.60,
+            "mom_subspace_floor": 0.30,
+            "max_net": 0.05,
+            "exact_zero_center": false
+          }
+        },
+        {
+          "name": "MCS_Surgical_Single_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_shield_single",
+          "params": {
+            "hazard_knee": 0.24,
+            "max_rotation_frac": 0.60,
+            "rotation_reinvest_frac": 0.75,
+            "scale_floor": 0.65,
+            "mom_subspace_floor": 0.20,
+            "max_net": 0.05,
+            "exact_zero_center": false
+          }
+        },
+        {
+          "name": "MCS_Balanced_ExactZC_0000",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_pillar_rotation",
+          "params": {
+            "hazard_knee": 0.22,
+            "max_rotation_frac": 0.70,
+            "rotation_reinvest_frac": 0.85,
+            "scale_floor": 0.55,
+            "mom_subspace_floor": 0.25,
+            "carry_subspace_floor": 0.40,
+            "max_net": 0.0,
+            "exact_zero_center": true
+          }
+        },
+        {
+          "name": "MCS_V18_DirectHook_C0",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+          "adapter": "apply_momentum_crash_shield_causal",
+          "params": {
+            "hazard_knee": 0.24,
+            "squeeze_knee": 0.24,
+            "scale_floor": 0.65,
+            "mom_subspace_floor": 0.20,
+            "carry_subspace_floor": 0.35,
+            "enable_dual_subspace": true,
+            "max_net": 0.05
+          }
+        }
+      ],
+      "metrics_required": [
+        "sr_0x",
+        "sr_1x",
+        "sr_2x",
+        "sr_3x",
+        "be_cost_mult",
+        "ann_ret_pct_1x",
+        "ann_vol_pct_1x",
+        "mdd_pct_1x",
+        "calmar_1x",
+        "turnover_yr",
+        "ex_trx_1x",
+        "xrp_net_pnl_pct",
+        "pos_coins",
+        "bear_sr_1x",
+        "julaug26_sr_1x",
+        "min_subperiod_1x_sr",
+        "ex_kurt_4h",
+        "worst20_mom_crash_bar_bps",
+        "calm_bar_frac",
+        "active_shield_frac",
+        "min_scale_mult",
+        "max_scale_mult",
+        "max_coin_abs",
+        "max_gross",
+        "max_abs_net",
+        "dead_coin_max_abs_w",
+        "pre_oos_max_abs_w"
+      ]
+    }
+  ]
+}

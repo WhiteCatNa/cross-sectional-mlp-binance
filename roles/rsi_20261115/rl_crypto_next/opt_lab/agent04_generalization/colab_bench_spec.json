@@ -1,0 +1,98 @@
+{
+  "owner": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "executor": "Opt-16 (Colab GPU Benchmark Runner)",
+  "cli_runner": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent04_generalization/colab_run_opt04_benchmarks.py --bench B1 B3 --ckpt-version v17 --device cuda",
+  "cloud_rule": "Cloud Rule V4 — execute strictly on Colab L4/T4 GPU (allow_tf32=False); zero local Mac execution",
+  "data_scope": "Strictly legal <= 2026-09-01 frozen bundles (`u16_binance_4h_bundle.npz` & `u60_binance_4h_bundle.npz`) and <= 2026-09-01 checkpoints only",
+  "api_freeze_status": "Live V17 modules (`v17_generalization.py`, `v17_trainer_hook.py`, `v17_presets_blueprint.py`) strictly untouched/frozen",
+  "benchmarks": [
+    {
+      "id": "OPT04_COLAB_B1_DG_VALGATE_V16_V17",
+      "title": "Zero-Retrain Causal DG-ValGate v2 vs EB_CondRG vs EQ on Real 12-Seed V16 & V17 Checkpoints",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v17_r9_post_train_dg",
+      "entrypoint": "compute_causal_dg_seed_weights",
+      "gpu_target": "CPU_or_T4",
+      "estimated_gpu_min": 1.0,
+      "protocol": {
+        "families": ["V16_Fam1..4", "V17_Fam1..4"],
+        "folds": "splits[0..5] (double-purged [val_start, val_end - 1) strictly causal; zero test leakage)",
+        "arms": [
+          {"name": "EQ_12S", "method": "equal_weight"},
+          {"name": "EB_CondRG_Shrink50", "method": "compute_eb_condrg_fold_weights", "shrink_to_eq": 0.50},
+          {"name": "DG_ValGate_v2_NoOI_Off", "cfg": {"w_agg_j": 0.35, "w_ex_top1": 0.30, "w_coin_grp_min": 0.25, "w_breadth": 0.10, "w_no_oi": 0.0, "shrink_to_eq": 0.50}},
+          {"name": "DG_ValGate_v2_WithOI", "cfg": {"w_agg_j": 0.35, "w_ex_top1": 0.30, "w_coin_grp_min": 0.25, "w_breadth": 0.10, "w_no_oi": 0.20, "oi_collapse_coef": 0.25, "shrink_to_eq": 0.50}}
+        ],
+        "report_metrics": ["sr_0x", "sr_1x", "sr_2x", "sr_3x", "be_x", "ann_ret_pct", "mdd_pct", "calmar", "ann_to_x", "ex_trx_1x", "trx_gross_share_pct", "xrp_net_pnl_pct", "sr_1x_25SepDec_Bear", "sr_1x_26JulAug", "cbb95_lo_1x", "cbb95_hi_1x", "n_eff", "u16_noOI", "u30_UNSEEN"]
+      }
+    },
+    {
+      "id": "OPT04_COLAB_B2_U45_TO_U15_TRANSFER_ALL6FOLDS",
+      "title": "Flagship u45 -> u16 & 15 NEVER-SEEN Coins 6-Fold Transfer (V16 S36 vs Live V17 vs V18 DomainGen)",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v18_domain_generalization",
+      "gpu_target": "L4_24GB",
+      "estimated_gpu_min": 8.0,
+      "protocol": {
+        "train_universe": "u45 = u60 minus 15 cleanest alternating non-u16 coins (FIL, AXS, AAVE, SUSHI, RUNE, GRT, XTZ, XMR, ZEC, YFI, COMP, ZIL, RSR, DASH, BEL)",
+        "eval_universes": ["u16", "u16_noOI", "u15_UNSEEN", "u15_UNSEEN_noOI"],
+        "folds": "all 6 legal folds splits[0..5] (2024-01-01 .. 2026-09-01, incl. 26JulAug squeeze fold)",
+        "seeds": [11313, 11414, 11515, 11616, 11717, 11818],
+        "hyperparams": {"d_model": 64, "num_envs": 16, "horizon": 24, "total_iters": 32, "actor_lr": 0.00045, "critic_lr": 0.00080, "use_prem42_mkt_vol": true, "allow_tf32": false},
+        "arms": [
+          {"name": "A0_V16_StaticS36", "use_v17_generalization": false, "u16_equal_treatment": false},
+          {"name": "A1_V17_Live_SubUniv_CoreTriad", "recipe": "calibrated_core", "u16_equal_treatment": true},
+          {"name": "A2_V18_MissingOIV2_Only", "base": "A1", "replace_mod_drop": "MissingOIModalityV2Config(p_joint=0.10, p_lsr_only=0.08, p_oi_only=0.06, p_partial=0.10, p_mid_episode_outage=0.08)"},
+          {"name": "A3_V18_RegimeInv_Only", "base": "A1", "add_regime_inv": "MomentumRegimeInvarianceConfig(beta_regime_var=0.020, beta_worst_regime=0.015, beta_bull_bear_sym=0.012)"},
+          {"name": "A4_V18_Full_MissingOIV2_RegimeInv", "base": "A1", "replace_mod_drop": "MissingOIModalityV2Config()", "add_regime_inv": "MomentumRegimeInvarianceConfig()"}
+        ],
+        "invariants_required": ["allow_tf32=False", "exact_fp32_zero==True", "perm_max_err<1e-5", "c0_violations==0"]
+      }
+    },
+    {
+      "id": "OPT04_COLAB_B3_BATCHED_RANK_GPU_SPEEDUP",
+      "title": "CUDA L4/T4 Wall-Clock Speedup & 0.00e+00 FP32 Parity of `recompute_base_ranks_batched`",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v17_r9_post_train_dg",
+      "entrypoint": "recompute_base_ranks_batched",
+      "gpu_target": "L4_24GB_or_T4",
+      "estimated_gpu_min": 0.5,
+      "protocol": {
+        "shapes": [{"B": 16, "N": 60, "odd_dim": 67, "even_dim": 42}, {"B": 16, "N": 16, "odd_dim": 67, "even_dim": 42}],
+        "assert_max_fp32_err": 0.0,
+        "measure": ["seq_ms_cuda", "batched_ms_cuda", "speedup_x"]
+      }
+    },
+    {
+      "id": "OPT04_COLAB_B4_V18_LATENT_ALIGN_AND_MODEL_SOUP",
+      "title": "V18 Cross-Universe Latent Moment Alignment (`CrossUniverseLatentMomentAlign`) & Cluster-Aligned DG Model Soup",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v18_domain_generalization",
+      "gpu_target": "L4_24GB",
+      "estimated_gpu_min": 5.0,
+      "protocol": {
+        "train_universe": "u45 = u60 minus 15 held-out clean non-u16 coins",
+        "eval_universes": ["u16", "u16_noOI", "u15_UNSEEN", "u15_UNSEEN_noOI"],
+        "arms": [
+          {"name": "B4_0_V17_Live_CoreTriad", "recipe": "calibrated_core"},
+          {"name": "B4_1_V18_LatentAlign_CORAL", "add": "CrossUniverseLatentAlignConfig(beta_mu_scale=0.015, beta_gate_coral=0.020)"},
+          {"name": "B4_2_V18_Full_AllPillars_AdaptiveBudget", "cfg": "V18DomainGenConfig() + SubUniverseBatched"},
+          {"name": "B4_3_ClusterAligned_DG_ModelSoup", "post_train": "build_aligned_dg_weight_soup(min_cos_for_soup=0.55) vs prediction-space DG_ValGate_Shrink50"}
+        ],
+        "invariants_required": ["allow_tf32=False", "exact_fp32_zero==True", "perm_max_err<1e-5", "c0_violations==0"]
+      }
+    },
+    {
+      "id": "OPT04_COLAB_B5_CAUSAL_OOD_EXPOSURE_GUARD",
+      "title": "Zero-Retrain Causal OOD Unseen-Coin Exposure Guard (`CausalOODCoinExposureGuard`) on `u44` & `26JulAug` Squeeze",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v18_domain_generalization",
+      "entrypoint": "CausalOODCoinExposureGuard.apply_np",
+      "gpu_target": "CPU_or_T4",
+      "estimated_gpu_min": 0.5,
+      "protocol": {
+        "target_evals": ["u16 (incl. 26JulAug squeeze)", "u16_noOI", "u44_A15", "u44_B15"],
+        "arms": [
+          {"name": "Raw_V17_Weights", "enabled": false},
+          {"name": "OOD_Guard_Default", "cfg": {"rel_vol_free": 1.80, "v_ratio_free": 1.60, "blind_oi_mult": 0.75, "damp_strength": 0.65, "min_damp": 0.35}}
+        ],
+        "assert_invariants": ["max_abs_net <= 1e-6", "exact_fp32_sign_odd == 0.0", "calm_bars_bit_exact_identity == 0.0"]
+      }
+    }
+  ]
+}

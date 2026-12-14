@@ -1,0 +1,66 @@
+{
+  "ModeB_v1_H1_Fam1_10iter": {
+    "val_sr0": 3.0713,
+    "val_sr1": 2.1068,
+    "val_sr2": 1.1424,
+    "val_mdd2_pct": -4.07,
+    "val_to_x": 100.72,
+    "seed_to_x": 141.02,
+    "mean_seed_sr1": -0.0817,
+    "gross": 0.3276,
+    "seed_cos": 0.2914,
+    "sec": 15.34
+  },
+  "H1V2_Fam1_Macro24h_ProxL1_12hReb_10iter": {
+    "val_sr0": 2.0592,
+    "val_sr1": 1.8019,
+    "val_sr2": 1.5443,
+    "val_mdd2_pct": -2.17,
+    "val_to_x": 20.43,
+    "seed_to_x": 28.05,
+    "mean_seed_sr1": 0.4225,
+    "gross": 0.2945,
+    "seed_cos": -0.043,
+    "off_reb_brake_frac": 0.00649,
+    "sec": 21.92
+  },
+  "H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO_10iter": {
+    "val_sr0": 1.5642,
+    "val_sr1": 1.3847,
+    "val_sr2": 1.2051,
+    "val_mdd2_pct": -2.93,
+    "val_to_x": 14.41,
+    "seed_to_x": 18.42,
+    "mean_seed_sr1": 0.1185,
+    "gross": 0.304,
+    "seed_cos": 0.1813,
+    "off_reb_brake_frac": 0.00597,
+    "sec": 18.49
+  },
+  "H1V2_Fam3_BasisPrice_FundWin16h_ProxL1_10iter": {
+    "val_sr0": -1.953,
+    "val_sr1": -2.3462,
+    "val_sr2": -2.7386,
+    "val_mdd2_pct": -3.28,
+    "val_to_x": 16.72,
+    "seed_to_x": 25.18,
+    "mean_seed_sr1": -1.5206,
+    "gross": 0.1315,
+    "seed_cos": -0.0148,
+    "off_reb_brake_frac": 0.00782,
+    "sec": 10.88
+  },
+  "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1_10iter": {
+    "val_sr0": 2.5828,
+    "val_sr1": 2.3379,
+    "val_sr2": 2.0925,
+    "val_mdd2_pct": -2.56,
+    "val_to_x": 25.2,
+    "seed_to_x": 27.31,
+    "mean_seed_sr1": 2.1662,
+    "gross": 0.3473,
+    "seed_cos": 0.8198,
+    "off_reb_brake_frac": 0.00581,
+    "sec": 7.46
+  }
+}

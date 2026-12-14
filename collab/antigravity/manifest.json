@@ -1,0 +1,96 @@
+{
+  "generated": "2026-11-14T22:48:15.358570+08:00",
+  "reviews": [
+    {
+      "review": "20261114_2007_report_review",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+      "files": {
+        "request.txt": "93238a21cb3ce3418c7c43bd20fdaa7976f8e81f84ed4d58279f62e4db2190cf",
+        "response.raw.json": "a044c4b64cd1b28672f231f02fbd727613e5be0f624aa4dd0a136eb9a16438d2",
+        "response.md": "2509039e683da8d8d25063fd188f7ee487efaaefbccc49319e4f729f9e76ec65"
+      },
+      "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+      "status": "SUCCESS",
+      "duration_seconds": 102.514272,
+      "response_chars": 291
+    },
+    {
+      "review": "20261114_2011_evidence_followup",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+      "files": {
+        "request.txt": "0792644ec42542e0414b5257a5bb7cf7f00b3aeef47e7a38a264887a961d6938",
+        "response.raw.json": "45d1ff8adcedd0c760210660d7b927d82c3bce80d770ef0a6248f780ea8f80bf",
+        "response.md": "b460fd2f7300ccc18ec87ac6318ef3ed14d8d9618d598b5b935fd63188eb1e7e"
+      },
+      "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+      "status": "SUCCESS",
+      "duration_seconds": 432.79584,
+      "response_chars": 11223
+    },
+    {
+      "review": "20261114_2026_weights_review",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+      "files": {
+        "request.txt": "b1f1ad2d74ef1b6f87af940bcfd96b7f6848d0887bad247a05fcde6c87764189",
+        "response.raw.json": "4a1f41c7920bf92382d80e4d32d6f168c0989e2a08d59b7e8c58a958c2a1feae",
+        "response.md": "3cea255a9ad159b2e0e48f328f0f32a580f033d956234cd6c5834659d78866a6"
+      },
+      "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+      "status": "SUCCESS",
+      "duration_seconds": 1230.12821,
+      "response_chars": 2928
+    },
+    {
+      "review": "20261114_2047_runner_review",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+      "files": {
+        "request.txt": "ea26a6126d85a6d2101bc69b5bc58ba690843da32bf2c96dedd7357f21cafbc8",
+        "response.raw.json": "c5a23529d3971da573fd50dd82cb380229b27c2a65a649a70a1da58792c35fdf",
+        "response.md": "71cf5e7c12c1f07942719a65bb7278eb7c7d7d1a7b4c1fb7a60e45c457a0548b"
+      },
+      "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+      "status": "SUCCESS",
+      "duration_seconds": 2449.611301,
+      "response_chars": 6165
+    },
+    {
+      "review": "20261114_2115_width_diversity",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+      "files": {
+        "request.txt": "09172938b16765c28d4506c66eb8e2c2d050d2c7578cb90f5b4f855caf10696e",
+        "response.raw.json": "ee18f7303c138e26990eee8840be8ddfff09e143d952f37b2ed0621b3377b816",
+        "response.md": "c2d5611f198f6520a7e5dfd3176ddef226dcaa8bc054a895288c2e774f16de87"
+      },
+      "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+      "status": "SUCCESS",
+      "duration_seconds": 4127.619653,
+      "response_chars": 680
+    },
+    {
+      "review": "20261114_2223_risk_estimator_01",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114/risk_estimator_01",
+      "files": {
+        "request.txt": "532b2392f4f6c777790a0f3b8a6c5c2320f3f33323976ffe994f143997c46a34",
+        "response.raw.json": "11b1976b23a62502f6224236704d199dd6ee97573c6e5d6307c3ced3683c4221",
+        "response.md": "d7e136266a807209230eccec2e99887618bd3f830136570e106b99451c6ab2d7"
+      },
+      "conversation_id": "535f4d36-0c18-47de-8b43-39a9f78a45bc",
+      "status": "SUCCESS",
+      "duration_seconds": 51.94675,
+      "response_chars": 2137
+    },
+    {
+      "review": "20261114_2240_admissibility",
+      "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/forward_oos_20261114",
+      "files": {
+        "request.txt": "c03b7c4fed53eda369b3ef5ea4aceda39bb217e227ec83071a88276eed24ad14",
+        "response.raw.json": "787d3b4059a0f6a27adb3d48d0c3d9067ee109aa663be964bca73d45ed6612cd",
+        "response.md": "1172424d13e6e3778d0d9a5c544552c1f2c458b8323c41412205f6291d1fa002"
+      },
+      "conversation_id": "44acac97-9c89-44d7-9b89-e817ddeba688",
+      "status": "SUCCESS",
+      "duration_seconds": 31.135789,
+      "response_chars": 902
+    }
+  ]
+}

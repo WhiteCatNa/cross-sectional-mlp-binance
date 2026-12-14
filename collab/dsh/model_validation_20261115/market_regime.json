@@ -1,0 +1,17 @@
+{
+ "hist": {
+  "days": 974,
+  "mean_dispersion_pct": 2.12,
+  "median_dispersion_pct": 1.778,
+  "mean_pairwise_corr": 0.638,
+  "p10_dispersion_pct": 1.029
+ },
+ "fwd": {
+  "days": 74,
+  "mean_dispersion_pct": 2.351,
+  "median_dispersion_pct": 2.157,
+  "mean_pairwise_corr": 0.523,
+  "p10_dispersion_pct": 1.141
+ },
+ "note": "16 traded coins, daily close-to-close returns"
+}

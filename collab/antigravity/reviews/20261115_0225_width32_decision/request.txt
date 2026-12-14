@@ -1,0 +1,11 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=350 characters.
+
+We pre-registered a decision table for the width32 result (M = main-window 2024-01..2026-09 net return vs baseline; F = forward 74 days 2026-09..11 net Sharpe/IC/spread). Cases:
+A M>0 and F>=baseline -> candidate only, 12-month paper tracking.
+B M>0, F<baseline -> inconsistent, freeze architecture.
+C M<=0 and F<baseline -> width32 fails, seal the width direction.
+D M<=0 but F>=baseline -> no conclusion, keep baseline.
+E any gate failure -> pipeline failure, fix once and rerun, keep evidence.
+Rules: never claim 2.2 achieved; never tune on F; never report only one of M/F; F conclusions descriptive only (74 days, ~10 independent 7-day periods).
+
+Question: are there loopholes or missing branches that would let us rationalize a bad result? Name at most three concrete fixes.

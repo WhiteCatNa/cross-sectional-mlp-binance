@@ -1,0 +1,17 @@
+{
+  "recorded_at": "2026-11-15T09:19:48.366261+08:00",
+  "role": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_causal_20261115_01",
+  "registration_sha256": "4875282adf750402d2747906a270ca8961abc06653257b42b5f2a41310db8e86",
+  "protocol_sha256": "5abbdf4ee340d75b6473d43f28d49ec40e1d6b70779207fd0281f96f33ed5841",
+  "tests": {
+    "passed": 8,
+    "failed": 0,
+    "seconds": 0.63
+  },
+  "prior_goal_turn": "progress",
+  "only_project_module_changed": "isolated source/universe.py removes future-last-date trim",
+  "training_not_started_at_registration": true,
+  "learning_parameters_changed": false,
+  "old_invalid_jobs_preserved": 12,
+  "interpretation": "fixed causal correction; historical results descriptive only"
+}

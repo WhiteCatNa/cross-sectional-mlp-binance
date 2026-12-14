@@ -1,0 +1,39 @@
+{
+  "agent": "agent12_momentum_crash_shield",
+  "round": 5,
+  "cloud_rule_v4_compliant": true,
+  "local_v4_interlock_verified": true,
+  "pytest_passed": 18,
+  "pytest_failed": 0,
+  "fuzz_cases_passed": 16,
+  "fuzz_bug_fixed": "off_rebalance_delisting_hard_c0_net_restore",
+  "opt16_spec_firewall_ok": true,
+  "opt16_symbols_resolved": 8,
+  "opt16_cpu_commands": [
+    "opt12_u16_u60_u44_pillar_rotation_and_surgical_shield"
+  ],
+  "synthetic_smoke": {
+    "status": "synthetic_smoke_passed",
+    "T": 64,
+    "N": 8,
+    "invariants": {
+      "sign_odd_max_err": 0.0,
+      "v18_hook_sign_odd_max_err": 0.0,
+      "prefix_causality_max_err": 0.0,
+      "max_total_alloc": 1.0,
+      "max_scale_mult": 1.0,
+      "all_invariants_exact": true
+    },
+    "elapsed_sec": 0.103
+  },
+  "banned_lockbox_token_hits": 0,
+  "file_sha256": {
+    "INTEGRATION_BLUEPRINT.md": "e015267cf0f830d1785ba57a385b2fad4b2fb93d5a1f8867d6655b48dab4d4f8",
+    "SUMMARY.md": "7c5a8a5115d4ed125b69921d955d70687e291dad5e581df354b70707c136a367",
+    "__init__.py": "a7432db1a92627f9208e4cc89cb58c0586182c2685f9eaf13c3723772323d99d",
+    "colab_bench_runner.py": "470a9032702be9407005c6b64e87b9a42b2d9bcce6ae03a5d85a8c040b48d250",
+    "colab_bench_spec.json": "af6f608e9d40329d880a082114f339227021d23448ed51b30376d2a124046fba",
+    "momentum_crash_shield.py": "8fb65ae20501190bbe5b23d3bf65f31e5dff5e323b6e83ee7b916ea183391b56",
+    "test_momentum_crash_shield.py": "e5c5d1e1e84f3376aac53502d3e755f6495f5130045c90016e1e5bc225e559d9"
+  }
+}

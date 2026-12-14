@@ -1,0 +1,5511 @@
+{
+  "mode": "mode_a_4h_signal_1h_execution_risk_hybrid",
+  "bundle_1h_sha256": "76f7182651abe711d742defefdddb819e154b9749d84b61a4689751aad50a92f",
+  "bundle_4h_sha256": "d093020e3e169a80f8c671652eedced0218dffe7190da713df7df583954734e5",
+  "symbols": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "XRPUSDT",
+    "DOGEUSDT",
+    "ADAUSDT",
+    "AVAXUSDT",
+    "LINKUSDT",
+    "DOTUSDT",
+    "LTCUSDT",
+    "BCHUSDT",
+    "TRXUSDT",
+    "ETCUSDT",
+    "XLMUSDT",
+    "ATOMUSDT"
+  ],
+  "bars_1h_total": 49656,
+  "bars_4h_total": 12414,
+  "oos_window": {
+    "start": "2024-01-01",
+    "end_exclusive": "2026-09-01"
+  },
+  "fee_rate": 0.0004,
+  "impact_coef_1h": 0.05,
+  "champions": {
+    "V16_Fam1_GrandApex_StreamNorm_W4Laws_S36_24h": {
+      "config": {
+        "vol_ceil_ann": 0.085,
+        "max_mult": 2.5,
+        "n_phases": 8,
+        "is_pre_scaled": false,
+        "double_scaling_guard": false
+      },
+      "ref_4h": {
+        "sr_1x": 2.3438,
+        "sr_2x": 2.1,
+        "calmar": 4.571,
+        "mdd_pct": -2.24,
+        "ann_ret_pct": 10.24,
+        "tot_ret_pct": 29.7,
+        "ann_to_x": 24.24,
+        "funding_pnl_pct": 2.75,
+        "bear_sr_1x": 2.1994
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.14,
+        "ann_ret_diff_pct": 0.05,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0026
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.5414,
+          "sr_1x": 2.3009,
+          "sr_2x": 2.0602,
+          "sr_3x": 1.8194,
+          "break_even_x": 10.569,
+          "ex_btc_asr_1d": 2.6837,
+          "calmar": 4.146,
+          "mdd_pct": -2.46,
+          "ann_ret_pct": 10.19,
+          "tot_ret_pct": 29.56,
+          "ann_vol_pct": 4.26,
+          "ann_to_x": 24.24,
+          "funding_pnl_pct": 2.75,
+          "bear_sr_1x": 2.0772,
+          "ex_trx_1x_sr": 2.0213,
+          "ex_trx_2x_sr": 1.8011,
+          "xrp_net_pnl_pct": 0.69,
+          "pos_coins": 12,
+          "max_coin_abs": 0.1195,
+          "max_gross": 0.8406,
+          "max_abs_net": 0.0,
+          "jul_aug_2026_sr": -1.5112
+        },
+        "mode_a1_staggered_volceil": {
+          "sr_0x": 2.7373,
+          "sr_1x": 2.3768,
+          "sr_2x": 2.0157,
+          "sr_3x": 1.6543,
+          "break_even_x": 7.593,
+          "ex_btc_asr_1d": 2.6732,
+          "calmar": 3.82,
+          "mdd_pct": -2.94,
+          "ann_ret_pct": 11.25,
+          "tot_ret_pct": 32.9,
+          "ann_vol_pct": 4.53,
+          "ann_to_x": 38.89,
+          "funding_pnl_pct": 3.2,
+          "bear_sr_1x": 1.6945,
+          "ex_trx_1x_sr": 2.0126,
+          "ex_trx_2x_sr": 1.6883,
+          "xrp_net_pnl_pct": 0.76,
+          "pos_coins": 13,
+          "max_coin_abs": 0.1227,
+          "max_gross": 0.9221,
+          "max_abs_net": 0.0701,
+          "jul_aug_2026_sr": -2.5008
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.5849,
+          "sr_1x": 2.329,
+          "sr_2x": 2.0728,
+          "sr_3x": 1.8165,
+          "break_even_x": 10.101,
+          "ex_btc_asr_1d": 2.6844,
+          "calmar": 4.47,
+          "mdd_pct": -2.26,
+          "ann_ret_pct": 10.11,
+          "tot_ret_pct": 29.32,
+          "ann_vol_pct": 4.17,
+          "ann_to_x": 25.35,
+          "funding_pnl_pct": 2.72,
+          "bear_sr_1x": 2.1051,
+          "ex_trx_1x_sr": 2.0547,
+          "ex_trx_2x_sr": 1.8205,
+          "xrp_net_pnl_pct": 0.7,
+          "pos_coins": 12,
+          "max_coin_abs": 0.1195,
+          "max_gross": 0.8406,
+          "max_abs_net": 0.0,
+          "jul_aug_2026_sr": -1.5238
+        },
+        "mode_a3_full_hybrid": {
+          "sr_0x": 2.7841,
+          "sr_1x": 2.369,
+          "sr_2x": 1.9533,
+          "sr_3x": 1.5373,
+          "break_even_x": 6.707,
+          "ex_btc_asr_1d": 2.6433,
+          "calmar": 4.174,
+          "mdd_pct": -2.64,
+          "ann_ret_pct": 11.03,
+          "tot_ret_pct": 32.19,
+          "ann_vol_pct": 4.46,
+          "ann_to_x": 44.2,
+          "funding_pnl_pct": 3.18,
+          "bear_sr_1x": 1.7226,
+          "ex_trx_1x_sr": 2.0113,
+          "ex_trx_2x_sr": 1.637,
+          "xrp_net_pnl_pct": 0.73,
+          "pos_coins": 13,
+          "max_coin_abs": 0.1227,
+          "max_gross": 0.9221,
+          "max_abs_net": 0.0701,
+          "jul_aug_2026_sr": -2.1581
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.5414,
+            "sharpe_1d": 2.6089,
+            "ex_btc_alpha_sharpe_1d": 2.9445,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.93446,
+              "beta": -0.02937,
+              "r2": 0.1133,
+              "t_alpha_nw": 4.93456,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.7803,
+              "info_ratio_ann": 2.44785,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0294,
+            "ann_ret_pct": 11.32,
+            "tot_ret_pct": 33.14,
+            "ann_vol_pct": 4.26,
+            "mdd_pct": -2.41,
+            "calmar": 4.692,
+            "ann_turnover_x": 24.24,
+            "price_pnl_pct": 26.11,
+            "funding_pnl_pct": 2.75,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.3009,
+            "sharpe_1d": 2.3628,
+            "ex_btc_alpha_sharpe_1d": 2.6837,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.22901,
+              "beta": -0.0294,
+              "r2": 0.11357,
+              "t_alpha_nw": 4.49761,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.79396,
+              "info_ratio_ann": 2.2311,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0294,
+            "ann_ret_pct": 10.19,
+            "tot_ret_pct": 29.56,
+            "ann_vol_pct": 4.26,
+            "mdd_pct": -2.46,
+            "calmar": 4.146,
+            "ann_turnover_x": 24.24,
+            "price_pnl_pct": 26.11,
+            "funding_pnl_pct": 2.75,
+            "fee_cost_pct": 2.59,
+            "impact_cost_pct": 0.14,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.0602,
+            "sharpe_1d": 2.1165,
+            "ex_btc_alpha_sharpe_1d": 2.4227,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.52357,
+              "beta": -0.02942,
+              "r2": 0.11383,
+              "t_alpha_nw": 4.05957,
+              "p_alpha_nw": 5e-05,
+              "t_beta_nw": -6.80743,
+              "info_ratio_ann": 2.01405,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0294,
+            "ann_ret_pct": 9.07,
+            "tot_ret_pct": 26.07,
+            "ann_vol_pct": 4.26,
+            "mdd_pct": -2.5,
+            "calmar": 3.624,
+            "ann_turnover_x": 24.24,
+            "price_pnl_pct": 26.11,
+            "funding_pnl_pct": 2.75,
+            "fee_cost_pct": 5.17,
+            "impact_cost_pct": 0.28,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.46,
+          "calmar": 4.146,
+          "ann_ret_pct": 10.19,
+          "ann_turnover_x": 24.24,
+          "ex_btc_alpha_sharpe_1d": 2.6837,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.22901,
+            "beta": -0.0294,
+            "r2": 0.11357,
+            "t_alpha_nw": 4.49761,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.79396,
+            "info_ratio_ann": 2.2311,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.0772,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.0772
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1195,
+            "max_gross": 0.8406,
+            "max_abs_net": 0.0,
+            "mean_gross": 0.315,
+            "pct_long_bars": 48.6,
+            "min_fold_end_gross": 0.154
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.96,
+              "gross_share_pct": 7.84
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 5.29,
+              "gross_share_pct": 5.99
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.52,
+              "gross_share_pct": 8.05
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 2.77,
+              "gross_share_pct": 4.88
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.69,
+              "gross_share_pct": 7.35
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 2.86,
+              "gross_share_pct": 6.8
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 2.92,
+              "gross_share_pct": 5.16
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": -1.85,
+              "gross_share_pct": 4.26
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 2.63,
+              "gross_share_pct": 5.03
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 0.77,
+              "gross_share_pct": 6.01
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.36,
+              "gross_share_pct": 6.48
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.99,
+              "gross_share_pct": 5.87
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 2.66,
+              "gross_share_pct": 10.03
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -1.3,
+              "gross_share_pct": 4.26
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 3.11,
+              "gross_share_pct": 6.92
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.53,
+              "gross_share_pct": 5.07
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.5414,
+            "sharpe_1h_3x": 1.8194,
+            "break_even_x": 10.569,
+            "ex_trx_1x_sr": 2.0213,
+            "ex_trx_2x_sr": 1.8011,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 5.29,
+            "top1_gross_share_pct": 5.99,
+            "ex_top1_1x_sr": 1.7503,
+            "ex_top1_2x_sr": 1.5353,
+            "ex_top2_1x_sr": 1.3452,
+            "ex_top2_2x_sr": 1.1639,
+            "ex_top3_1x_sr": 1.04,
+            "ex_top3_2x_sr": 0.8833,
+            "xrp_net_pnl_pct": 0.69,
+            "xrp_gross_share_pct": 7.35,
+            "trx_net_pnl_pct": 2.66,
+            "trx_gross_share_pct": 10.03,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.2461,
+              "2024-07-01": 2.5169,
+              "2025-01-01": 2.2962,
+              "2025-07-01": 1.2639,
+              "2026-01-01": 3.761,
+              "2026-07-01": -1.5112
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.2461,
+              "sharpe_1h_2x": 3.0024,
+              "ret_pct_1x": 7.13,
+              "funding_pnl_pct": 0.71,
+              "mdd_pct_1x": -1.7,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.5169,
+              "sharpe_1h_2x": 2.2365,
+              "ret_pct_1x": 4.18,
+              "funding_pnl_pct": 0.42,
+              "mdd_pct_1x": -2.16,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2962,
+              "sharpe_1h_2x": 2.0443,
+              "ret_pct_1x": 3.9,
+              "funding_pnl_pct": 0.25,
+              "mdd_pct_1x": -1.26,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.2639,
+              "sharpe_1h_2x": 1.0422,
+              "ret_pct_1x": 3.14,
+              "funding_pnl_pct": 0.55,
+              "mdd_pct_1x": -2.46,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.761,
+              "sharpe_1h_2x": 3.5405,
+              "ret_pct_1x": 9.64,
+              "funding_pnl_pct": 0.59,
+              "mdd_pct_1x": -1.92,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -1.5112,
+              "sharpe_1h_2x": -1.8105,
+              "ret_pct_1x": -1.2,
+              "funding_pnl_pct": 0.23,
+              "mdd_pct_1x": -2.25,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a1_staggered_volceil": {
+          "cost0": {
+            "sharpe_1h": 2.7373,
+            "sharpe_1d": 2.7267,
+            "ex_btc_alpha_sharpe_1d": 3.0499,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 9.05607,
+              "beta": -0.03108,
+              "r2": 0.10546,
+              "t_alpha_nw": 4.90097,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -7.66978,
+              "info_ratio_ann": 2.53552,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0311,
+            "ann_ret_pct": 13.08,
+            "tot_ret_pct": 38.83,
+            "ann_vol_pct": 4.53,
+            "mdd_pct": -2.7,
+            "calmar": 4.836,
+            "ann_turnover_x": 38.89,
+            "price_pnl_pct": 29.88,
+            "funding_pnl_pct": 3.2,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.3768,
+            "sharpe_1d": 2.3708,
+            "ex_btc_alpha_sharpe_1d": 2.6732,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.92546,
+              "beta": -0.031,
+              "r2": 0.10524,
+              "t_alpha_nw": 4.2951,
+              "p_alpha_nw": 2e-05,
+              "t_beta_nw": -7.66598,
+              "info_ratio_ann": 2.22231,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.031,
+            "ann_ret_pct": 11.25,
+            "tot_ret_pct": 32.9,
+            "ann_vol_pct": 4.53,
+            "mdd_pct": -2.94,
+            "calmar": 3.82,
+            "ann_turnover_x": 38.89,
+            "price_pnl_pct": 29.88,
+            "funding_pnl_pct": 3.2,
+            "fee_cost_pct": 4.15,
+            "impact_cost_pct": 0.21,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.0157,
+            "sharpe_1d": 2.0133,
+            "ex_btc_alpha_sharpe_1d": 2.2946,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.79492,
+              "beta": -0.03092,
+              "r2": 0.10496,
+              "t_alpha_nw": 3.68619,
+              "p_alpha_nw": 0.00024,
+              "t_beta_nw": -7.66031,
+              "info_ratio_ann": 1.90762,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0309,
+            "ann_ret_pct": 9.44,
+            "tot_ret_pct": 27.23,
+            "ann_vol_pct": 4.53,
+            "mdd_pct": -3.18,
+            "calmar": 2.966,
+            "ann_turnover_x": 38.89,
+            "price_pnl_pct": 29.88,
+            "funding_pnl_pct": 3.2,
+            "fee_cost_pct": 8.3,
+            "impact_cost_pct": 0.42,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.94,
+          "calmar": 3.82,
+          "ann_ret_pct": 11.25,
+          "ann_turnover_x": 38.89,
+          "ex_btc_alpha_sharpe_1d": 2.6732,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.92546,
+            "beta": -0.031,
+            "r2": 0.10524,
+            "t_alpha_nw": 4.2951,
+            "p_alpha_nw": 2e-05,
+            "t_beta_nw": -7.66598,
+            "info_ratio_ann": 2.22231,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.6945,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.6945
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1227,
+            "max_gross": 0.9221,
+            "max_abs_net": 0.0701,
+            "mean_gross": 0.3713,
+            "pct_long_bars": 42.81,
+            "min_fold_end_gross": 0.2563
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.37,
+              "gross_share_pct": 7.71
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 5.0,
+              "gross_share_pct": 6.01
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.54,
+              "gross_share_pct": 7.87
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.14,
+              "gross_share_pct": 4.97
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.76,
+              "gross_share_pct": 7.36
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 3.61,
+              "gross_share_pct": 6.69
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 2.45,
+              "gross_share_pct": 5.28
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": -1.25,
+              "gross_share_pct": 4.41
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.42,
+              "gross_share_pct": 5.02
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 1.6,
+              "gross_share_pct": 6.0
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.14,
+              "gross_share_pct": 6.54
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 3.1,
+              "gross_share_pct": 5.86
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 3.89,
+              "gross_share_pct": 9.59
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.58,
+              "gross_share_pct": 4.63
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 3.26,
+              "gross_share_pct": 6.92
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.75,
+              "gross_share_pct": 5.16
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7373,
+            "sharpe_1h_3x": 1.6543,
+            "break_even_x": 7.593,
+            "ex_trx_1x_sr": 2.0126,
+            "ex_trx_2x_sr": 1.6883,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 5.0,
+            "top1_gross_share_pct": 6.01,
+            "ex_top1_1x_sr": 1.856,
+            "ex_top1_2x_sr": 1.5354,
+            "ex_top2_1x_sr": 1.5263,
+            "ex_top2_2x_sr": 1.2387,
+            "ex_top3_1x_sr": 1.391,
+            "ex_top3_2x_sr": 1.0954,
+            "xrp_net_pnl_pct": 0.76,
+            "xrp_gross_share_pct": 7.36,
+            "trx_net_pnl_pct": 3.89,
+            "trx_gross_share_pct": 9.59,
+            "pos_coins": 13,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.6586,
+              "2024-07-01": 2.9671,
+              "2025-01-01": 2.2465,
+              "2025-07-01": 1.0113,
+              "2026-01-01": 3.67,
+              "2026-07-01": -2.5008
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.6586,
+              "sharpe_1h_2x": 3.311,
+              "ret_pct_1x": 8.78,
+              "funding_pnl_pct": 0.92,
+              "mdd_pct_1x": -1.87,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.9671,
+              "sharpe_1h_2x": 2.6105,
+              "ret_pct_1x": 6.9,
+              "funding_pnl_pct": 0.6,
+              "mdd_pct_1x": -2.58,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2465,
+              "sharpe_1h_2x": 1.8913,
+              "ret_pct_1x": 4.68,
+              "funding_pnl_pct": 0.35,
+              "mdd_pct_1x": -1.92,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0113,
+              "sharpe_1h_2x": 0.6594,
+              "ret_pct_1x": 2.36,
+              "funding_pnl_pct": 0.6,
+              "mdd_pct_1x": -2.59,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.67,
+              "sharpe_1h_2x": 3.286,
+              "ret_pct_1x": 8.76,
+              "funding_pnl_pct": 0.51,
+              "mdd_pct_1x": -2.05,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -2.5008,
+              "sharpe_1h_2x": -2.8929,
+              "ret_pct_1x": -1.93,
+              "funding_pnl_pct": 0.23,
+              "mdd_pct_1x": -2.94,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.5849,
+            "sharpe_1d": 2.6243,
+            "ex_btc_alpha_sharpe_1d": 2.9584,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.91113,
+              "beta": -0.029,
+              "r2": 0.11232,
+              "t_alpha_nw": 4.92769,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.88551,
+              "info_ratio_ann": 2.45943,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.029,
+            "ann_ret_pct": 11.3,
+            "tot_ret_pct": 33.06,
+            "ann_vol_pct": 4.17,
+            "mdd_pct": -2.22,
+            "calmar": 5.095,
+            "ann_turnover_x": 25.35,
+            "price_pnl_pct": 26.07,
+            "funding_pnl_pct": 2.72,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.329,
+            "sharpe_1d": 2.3657,
+            "ex_btc_alpha_sharpe_1d": 2.6844,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.17429,
+              "beta": -0.02902,
+              "r2": 0.11255,
+              "t_alpha_nw": 4.47165,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.9025,
+              "info_ratio_ann": 2.23164,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.029,
+            "ann_ret_pct": 10.11,
+            "tot_ret_pct": 29.32,
+            "ann_vol_pct": 4.17,
+            "mdd_pct": -2.26,
+            "calmar": 4.47,
+            "ann_turnover_x": 25.35,
+            "price_pnl_pct": 26.07,
+            "funding_pnl_pct": 2.72,
+            "fee_cost_pct": 2.71,
+            "impact_cost_pct": 0.14,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.0728,
+            "sharpe_1d": 2.1067,
+            "ex_btc_alpha_sharpe_1d": 2.4099,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.43746,
+              "beta": -0.02904,
+              "r2": 0.11276,
+              "t_alpha_nw": 4.01421,
+              "p_alpha_nw": 6e-05,
+              "t_beta_nw": -6.91926,
+              "info_ratio_ann": 2.00347,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.029,
+            "ann_ret_pct": 8.95,
+            "tot_ret_pct": 25.69,
+            "ann_vol_pct": 4.18,
+            "mdd_pct": -2.44,
+            "calmar": 3.66,
+            "ann_turnover_x": 25.35,
+            "price_pnl_pct": 26.07,
+            "funding_pnl_pct": 2.72,
+            "fee_cost_pct": 5.41,
+            "impact_cost_pct": 0.28,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.26,
+          "calmar": 4.47,
+          "ann_ret_pct": 10.11,
+          "ann_turnover_x": 25.35,
+          "ex_btc_alpha_sharpe_1d": 2.6844,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.17429,
+            "beta": -0.02902,
+            "r2": 0.11255,
+            "t_alpha_nw": 4.47165,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.9025,
+            "info_ratio_ann": 2.23164,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.1051,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.1051
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1195,
+            "max_gross": 0.8406,
+            "max_abs_net": 0.0,
+            "mean_gross": 0.3138,
+            "pct_long_bars": 48.91,
+            "min_fold_end_gross": 0.154
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.88,
+              "gross_share_pct": 7.85
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 5.26,
+              "gross_share_pct": 5.98
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.49,
+              "gross_share_pct": 8.06
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 2.83,
+              "gross_share_pct": 4.88
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.7,
+              "gross_share_pct": 7.34
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 2.99,
+              "gross_share_pct": 6.8
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 2.94,
+              "gross_share_pct": 5.17
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": -1.81,
+              "gross_share_pct": 4.26
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 2.66,
+              "gross_share_pct": 5.04
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 0.73,
+              "gross_share_pct": 6.02
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.34,
+              "gross_share_pct": 6.49
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.87,
+              "gross_share_pct": 5.87
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 2.57,
+              "gross_share_pct": 10.01
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -1.22,
+              "gross_share_pct": 4.26
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.96,
+              "gross_share_pct": 6.92
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.58,
+              "gross_share_pct": 5.06
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.5849,
+            "sharpe_1h_3x": 1.8165,
+            "break_even_x": 10.101,
+            "ex_trx_1x_sr": 2.0547,
+            "ex_trx_2x_sr": 1.8205,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 5.26,
+            "top1_gross_share_pct": 5.98,
+            "ex_top1_1x_sr": 1.7691,
+            "ex_top1_2x_sr": 1.5405,
+            "ex_top2_1x_sr": 1.6005,
+            "ex_top2_2x_sr": 1.3746,
+            "ex_top3_1x_sr": 1.3009,
+            "ex_top3_2x_sr": 1.0962,
+            "xrp_net_pnl_pct": 0.7,
+            "xrp_gross_share_pct": 7.34,
+            "trx_net_pnl_pct": 2.57,
+            "trx_gross_share_pct": 10.01,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.3283,
+              "2024-07-01": 2.5076,
+              "2025-01-01": 2.2712,
+              "2025-07-01": 1.2902,
+              "2026-01-01": 3.7722,
+              "2026-07-01": -1.5238
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.3283,
+              "sharpe_1h_2x": 3.0686,
+              "ret_pct_1x": 7.15,
+              "funding_pnl_pct": 0.71,
+              "mdd_pct_1x": -1.63,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.5076,
+              "sharpe_1h_2x": 2.2177,
+              "ret_pct_1x": 4.13,
+              "funding_pnl_pct": 0.42,
+              "mdd_pct_1x": -2.16,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2712,
+              "sharpe_1h_2x": 2.0068,
+              "ret_pct_1x": 3.83,
+              "funding_pnl_pct": 0.25,
+              "mdd_pct_1x": -1.25,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.2902,
+              "sharpe_1h_2x": 1.0506,
+              "ret_pct_1x": 3.06,
+              "funding_pnl_pct": 0.54,
+              "mdd_pct_1x": -2.26,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.7722,
+              "sharpe_1h_2x": 3.5346,
+              "ret_pct_1x": 9.61,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -1.94,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -1.5238,
+              "sharpe_1h_2x": -1.8399,
+              "ret_pct_1x": -1.19,
+              "funding_pnl_pct": 0.23,
+              "mdd_pct_1x": -2.24,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a3_full_hybrid": {
+          "cost0": {
+            "sharpe_1h": 2.7841,
+            "sharpe_1d": 2.7544,
+            "ex_btc_alpha_sharpe_1d": 3.0739,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 9.05841,
+              "beta": -0.03051,
+              "r2": 0.10336,
+              "t_alpha_nw": 4.93743,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -7.68441,
+              "info_ratio_ann": 2.55546,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0305,
+            "ann_ret_pct": 13.1,
+            "tot_ret_pct": 38.89,
+            "ann_vol_pct": 4.46,
+            "mdd_pct": -2.4,
+            "calmar": 5.466,
+            "ann_turnover_x": 44.2,
+            "price_pnl_pct": 29.94,
+            "funding_pnl_pct": 3.18,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.369,
+            "sharpe_1d": 2.3472,
+            "ex_btc_alpha_sharpe_1d": 2.6433,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.77729,
+              "beta": -0.03042,
+              "r2": 0.10311,
+              "t_alpha_nw": 4.24525,
+              "p_alpha_nw": 2e-05,
+              "t_beta_nw": -7.68656,
+              "info_ratio_ann": 2.19749,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0304,
+            "ann_ret_pct": 11.03,
+            "tot_ret_pct": 32.19,
+            "ann_vol_pct": 4.46,
+            "mdd_pct": -2.64,
+            "calmar": 4.174,
+            "ann_turnover_x": 44.2,
+            "price_pnl_pct": 29.94,
+            "funding_pnl_pct": 3.18,
+            "fee_cost_pct": 4.72,
+            "impact_cost_pct": 0.23,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 1.9533,
+            "sharpe_1d": 1.938,
+            "ex_btc_alpha_sharpe_1d": 2.2107,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.49624,
+              "beta": -0.03033,
+              "r2": 0.10281,
+              "t_alpha_nw": 3.5494,
+              "p_alpha_nw": 0.0004,
+              "t_beta_nw": -7.68653,
+              "info_ratio_ann": 1.8378,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0303,
+            "ann_ret_pct": 8.99,
+            "tot_ret_pct": 25.82,
+            "ann_vol_pct": 4.46,
+            "mdd_pct": -2.95,
+            "calmar": 3.051,
+            "ann_turnover_x": 44.2,
+            "price_pnl_pct": 29.94,
+            "funding_pnl_pct": 3.18,
+            "fee_cost_pct": 9.44,
+            "impact_cost_pct": 0.45,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.64,
+          "calmar": 4.174,
+          "ann_ret_pct": 11.03,
+          "ann_turnover_x": 44.2,
+          "ex_btc_alpha_sharpe_1d": 2.6433,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.77729,
+            "beta": -0.03042,
+            "r2": 0.10311,
+            "t_alpha_nw": 4.24525,
+            "p_alpha_nw": 2e-05,
+            "t_beta_nw": -7.68656,
+            "info_ratio_ann": 2.19749,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.7226,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.7226
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1227,
+            "max_gross": 0.9221,
+            "max_abs_net": 0.0701,
+            "mean_gross": 0.3702,
+            "pct_long_bars": 45.58,
+            "min_fold_end_gross": 0.2563
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.3,
+              "gross_share_pct": 7.73
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 4.99,
+              "gross_share_pct": 6.02
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.49,
+              "gross_share_pct": 7.85
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.16,
+              "gross_share_pct": 4.96
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.73,
+              "gross_share_pct": 7.34
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 3.76,
+              "gross_share_pct": 6.68
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 2.43,
+              "gross_share_pct": 5.28
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": -1.3,
+              "gross_share_pct": 4.41
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.46,
+              "gross_share_pct": 5.02
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 1.52,
+              "gross_share_pct": 6.01
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.1,
+              "gross_share_pct": 6.52
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.93,
+              "gross_share_pct": 5.86
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 3.78,
+              "gross_share_pct": 9.6
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.56,
+              "gross_share_pct": 4.62
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 3.2,
+              "gross_share_pct": 6.94
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.81,
+              "gross_share_pct": 5.17
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7841,
+            "sharpe_1h_3x": 1.5373,
+            "break_even_x": 6.707,
+            "ex_trx_1x_sr": 2.0113,
+            "ex_trx_2x_sr": 1.637,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 4.99,
+            "top1_gross_share_pct": 6.02,
+            "ex_top1_1x_sr": 1.8414,
+            "ex_top1_2x_sr": 1.4728,
+            "ex_top2_1x_sr": 1.5178,
+            "ex_top2_2x_sr": 1.1863,
+            "ex_top3_1x_sr": 1.3601,
+            "ex_top3_2x_sr": 1.0203,
+            "xrp_net_pnl_pct": 0.73,
+            "xrp_gross_share_pct": 7.34,
+            "trx_net_pnl_pct": 3.78,
+            "trx_gross_share_pct": 9.6,
+            "pos_coins": 13,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.6713,
+              "2024-07-01": 2.8881,
+              "2025-01-01": 2.1911,
+              "2025-07-01": 1.0934,
+              "2026-01-01": 3.5412,
+              "2026-07-01": -2.1581
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.6713,
+              "sharpe_1h_2x": 3.2651,
+              "ret_pct_1x": 8.71,
+              "funding_pnl_pct": 0.92,
+              "mdd_pct_1x": -1.91,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.8881,
+              "sharpe_1h_2x": 2.4838,
+              "ret_pct_1x": 6.58,
+              "funding_pnl_pct": 0.59,
+              "mdd_pct_1x": -2.57,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.1911,
+              "sharpe_1h_2x": 1.7956,
+              "ret_pct_1x": 4.56,
+              "funding_pnl_pct": 0.35,
+              "mdd_pct_1x": -1.86,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0934,
+              "sharpe_1h_2x": 0.6863,
+              "ret_pct_1x": 2.5,
+              "funding_pnl_pct": 0.59,
+              "mdd_pct_1x": -2.38,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.5412,
+              "sharpe_1h_2x": 3.0945,
+              "ret_pct_1x": 8.23,
+              "funding_pnl_pct": 0.5,
+              "mdd_pct_1x": -2.05,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -2.1581,
+              "sharpe_1h_2x": -2.6225,
+              "ret_pct_1x": -1.64,
+              "funding_pnl_pct": 0.22,
+              "mdd_pct_1x": -2.64,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    },
+    "V15_Fam1_StreamNorm_W4Laws_ValFiLM_24h": {
+      "config": {
+        "vol_ceil_ann": 0.085,
+        "max_mult": 2.5,
+        "n_phases": 8,
+        "is_pre_scaled": false,
+        "double_scaling_guard": false
+      },
+      "ref_4h": {
+        "sr_1x": 2.22,
+        "sr_2x": 1.9444,
+        "calmar": 3.607,
+        "mdd_pct": -2.79,
+        "ann_ret_pct": 10.05,
+        "tot_ret_pct": 29.13,
+        "ann_to_x": 28.34,
+        "funding_pnl_pct": 2.86,
+        "bear_sr_1x": 1.7611
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.19,
+        "ann_ret_diff_pct": 0.06,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0048
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.4205,
+          "sr_1x": 2.1518,
+          "sr_2x": 1.8829,
+          "sr_3x": 1.6139,
+          "break_even_x": 9.008,
+          "ex_btc_asr_1d": 2.5617,
+          "calmar": 3.419,
+          "mdd_pct": -2.92,
+          "ann_ret_pct": 9.99,
+          "tot_ret_pct": 28.94,
+          "ann_vol_pct": 4.47,
+          "ann_to_x": 28.34,
+          "funding_pnl_pct": 2.86,
+          "bear_sr_1x": 1.5985,
+          "ex_trx_1x_sr": 1.8029,
+          "ex_trx_2x_sr": 1.5576,
+          "xrp_net_pnl_pct": 0.59,
+          "pos_coins": 12,
+          "max_coin_abs": 0.1182,
+          "max_gross": 0.8379,
+          "max_abs_net": 0.0,
+          "jul_aug_2026_sr": 0.4457
+        },
+        "mode_a1_staggered_volceil": {
+          "sr_0x": 2.8189,
+          "sr_1x": 2.4459,
+          "sr_2x": 2.0723,
+          "sr_3x": 1.6984,
+          "break_even_x": 7.558,
+          "ex_btc_asr_1d": 2.7176,
+          "calmar": 3.424,
+          "mdd_pct": -3.45,
+          "ann_ret_pct": 11.81,
+          "tot_ret_pct": 34.69,
+          "ann_vol_pct": 4.61,
+          "ann_to_x": 40.93,
+          "funding_pnl_pct": 3.06,
+          "bear_sr_1x": 1.8577,
+          "ex_trx_1x_sr": 1.9923,
+          "ex_trx_2x_sr": 1.6558,
+          "xrp_net_pnl_pct": 1.54,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1251,
+          "max_gross": 0.9275,
+          "max_abs_net": 0.085,
+          "jul_aug_2026_sr": 1.6022
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.4573,
+          "sr_1x": 2.1732,
+          "sr_2x": 1.889,
+          "sr_3x": 1.6046,
+          "break_even_x": 8.65,
+          "ex_btc_asr_1d": 2.5613,
+          "calmar": 3.339,
+          "mdd_pct": -2.97,
+          "ann_ret_pct": 9.91,
+          "tot_ret_pct": 28.67,
+          "ann_vol_pct": 4.39,
+          "ann_to_x": 29.47,
+          "funding_pnl_pct": 2.83,
+          "bear_sr_1x": 1.6215,
+          "ex_trx_1x_sr": 1.8287,
+          "ex_trx_2x_sr": 1.5697,
+          "xrp_net_pnl_pct": 0.45,
+          "pos_coins": 12,
+          "max_coin_abs": 0.1182,
+          "max_gross": 0.8379,
+          "max_abs_net": 0.0,
+          "jul_aug_2026_sr": 0.4363
+        },
+        "mode_a3_full_hybrid": {
+          "sr_0x": 2.8556,
+          "sr_1x": 2.4296,
+          "sr_2x": 2.003,
+          "sr_3x": 1.5761,
+          "break_even_x": 6.704,
+          "ex_btc_asr_1d": 2.7106,
+          "calmar": 3.401,
+          "mdd_pct": -3.41,
+          "ann_ret_pct": 11.58,
+          "tot_ret_pct": 33.98,
+          "ann_vol_pct": 4.55,
+          "ann_to_x": 46.34,
+          "funding_pnl_pct": 3.05,
+          "bear_sr_1x": 1.9077,
+          "ex_trx_1x_sr": 1.9805,
+          "ex_trx_2x_sr": 1.596,
+          "xrp_net_pnl_pct": 1.38,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1303,
+          "max_gross": 0.9275,
+          "max_abs_net": 0.0846,
+          "jul_aug_2026_sr": 1.4565
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.4205,
+            "sharpe_1d": 2.5303,
+            "ex_btc_alpha_sharpe_1d": 2.8591,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.95132,
+              "beta": -0.0302,
+              "r2": 0.11255,
+              "t_alpha_nw": 4.99428,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.65326,
+              "info_ratio_ann": 2.3769,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0302,
+            "ann_ret_pct": 11.32,
+            "tot_ret_pct": 33.14,
+            "ann_vol_pct": 4.47,
+            "mdd_pct": -2.68,
+            "calmar": 4.23,
+            "ann_turnover_x": 28.34,
+            "price_pnl_pct": 26.03,
+            "funding_pnl_pct": 2.86,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.1518,
+            "sharpe_1d": 2.2495,
+            "ex_btc_alpha_sharpe_1d": 2.5617,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.12313,
+              "beta": -0.03024,
+              "r2": 0.11284,
+              "t_alpha_nw": 4.47204,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.66894,
+              "info_ratio_ann": 2.12967,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0302,
+            "ann_ret_pct": 9.99,
+            "tot_ret_pct": 28.94,
+            "ann_vol_pct": 4.47,
+            "mdd_pct": -2.92,
+            "calmar": 3.419,
+            "ann_turnover_x": 28.34,
+            "price_pnl_pct": 26.03,
+            "funding_pnl_pct": 2.86,
+            "fee_cost_pct": 3.02,
+            "impact_cost_pct": 0.18,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 1.8829,
+            "sharpe_1d": 1.9686,
+            "ex_btc_alpha_sharpe_1d": 2.2641,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.29495,
+              "beta": -0.03027,
+              "r2": 0.11311,
+              "t_alpha_nw": 3.94913,
+              "p_alpha_nw": 8e-05,
+              "t_beta_nw": -6.68441,
+              "info_ratio_ann": 1.88223,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0303,
+            "ann_ret_pct": 8.68,
+            "tot_ret_pct": 24.88,
+            "ann_vol_pct": 4.48,
+            "mdd_pct": -3.17,
+            "calmar": 2.739,
+            "ann_turnover_x": 28.34,
+            "price_pnl_pct": 26.03,
+            "funding_pnl_pct": 2.86,
+            "fee_cost_pct": 6.05,
+            "impact_cost_pct": 0.36,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.92,
+          "calmar": 3.419,
+          "ann_ret_pct": 9.99,
+          "ann_turnover_x": 28.34,
+          "ex_btc_alpha_sharpe_1d": 2.5617,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.12313,
+            "beta": -0.03024,
+            "r2": 0.11284,
+            "t_alpha_nw": 4.47204,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.66894,
+            "info_ratio_ann": 2.12967,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.5985,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.5985
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1182,
+            "max_gross": 0.8379,
+            "max_abs_net": 0.0,
+            "mean_gross": 0.3187,
+            "pct_long_bars": 48.6,
+            "min_fold_end_gross": 0.2259
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.76,
+              "gross_share_pct": 7.75
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 3.33,
+              "gross_share_pct": 6.69
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 0.64,
+              "gross_share_pct": 7.27
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 2.53,
+              "gross_share_pct": 5.19
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.59,
+              "gross_share_pct": 7.07
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": -0.27,
+              "gross_share_pct": 6.44
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 4.99,
+              "gross_share_pct": 5.59
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.33,
+              "gross_share_pct": 4.39
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.35,
+              "gross_share_pct": 4.95
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.12,
+              "gross_share_pct": 6.1
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.28,
+              "gross_share_pct": 5.55
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 4.1,
+              "gross_share_pct": 5.92
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 3.65,
+              "gross_share_pct": 8.88
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.58,
+              "gross_share_pct": 5.18
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 3.1,
+              "gross_share_pct": 6.4
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.68,
+              "gross_share_pct": 6.63
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.4205,
+            "sharpe_1h_3x": 1.6139,
+            "break_even_x": 9.008,
+            "ex_trx_1x_sr": 1.8029,
+            "ex_trx_2x_sr": 1.5576,
+            "top1_coin": "ADAUSDT",
+            "top1_net_pnl_pct": 4.99,
+            "top1_gross_share_pct": 5.59,
+            "ex_top1_1x_sr": 1.9213,
+            "ex_top1_2x_sr": 1.6405,
+            "ex_top2_1x_sr": 1.4752,
+            "ex_top2_2x_sr": 1.2264,
+            "ex_top3_1x_sr": 1.127,
+            "ex_top3_2x_sr": 0.9018,
+            "xrp_net_pnl_pct": 0.59,
+            "xrp_gross_share_pct": 7.07,
+            "trx_net_pnl_pct": 3.65,
+            "trx_gross_share_pct": 8.88,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.3756,
+              "2024-07-01": 2.9955,
+              "2025-01-01": 2.2048,
+              "2025-07-01": 0.7809,
+              "2026-01-01": 2.8387,
+              "2026-07-01": 0.4457
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.3756,
+              "sharpe_1h_2x": 3.1451,
+              "ret_pct_1x": 6.93,
+              "funding_pnl_pct": 0.27,
+              "mdd_pct_1x": -1.34,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.9955,
+              "sharpe_1h_2x": 2.6896,
+              "ret_pct_1x": 5.92,
+              "funding_pnl_pct": 0.53,
+              "mdd_pct_1x": -1.69,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2048,
+              "sharpe_1h_2x": 1.9193,
+              "ret_pct_1x": 5.17,
+              "funding_pnl_pct": 0.64,
+              "mdd_pct_1x": -2.3,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.7809,
+              "sharpe_1h_2x": 0.5612,
+              "ret_pct_1x": 2.26,
+              "funding_pnl_pct": 0.68,
+              "mdd_pct_1x": -2.92,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 2.8387,
+              "sharpe_1h_2x": 2.5622,
+              "ret_pct_1x": 5.57,
+              "funding_pnl_pct": 0.54,
+              "mdd_pct_1x": -1.29,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.4457,
+              "sharpe_1h_2x": -0.0568,
+              "ret_pct_1x": 0.27,
+              "funding_pnl_pct": 0.19,
+              "mdd_pct_1x": -1.4,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a1_staggered_volceil": {
+          "cost0": {
+            "sharpe_1h": 2.8189,
+            "sharpe_1d": 2.8552,
+            "ex_btc_alpha_sharpe_1d": 3.1071,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 9.38331,
+              "beta": -0.02621,
+              "r2": 0.07497,
+              "t_alpha_nw": 5.27049,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.36794,
+              "info_ratio_ann": 2.58302,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0262,
+            "ann_ret_pct": 13.75,
+            "tot_ret_pct": 41.01,
+            "ann_vol_pct": 4.61,
+            "mdd_pct": -3.27,
+            "calmar": 4.204,
+            "ann_turnover_x": 40.93,
+            "price_pnl_pct": 31.59,
+            "funding_pnl_pct": 3.06,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.4459,
+            "sharpe_1d": 2.4817,
+            "ex_btc_alpha_sharpe_1d": 2.7176,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 8.19262,
+              "beta": -0.02608,
+              "r2": 0.07449,
+              "t_alpha_nw": 4.60726,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.365,
+              "info_ratio_ann": 2.25927,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0261,
+            "ann_ret_pct": 11.81,
+            "tot_ret_pct": 34.69,
+            "ann_vol_pct": 4.61,
+            "mdd_pct": -3.45,
+            "calmar": 3.424,
+            "ann_turnover_x": 40.93,
+            "price_pnl_pct": 31.59,
+            "funding_pnl_pct": 3.06,
+            "fee_cost_pct": 4.37,
+            "impact_cost_pct": 0.22,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.0723,
+            "sharpe_1d": 2.1062,
+            "ex_btc_alpha_sharpe_1d": 2.3261,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.00198,
+              "beta": -0.02594,
+              "r2": 0.07396,
+              "t_alpha_nw": 3.94055,
+              "p_alpha_nw": 9e-05,
+              "t_beta_nw": -6.36046,
+              "info_ratio_ann": 1.93379,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0259,
+            "ann_ret_pct": 9.9,
+            "tot_ret_pct": 28.64,
+            "ann_vol_pct": 4.61,
+            "mdd_pct": -3.64,
+            "calmar": 2.722,
+            "ann_turnover_x": 40.93,
+            "price_pnl_pct": 31.59,
+            "funding_pnl_pct": 3.06,
+            "fee_cost_pct": 8.74,
+            "impact_cost_pct": 0.44,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -3.45,
+          "calmar": 3.424,
+          "ann_ret_pct": 11.81,
+          "ann_turnover_x": 40.93,
+          "ex_btc_alpha_sharpe_1d": 2.7176,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 8.19262,
+            "beta": -0.02608,
+            "r2": 0.07449,
+            "t_alpha_nw": 4.60726,
+            "p_alpha_nw": 0.0,
+            "t_beta_nw": -6.365,
+            "info_ratio_ann": 2.25927,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.8577,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.8577
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1251,
+            "max_gross": 0.9275,
+            "max_abs_net": 0.085,
+            "mean_gross": 0.3726,
+            "pct_long_bars": 50.32,
+            "min_fold_end_gross": 0.2679
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.06,
+              "gross_share_pct": 7.66
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 4.81,
+              "gross_share_pct": 6.81
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 0.71,
+              "gross_share_pct": 6.91
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.85,
+              "gross_share_pct": 5.26
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 1.54,
+              "gross_share_pct": 7.13
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.84,
+              "gross_share_pct": 6.45
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 5.56,
+              "gross_share_pct": 5.75
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.85,
+              "gross_share_pct": 4.45
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.16,
+              "gross_share_pct": 4.97
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 3.34,
+              "gross_share_pct": 6.0
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.08,
+              "gross_share_pct": 5.51
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 3.82,
+              "gross_share_pct": 6.15
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 5.02,
+              "gross_share_pct": 8.72
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.12,
+              "gross_share_pct": 5.28
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 1.82,
+              "gross_share_pct": 6.4
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -1.28,
+              "gross_share_pct": 6.57
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.8189,
+            "sharpe_1h_3x": 1.6984,
+            "break_even_x": 7.558,
+            "ex_trx_1x_sr": 1.9923,
+            "ex_trx_2x_sr": 1.6558,
+            "top1_coin": "ADAUSDT",
+            "top1_net_pnl_pct": 5.56,
+            "top1_gross_share_pct": 5.75,
+            "ex_top1_1x_sr": 2.1515,
+            "ex_top1_2x_sr": 1.7715,
+            "ex_top2_1x_sr": 1.6992,
+            "ex_top2_2x_sr": 1.3534,
+            "ex_top3_1x_sr": 1.2662,
+            "ex_top3_2x_sr": 0.9505,
+            "xrp_net_pnl_pct": 1.54,
+            "xrp_gross_share_pct": 7.13,
+            "trx_net_pnl_pct": 5.02,
+            "trx_gross_share_pct": 8.72,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.163,
+              "2024-07-01": 3.1531,
+              "2025-01-01": 2.9216,
+              "2025-07-01": 0.741,
+              "2026-01-01": 2.752,
+              "2026-07-01": 1.6022
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.163,
+              "sharpe_1h_2x": 2.8362,
+              "ret_pct_1x": 7.42,
+              "funding_pnl_pct": 0.32,
+              "mdd_pct_1x": -1.64,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 3.1531,
+              "sharpe_1h_2x": 2.7838,
+              "ret_pct_1x": 7.42,
+              "funding_pnl_pct": 0.62,
+              "mdd_pct_1x": -2.49,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.9216,
+              "sharpe_1h_2x": 2.5702,
+              "ret_pct_1x": 6.61,
+              "funding_pnl_pct": 0.62,
+              "mdd_pct_1x": -1.48,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.741,
+              "sharpe_1h_2x": 0.3987,
+              "ret_pct_1x": 1.82,
+              "funding_pnl_pct": 0.65,
+              "mdd_pct_1x": -3.45,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 2.752,
+              "sharpe_1h_2x": 2.3124,
+              "ret_pct_1x": 6.21,
+              "funding_pnl_pct": 0.62,
+              "mdd_pct_1x": -1.9,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 1.6022,
+              "sharpe_1h_2x": 1.0998,
+              "ret_pct_1x": 1.25,
+              "funding_pnl_pct": 0.23,
+              "mdd_pct_1x": -1.71,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.4573,
+            "sharpe_1d": 2.5449,
+            "ex_btc_alpha_sharpe_1d": 2.8725,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.92114,
+              "beta": -0.0298,
+              "r2": 0.11162,
+              "t_alpha_nw": 4.99973,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.68653,
+              "info_ratio_ann": 2.38798,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0298,
+            "ann_ret_pct": 11.29,
+            "tot_ret_pct": 33.02,
+            "ann_vol_pct": 4.39,
+            "mdd_pct": -2.71,
+            "calmar": 4.157,
+            "ann_turnover_x": 29.47,
+            "price_pnl_pct": 25.97,
+            "funding_pnl_pct": 2.83,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.1732,
+            "sharpe_1d": 2.2512,
+            "ex_btc_alpha_sharpe_1d": 2.5613,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.06093,
+              "beta": -0.02983,
+              "r2": 0.11186,
+              "t_alpha_nw": 4.45507,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.70311,
+              "info_ratio_ann": 2.12933,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0298,
+            "ann_ret_pct": 9.91,
+            "tot_ret_pct": 28.67,
+            "ann_vol_pct": 4.39,
+            "mdd_pct": -2.97,
+            "calmar": 3.339,
+            "ann_turnover_x": 29.47,
+            "price_pnl_pct": 25.97,
+            "funding_pnl_pct": 2.83,
+            "fee_cost_pct": 3.15,
+            "impact_cost_pct": 0.18,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 1.889,
+            "sharpe_1d": 1.9572,
+            "ex_btc_alpha_sharpe_1d": 2.2498,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.20074,
+              "beta": -0.02986,
+              "r2": 0.11208,
+              "t_alpha_nw": 3.90963,
+              "p_alpha_nw": 0.0001,
+              "t_beta_nw": -6.71943,
+              "info_ratio_ann": 1.87037,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0299,
+            "ann_ret_pct": 8.55,
+            "tot_ret_pct": 24.46,
+            "ann_vol_pct": 4.39,
+            "mdd_pct": -3.22,
+            "calmar": 2.655,
+            "ann_turnover_x": 29.47,
+            "price_pnl_pct": 25.97,
+            "funding_pnl_pct": 2.83,
+            "fee_cost_pct": 6.29,
+            "impact_cost_pct": 0.36,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.97,
+          "calmar": 3.339,
+          "ann_ret_pct": 9.91,
+          "ann_turnover_x": 29.47,
+          "ex_btc_alpha_sharpe_1d": 2.5613,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.06093,
+            "beta": -0.02983,
+            "r2": 0.11186,
+            "t_alpha_nw": 4.45507,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.70311,
+            "info_ratio_ann": 2.12933,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.6215,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.6215
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1182,
+            "max_gross": 0.8379,
+            "max_abs_net": 0.0,
+            "mean_gross": 0.3173,
+            "pct_long_bars": 48.28,
+            "min_fold_end_gross": 0.2259
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.7,
+              "gross_share_pct": 7.76
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 3.35,
+              "gross_share_pct": 6.68
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 0.65,
+              "gross_share_pct": 7.27
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 2.55,
+              "gross_share_pct": 5.2
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 0.45,
+              "gross_share_pct": 7.07
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": -0.2,
+              "gross_share_pct": 6.44
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 5.02,
+              "gross_share_pct": 5.6
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.44,
+              "gross_share_pct": 4.39
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.4,
+              "gross_share_pct": 4.96
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.14,
+              "gross_share_pct": 6.1
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.31,
+              "gross_share_pct": 5.55
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 4.04,
+              "gross_share_pct": 5.92
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 3.53,
+              "gross_share_pct": 8.87
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.52,
+              "gross_share_pct": 5.18
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.92,
+              "gross_share_pct": 6.4
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.7,
+              "gross_share_pct": 6.63
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.4573,
+            "sharpe_1h_3x": 1.6046,
+            "break_even_x": 8.65,
+            "ex_trx_1x_sr": 1.8287,
+            "ex_trx_2x_sr": 1.5697,
+            "top1_coin": "ADAUSDT",
+            "top1_net_pnl_pct": 5.02,
+            "top1_gross_share_pct": 5.6,
+            "ex_top1_1x_sr": 1.9275,
+            "ex_top1_2x_sr": 1.6314,
+            "ex_top2_1x_sr": 1.4807,
+            "ex_top2_2x_sr": 1.2184,
+            "ex_top3_1x_sr": 1.1385,
+            "ex_top3_2x_sr": 0.9013,
+            "xrp_net_pnl_pct": 0.45,
+            "xrp_gross_share_pct": 7.07,
+            "trx_net_pnl_pct": 3.53,
+            "trx_gross_share_pct": 8.87,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.4635,
+              "2024-07-01": 2.9719,
+              "2025-01-01": 2.1903,
+              "2025-07-01": 0.7743,
+              "2026-01-01": 2.8696,
+              "2026-07-01": 0.4363
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.4635,
+              "sharpe_1h_2x": 3.2202,
+              "ret_pct_1x": 6.99,
+              "funding_pnl_pct": 0.27,
+              "mdd_pct_1x": -1.23,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.9719,
+              "sharpe_1h_2x": 2.6546,
+              "ret_pct_1x": 5.82,
+              "funding_pnl_pct": 0.53,
+              "mdd_pct_1x": -1.69,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.1903,
+              "sharpe_1h_2x": 1.8902,
+              "ret_pct_1x": 5.08,
+              "funding_pnl_pct": 0.63,
+              "mdd_pct_1x": -2.31,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.7743,
+              "sharpe_1h_2x": 0.5387,
+              "ret_pct_1x": 2.16,
+              "funding_pnl_pct": 0.67,
+              "mdd_pct_1x": -2.97,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 2.8696,
+              "sharpe_1h_2x": 2.5749,
+              "ret_pct_1x": 5.6,
+              "funding_pnl_pct": 0.54,
+              "mdd_pct_1x": -1.29,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.4363,
+              "sharpe_1h_2x": -0.0815,
+              "ret_pct_1x": 0.26,
+              "funding_pnl_pct": 0.19,
+              "mdd_pct_1x": -1.4,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a3_full_hybrid": {
+          "cost0": {
+            "sharpe_1h": 2.8556,
+            "sharpe_1d": 2.8835,
+            "ex_btc_alpha_sharpe_1d": 3.1563,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 9.41562,
+              "beta": -0.02728,
+              "r2": 0.08254,
+              "t_alpha_nw": 5.378,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.85247,
+              "info_ratio_ann": 2.62398,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0273,
+            "ann_ret_pct": 13.77,
+            "tot_ret_pct": 41.1,
+            "ann_vol_pct": 4.56,
+            "mdd_pct": -3.21,
+            "calmar": 4.289,
+            "ann_turnover_x": 46.34,
+            "price_pnl_pct": 31.66,
+            "funding_pnl_pct": 3.05,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.4296,
+            "sharpe_1d": 2.4576,
+            "ex_btc_alpha_sharpe_1d": 2.7106,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 8.07187,
+              "beta": -0.02715,
+              "r2": 0.0821,
+              "t_alpha_nw": 4.61573,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.85715,
+              "info_ratio_ann": 2.25341,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0272,
+            "ann_ret_pct": 11.58,
+            "tot_ret_pct": 33.98,
+            "ann_vol_pct": 4.55,
+            "mdd_pct": -3.41,
+            "calmar": 3.401,
+            "ann_turnover_x": 46.34,
+            "price_pnl_pct": 31.66,
+            "funding_pnl_pct": 3.05,
+            "fee_cost_pct": 4.95,
+            "impact_cost_pct": 0.24,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.003,
+            "sharpe_1d": 2.0293,
+            "ex_btc_alpha_sharpe_1d": 2.2625,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.7282,
+              "beta": -0.02703,
+              "r2": 0.08161,
+              "t_alpha_nw": 3.8494,
+              "p_alpha_nw": 0.00013,
+              "t_beta_nw": -6.85988,
+              "info_ratio_ann": 1.88091,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.027,
+            "ann_ret_pct": 9.44,
+            "tot_ret_pct": 27.21,
+            "ann_vol_pct": 4.55,
+            "mdd_pct": -3.61,
+            "calmar": 2.611,
+            "ann_turnover_x": 46.34,
+            "price_pnl_pct": 31.66,
+            "funding_pnl_pct": 3.05,
+            "fee_cost_pct": 9.89,
+            "impact_cost_pct": 0.47,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -3.41,
+          "calmar": 3.401,
+          "ann_ret_pct": 11.58,
+          "ann_turnover_x": 46.34,
+          "ex_btc_alpha_sharpe_1d": 2.7106,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 8.07187,
+            "beta": -0.02715,
+            "r2": 0.0821,
+            "t_alpha_nw": 4.61573,
+            "p_alpha_nw": 0.0,
+            "t_beta_nw": -6.85715,
+            "info_ratio_ann": 2.25341,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 1.9077,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 1.9077
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1303,
+            "max_gross": 0.9275,
+            "max_abs_net": 0.0846,
+            "mean_gross": 0.3714,
+            "pct_long_bars": 49.17,
+            "min_fold_end_gross": 0.263
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 0.99,
+              "gross_share_pct": 7.68
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 4.79,
+              "gross_share_pct": 6.81
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 0.71,
+              "gross_share_pct": 6.91
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.89,
+              "gross_share_pct": 5.26
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": 1.38,
+              "gross_share_pct": 7.12
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.91,
+              "gross_share_pct": 6.44
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 5.57,
+              "gross_share_pct": 5.76
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.9,
+              "gross_share_pct": 4.44
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.17,
+              "gross_share_pct": 4.98
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 3.29,
+              "gross_share_pct": 6.0
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.07,
+              "gross_share_pct": 5.51
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 3.7,
+              "gross_share_pct": 6.13
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 4.9,
+              "gross_share_pct": 8.71
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.11,
+              "gross_share_pct": 5.28
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 1.68,
+              "gross_share_pct": 6.4
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -1.31,
+              "gross_share_pct": 6.58
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.8556,
+            "sharpe_1h_3x": 1.5761,
+            "break_even_x": 6.704,
+            "ex_trx_1x_sr": 1.9805,
+            "ex_trx_2x_sr": 1.596,
+            "top1_coin": "ADAUSDT",
+            "top1_net_pnl_pct": 5.57,
+            "top1_gross_share_pct": 5.76,
+            "ex_top1_1x_sr": 2.1279,
+            "ex_top1_2x_sr": 1.694,
+            "ex_top2_1x_sr": 1.6806,
+            "ex_top2_2x_sr": 1.2853,
+            "ex_top3_1x_sr": 1.2451,
+            "ex_top3_2x_sr": 0.8839,
+            "xrp_net_pnl_pct": 1.38,
+            "xrp_gross_share_pct": 7.12,
+            "trx_net_pnl_pct": 4.9,
+            "trx_gross_share_pct": 8.71,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.3202,
+              "2024-07-01": 3.0287,
+              "2025-01-01": 2.7442,
+              "2025-07-01": 0.7883,
+              "2026-01-01": 2.8071,
+              "2026-07-01": 1.4565
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.3202,
+              "sharpe_1h_2x": 2.9324,
+              "ret_pct_1x": 7.72,
+              "funding_pnl_pct": 0.34,
+              "mdd_pct_1x": -1.52,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 3.0287,
+              "sharpe_1h_2x": 2.6124,
+              "ret_pct_1x": 7.0,
+              "funding_pnl_pct": 0.62,
+              "mdd_pct_1x": -2.5,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.7442,
+              "sharpe_1h_2x": 2.3585,
+              "ret_pct_1x": 6.18,
+              "funding_pnl_pct": 0.62,
+              "mdd_pct_1x": -1.66,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.7883,
+              "sharpe_1h_2x": 0.404,
+              "ret_pct_1x": 1.92,
+              "funding_pnl_pct": 0.64,
+              "mdd_pct_1x": -3.41,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 2.8071,
+              "sharpe_1h_2x": 2.2946,
+              "ret_pct_1x": 6.22,
+              "funding_pnl_pct": 0.61,
+              "mdd_pct_1x": -1.88,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 1.4565,
+              "sharpe_1h_2x": 0.8733,
+              "ret_pct_1x": 1.13,
+              "funding_pnl_pct": 0.23,
+              "mdd_pct_1x": -1.71,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    },
+    "V7toV16_GrandApex_Hier2L_Unscaled_UltraLowMDD": {
+      "config": {
+        "vol_ceil_ann": 0.085,
+        "max_mult": 2.5,
+        "n_phases": 8,
+        "is_pre_scaled": false,
+        "double_scaling_guard": false
+      },
+      "ref_4h": {
+        "sr_1x": 2.1638,
+        "sr_2x": 2.0514,
+        "calmar": 4.304,
+        "mdd_pct": -1.63,
+        "ann_ret_pct": 7.01,
+        "tot_ret_pct": 19.83,
+        "ann_to_x": 8.3,
+        "funding_pnl_pct": 2.22,
+        "bear_sr_1x": 2.3818
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.06,
+        "ann_ret_diff_pct": 0.02,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0033
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.2501,
+          "sr_1x": 2.1386,
+          "sr_2x": 2.027,
+          "sr_3x": 1.9153,
+          "break_even_x": 20.174,
+          "ex_btc_asr_1d": 2.4443,
+          "calmar": 3.989,
+          "mdd_pct": -1.75,
+          "ann_ret_pct": 6.99,
+          "tot_ret_pct": 19.77,
+          "ann_vol_pct": 3.18,
+          "ann_to_x": 8.3,
+          "funding_pnl_pct": 2.22,
+          "bear_sr_1x": 2.2682,
+          "ex_trx_1x_sr": 1.7927,
+          "ex_trx_2x_sr": 1.6896,
+          "xrp_net_pnl_pct": -1.47,
+          "pos_coins": 12,
+          "max_coin_abs": 0.0718,
+          "max_gross": 0.4786,
+          "max_abs_net": 0.0862,
+          "jul_aug_2026_sr": 0.0153
+        },
+        "mode_a1_staggered_volceil": {
+          "sr_0x": 2.7467,
+          "sr_1x": 2.4567,
+          "sr_2x": 2.1662,
+          "sr_3x": 1.8755,
+          "break_even_x": 9.471,
+          "ex_btc_asr_1d": 2.6846,
+          "calmar": 4.178,
+          "mdd_pct": -2.6,
+          "ann_ret_pct": 10.88,
+          "tot_ret_pct": 31.72,
+          "ann_vol_pct": 4.24,
+          "ann_to_x": 29.34,
+          "funding_pnl_pct": 3.52,
+          "bear_sr_1x": 2.2409,
+          "ex_trx_1x_sr": 2.0438,
+          "ex_trx_2x_sr": 1.7818,
+          "xrp_net_pnl_pct": -2.42,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1152,
+          "max_gross": 0.8972,
+          "max_abs_net": 0.0836,
+          "jul_aug_2026_sr": 0.1402
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.3951,
+          "sr_1x": 2.1879,
+          "sr_2x": 1.9806,
+          "sr_3x": 1.7731,
+          "break_even_x": 11.558,
+          "ex_btc_asr_1d": 2.4646,
+          "calmar": 3.404,
+          "mdd_pct": -1.91,
+          "ann_ret_pct": 6.5,
+          "tot_ret_pct": 18.31,
+          "ann_vol_pct": 2.9,
+          "ann_to_x": 14.31,
+          "funding_pnl_pct": 2.32,
+          "bear_sr_1x": 2.4357,
+          "ex_trx_1x_sr": 1.8211,
+          "ex_trx_2x_sr": 1.6314,
+          "xrp_net_pnl_pct": -1.75,
+          "pos_coins": 12,
+          "max_coin_abs": 0.0734,
+          "max_gross": 0.4786,
+          "max_abs_net": 0.048,
+          "jul_aug_2026_sr": -1.4334
+        },
+        "mode_a3_full_hybrid": {
+          "sr_0x": 2.7009,
+          "sr_1x": 2.329,
+          "sr_2x": 1.9566,
+          "sr_3x": 1.584,
+          "break_even_x": 7.263,
+          "ex_btc_asr_1d": 2.5343,
+          "calmar": 3.398,
+          "mdd_pct": -2.96,
+          "ann_ret_pct": 10.05,
+          "tot_ret_pct": 29.12,
+          "ann_vol_pct": 4.15,
+          "ann_to_x": 36.94,
+          "funding_pnl_pct": 3.54,
+          "bear_sr_1x": 2.3258,
+          "ex_trx_1x_sr": 1.9249,
+          "ex_trx_2x_sr": 1.5884,
+          "xrp_net_pnl_pct": -2.64,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1153,
+          "max_gross": 0.8972,
+          "max_abs_net": 0.0814,
+          "jul_aug_2026_sr": -0.3519
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.2501,
+            "sharpe_1d": 2.2442,
+            "ex_btc_alpha_sharpe_1d": 2.562,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 5.31199,
+              "beta": -0.02284,
+              "r2": 0.11549,
+              "t_alpha_nw": 4.10307,
+              "p_alpha_nw": 4e-05,
+              "t_beta_nw": -5.61332,
+              "info_ratio_ann": 2.1299,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0228,
+            "ann_ret_pct": 7.37,
+            "tot_ret_pct": 20.91,
+            "ann_vol_pct": 3.18,
+            "mdd_pct": -1.7,
+            "calmar": 4.342,
+            "ann_turnover_x": 8.3,
+            "price_pnl_pct": 16.9,
+            "funding_pnl_pct": 2.22,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.1386,
+            "sharpe_1d": 2.1331,
+            "ex_btc_alpha_sharpe_1d": 2.4443,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 5.06726,
+              "beta": -0.02286,
+              "r2": 0.11571,
+              "t_alpha_nw": 3.91548,
+              "p_alpha_nw": 0.0001,
+              "t_beta_nw": -5.62174,
+              "info_ratio_ann": 2.03206,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0229,
+            "ann_ret_pct": 6.99,
+            "tot_ret_pct": 19.77,
+            "ann_vol_pct": 3.18,
+            "mdd_pct": -1.75,
+            "calmar": 3.989,
+            "ann_turnover_x": 8.3,
+            "price_pnl_pct": 16.9,
+            "funding_pnl_pct": 2.22,
+            "fee_cost_pct": 0.89,
+            "impact_cost_pct": 0.06,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.027,
+            "sharpe_1d": 2.0219,
+            "ex_btc_alpha_sharpe_1d": 2.3265,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 4.82253,
+              "beta": -0.02289,
+              "r2": 0.11593,
+              "t_alpha_nw": 3.72756,
+              "p_alpha_nw": 0.0002,
+              "t_beta_nw": -5.63013,
+              "info_ratio_ann": 1.93414,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0229,
+            "ann_ret_pct": 6.61,
+            "tot_ret_pct": 18.64,
+            "ann_vol_pct": 3.18,
+            "mdd_pct": -1.81,
+            "calmar": 3.658,
+            "ann_turnover_x": 8.3,
+            "price_pnl_pct": 16.9,
+            "funding_pnl_pct": 2.22,
+            "fee_cost_pct": 1.77,
+            "impact_cost_pct": 0.12,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -1.75,
+          "calmar": 3.989,
+          "ann_ret_pct": 6.99,
+          "ann_turnover_x": 8.3,
+          "ex_btc_alpha_sharpe_1d": 2.4443,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 5.06726,
+            "beta": -0.02286,
+            "r2": 0.11571,
+            "t_alpha_nw": 3.91548,
+            "p_alpha_nw": 0.0001,
+            "t_beta_nw": -5.62174,
+            "info_ratio_ann": 2.03206,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.2682,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.2682
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.0718,
+            "max_gross": 0.4786,
+            "max_abs_net": 0.0862,
+            "mean_gross": 0.211,
+            "pct_long_bars": 53.15,
+            "min_fold_end_gross": 0.1239
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.63,
+              "gross_share_pct": 6.93
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 4.39,
+              "gross_share_pct": 6.66
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.52,
+              "gross_share_pct": 8.01
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.57,
+              "gross_share_pct": 4.56
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -1.47,
+              "gross_share_pct": 5.73
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.73,
+              "gross_share_pct": 5.85
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 1.21,
+              "gross_share_pct": 4.94
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.52,
+              "gross_share_pct": 4.14
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.8,
+              "gross_share_pct": 5.69
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 0.69,
+              "gross_share_pct": 5.59
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.41,
+              "gross_share_pct": 5.67
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.34,
+              "gross_share_pct": 7.22
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 2.65,
+              "gross_share_pct": 9.75
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.04,
+              "gross_share_pct": 6.25
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.68,
+              "gross_share_pct": 6.23
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.63,
+              "gross_share_pct": 6.77
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.2501,
+            "sharpe_1h_3x": 1.9153,
+            "break_even_x": 20.174,
+            "ex_trx_1x_sr": 1.7927,
+            "ex_trx_2x_sr": 1.6896,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 4.39,
+            "top1_gross_share_pct": 6.66,
+            "ex_top1_1x_sr": 1.6761,
+            "ex_top1_2x_sr": 1.5688,
+            "ex_top2_1x_sr": 1.3053,
+            "ex_top2_2x_sr": 1.2091,
+            "ex_top3_1x_sr": 0.9719,
+            "ex_top3_2x_sr": 0.8843,
+            "xrp_net_pnl_pct": -1.47,
+            "xrp_gross_share_pct": 5.73,
+            "trx_net_pnl_pct": 2.65,
+            "trx_gross_share_pct": 9.75,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 2.9142,
+              "2024-07-01": 1.8961,
+              "2025-01-01": 1.6843,
+              "2025-07-01": 0.9373,
+              "2026-01-01": 3.8314,
+              "2026-07-01": 0.0153
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 2.9142,
+              "sharpe_1h_2x": 2.8102,
+              "ret_pct_1x": 5.39,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -1.69,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 1.8961,
+              "sharpe_1h_2x": 1.8005,
+              "ret_pct_1x": 3.0,
+              "funding_pnl_pct": 0.29,
+              "mdd_pct_1x": -1.75,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 1.6843,
+              "sharpe_1h_2x": 1.5607,
+              "ret_pct_1x": 2.42,
+              "funding_pnl_pct": 0.38,
+              "mdd_pct_1x": -0.96,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.9373,
+              "sharpe_1h_2x": 0.8511,
+              "ret_pct_1x": 1.54,
+              "funding_pnl_pct": 0.37,
+              "mdd_pct_1x": -1.68,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.8314,
+              "sharpe_1h_2x": 3.7037,
+              "ret_pct_1x": 6.09,
+              "funding_pnl_pct": 0.5,
+              "mdd_pct_1x": -1.14,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.0153,
+              "sharpe_1h_2x": -0.1938,
+              "ret_pct_1x": 0.0,
+              "funding_pnl_pct": 0.1,
+              "mdd_pct_1x": -0.99,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a1_staggered_volceil": {
+          "cost0": {
+            "sharpe_1h": 2.7467,
+            "sharpe_1d": 2.6262,
+            "ex_btc_alpha_sharpe_1d": 2.9743,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 8.5598,
+              "beta": -0.0321,
+              "r2": 0.118,
+              "t_alpha_nw": 4.63363,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -8.11058,
+              "info_ratio_ann": 2.47265,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0321,
+            "ann_ret_pct": 12.25,
+            "tot_ret_pct": 36.12,
+            "ann_vol_pct": 4.24,
+            "mdd_pct": -2.5,
+            "calmar": 4.908,
+            "ann_turnover_x": 29.34,
+            "price_pnl_pct": 27.56,
+            "funding_pnl_pct": 3.52,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.4567,
+            "sharpe_1d": 2.3538,
+            "ex_btc_alpha_sharpe_1d": 2.6846,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.70862,
+              "beta": -0.03205,
+              "r2": 0.11816,
+              "t_alpha_nw": 4.1902,
+              "p_alpha_nw": 3e-05,
+              "t_beta_nw": -8.13607,
+              "info_ratio_ann": 2.23181,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.032,
+            "ann_ret_pct": 10.88,
+            "tot_ret_pct": 31.72,
+            "ann_vol_pct": 4.24,
+            "mdd_pct": -2.6,
+            "calmar": 4.178,
+            "ann_turnover_x": 29.34,
+            "price_pnl_pct": 27.56,
+            "funding_pnl_pct": 3.52,
+            "fee_cost_pct": 3.13,
+            "impact_cost_pct": 0.15,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.1662,
+            "sharpe_1d": 2.0798,
+            "ex_btc_alpha_sharpe_1d": 2.3931,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.85747,
+              "beta": -0.032,
+              "r2": 0.11827,
+              "t_alpha_nw": 3.74187,
+              "p_alpha_nw": 0.00019,
+              "t_beta_nw": -8.16031,
+              "info_ratio_ann": 1.98945,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.032,
+            "ann_ret_pct": 9.52,
+            "tot_ret_pct": 27.47,
+            "ann_vol_pct": 4.24,
+            "mdd_pct": -2.74,
+            "calmar": 3.48,
+            "ann_turnover_x": 29.34,
+            "price_pnl_pct": 27.56,
+            "funding_pnl_pct": 3.52,
+            "fee_cost_pct": 6.26,
+            "impact_cost_pct": 0.31,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.6,
+          "calmar": 4.178,
+          "ann_ret_pct": 10.88,
+          "ann_turnover_x": 29.34,
+          "ex_btc_alpha_sharpe_1d": 2.6846,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.70862,
+            "beta": -0.03205,
+            "r2": 0.11816,
+            "t_alpha_nw": 4.1902,
+            "p_alpha_nw": 3e-05,
+            "t_beta_nw": -8.13607,
+            "info_ratio_ann": 2.23181,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.2409,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.2409
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1152,
+            "max_gross": 0.8972,
+            "max_abs_net": 0.0836,
+            "mean_gross": 0.3343,
+            "pct_long_bars": 49.23,
+            "min_fold_end_gross": 0.267
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.43,
+              "gross_share_pct": 6.77
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 6.85,
+              "gross_share_pct": 6.69
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 2.29,
+              "gross_share_pct": 7.56
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.65,
+              "gross_share_pct": 4.46
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -2.42,
+              "gross_share_pct": 5.67
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 1.67,
+              "gross_share_pct": 5.83
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 1.51,
+              "gross_share_pct": 5.05
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.98,
+              "gross_share_pct": 4.15
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.39,
+              "gross_share_pct": 5.77
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.03,
+              "gross_share_pct": 5.83
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.84,
+              "gross_share_pct": 5.83
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.89,
+              "gross_share_pct": 7.3
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 4.22,
+              "gross_share_pct": 9.38
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 2.34,
+              "gross_share_pct": 6.66
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.36,
+              "gross_share_pct": 6.21
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -2.25,
+              "gross_share_pct": 6.84
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7467,
+            "sharpe_1h_3x": 1.8755,
+            "break_even_x": 9.471,
+            "ex_trx_1x_sr": 2.0438,
+            "ex_trx_2x_sr": 1.7818,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 6.85,
+            "top1_gross_share_pct": 6.69,
+            "ex_top1_1x_sr": 1.8714,
+            "ex_top1_2x_sr": 1.5987,
+            "ex_top2_1x_sr": 1.4767,
+            "ex_top2_2x_sr": 1.2305,
+            "ex_top3_1x_sr": 1.1354,
+            "ex_top3_2x_sr": 0.9264,
+            "xrp_net_pnl_pct": -2.42,
+            "xrp_gross_share_pct": 5.67,
+            "trx_net_pnl_pct": 4.22,
+            "trx_gross_share_pct": 9.38,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.6969,
+              "2024-07-01": 2.5592,
+              "2025-01-01": 2.2919,
+              "2025-07-01": 0.9899,
+              "2026-01-01": 3.5128,
+              "2026-07-01": 0.1402
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.6969,
+              "sharpe_1h_2x": 3.4202,
+              "ret_pct_1x": 8.54,
+              "funding_pnl_pct": 0.9,
+              "mdd_pct_1x": -2.3,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.5592,
+              "sharpe_1h_2x": 2.2947,
+              "ret_pct_1x": 5.24,
+              "funding_pnl_pct": 0.55,
+              "mdd_pct_1x": -2.21,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2919,
+              "sharpe_1h_2x": 2.0129,
+              "ret_pct_1x": 4.91,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -1.74,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.9899,
+              "sharpe_1h_2x": 0.7358,
+              "ret_pct_1x": 2.09,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -2.6,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.5128,
+              "sharpe_1h_2x": 3.1559,
+              "ret_pct_1x": 7.58,
+              "funding_pnl_pct": 0.74,
+              "mdd_pct_1x": -1.51,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.1402,
+              "sharpe_1h_2x": -0.2141,
+              "ret_pct_1x": 0.09,
+              "funding_pnl_pct": 0.16,
+              "mdd_pct_1x": -2.12,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.3951,
+            "sharpe_1d": 2.3166,
+            "ex_btc_alpha_sharpe_1d": 2.6786,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 5.16417,
+              "beta": -0.02303,
+              "r2": 0.13309,
+              "t_alpha_nw": 4.26179,
+              "p_alpha_nw": 2e-05,
+              "t_beta_nw": -7.34849,
+              "info_ratio_ann": 2.22683,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.023,
+            "ann_ret_pct": 7.15,
+            "tot_ret_pct": 20.22,
+            "ann_vol_pct": 2.9,
+            "mdd_pct": -1.84,
+            "calmar": 3.878,
+            "ann_turnover_x": 14.31,
+            "price_pnl_pct": 16.21,
+            "funding_pnl_pct": 2.32,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.1879,
+            "sharpe_1d": 2.117,
+            "ex_btc_alpha_sharpe_1d": 2.4646,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 4.7493,
+              "beta": -0.02304,
+              "r2": 0.13324,
+              "t_alpha_nw": 3.92769,
+              "p_alpha_nw": 9e-05,
+              "t_beta_nw": -7.36528,
+              "info_ratio_ann": 2.04892,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.023,
+            "ann_ret_pct": 6.5,
+            "tot_ret_pct": 18.31,
+            "ann_vol_pct": 2.9,
+            "mdd_pct": -1.91,
+            "calmar": 3.404,
+            "ann_turnover_x": 14.31,
+            "price_pnl_pct": 16.21,
+            "funding_pnl_pct": 2.32,
+            "fee_cost_pct": 1.53,
+            "impact_cost_pct": 0.08,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 1.9806,
+            "sharpe_1d": 1.9172,
+            "ex_btc_alpha_sharpe_1d": 2.2502,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 4.33443,
+              "beta": -0.02304,
+              "r2": 0.13337,
+              "t_alpha_nw": 3.59149,
+              "p_alpha_nw": 0.00035,
+              "t_beta_nw": -7.38187,
+              "info_ratio_ann": 1.87069,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.023,
+            "ann_ret_pct": 5.87,
+            "tot_ret_pct": 16.43,
+            "ann_vol_pct": 2.9,
+            "mdd_pct": -1.98,
+            "calmar": 2.964,
+            "ann_turnover_x": 14.31,
+            "price_pnl_pct": 16.21,
+            "funding_pnl_pct": 2.32,
+            "fee_cost_pct": 3.05,
+            "impact_cost_pct": 0.15,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -1.91,
+          "calmar": 3.404,
+          "ann_ret_pct": 6.5,
+          "ann_turnover_x": 14.31,
+          "ex_btc_alpha_sharpe_1d": 2.4646,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 4.7493,
+            "beta": -0.02304,
+            "r2": 0.13324,
+            "t_alpha_nw": 3.92769,
+            "p_alpha_nw": 9e-05,
+            "t_beta_nw": -7.36528,
+            "info_ratio_ann": 2.04892,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.4357,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.4357
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.0734,
+            "max_gross": 0.4786,
+            "max_abs_net": 0.048,
+            "mean_gross": 0.21,
+            "pct_long_bars": 52.61,
+            "min_fold_end_gross": 0.1239
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.53,
+              "gross_share_pct": 6.88
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 4.23,
+              "gross_share_pct": 6.59
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 1.46,
+              "gross_share_pct": 8.06
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.54,
+              "gross_share_pct": 4.51
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -1.75,
+              "gross_share_pct": 5.73
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.61,
+              "gross_share_pct": 5.86
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 1.15,
+              "gross_share_pct": 4.98
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.52,
+              "gross_share_pct": 4.17
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 0.86,
+              "gross_share_pct": 5.74
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 0.71,
+              "gross_share_pct": 5.67
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -0.36,
+              "gross_share_pct": 5.71
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.13,
+              "gross_share_pct": 7.18
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 2.49,
+              "gross_share_pct": 9.72
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": -0.05,
+              "gross_share_pct": 6.3
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.41,
+              "gross_share_pct": 6.2
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.55,
+              "gross_share_pct": 6.69
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.3951,
+            "sharpe_1h_3x": 1.7731,
+            "break_even_x": 11.558,
+            "ex_trx_1x_sr": 1.8211,
+            "ex_trx_2x_sr": 1.6314,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 4.23,
+            "top1_gross_share_pct": 6.59,
+            "ex_top1_1x_sr": 1.6571,
+            "ex_top1_2x_sr": 1.4618,
+            "ex_top2_1x_sr": 1.3128,
+            "ex_top2_2x_sr": 1.1332,
+            "ex_top3_1x_sr": 0.9387,
+            "ex_top3_2x_sr": 0.7833,
+            "xrp_net_pnl_pct": -1.75,
+            "xrp_gross_share_pct": 5.73,
+            "trx_net_pnl_pct": 2.49,
+            "trx_gross_share_pct": 9.72,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 2.7953,
+              "2024-07-01": 2.258,
+              "2025-01-01": 1.8659,
+              "2025-07-01": 1.0622,
+              "2026-01-01": 4.1174,
+              "2026-07-01": -1.4334
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 2.7953,
+              "sharpe_1h_2x": 2.5733,
+              "ret_pct_1x": 4.29,
+              "funding_pnl_pct": 0.61,
+              "mdd_pct_1x": -1.28,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.258,
+              "sharpe_1h_2x": 2.0633,
+              "ret_pct_1x": 2.97,
+              "funding_pnl_pct": 0.34,
+              "mdd_pct_1x": -1.22,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 1.8659,
+              "sharpe_1h_2x": 1.6629,
+              "ret_pct_1x": 2.59,
+              "funding_pnl_pct": 0.38,
+              "mdd_pct_1x": -1.0,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0622,
+              "sharpe_1h_2x": 0.896,
+              "ret_pct_1x": 1.66,
+              "funding_pnl_pct": 0.38,
+              "mdd_pct_1x": -1.91,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 4.1174,
+              "sharpe_1h_2x": 3.8923,
+              "ret_pct_1x": 6.33,
+              "funding_pnl_pct": 0.5,
+              "mdd_pct_1x": -1.13,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -1.4334,
+              "sharpe_1h_2x": -1.733,
+              "ret_pct_1x": -0.65,
+              "funding_pnl_pct": 0.11,
+              "mdd_pct_1x": -1.87,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a3_full_hybrid": {
+          "cost0": {
+            "sharpe_1h": 2.7009,
+            "sharpe_1d": 2.5683,
+            "ex_btc_alpha_sharpe_1d": 2.905,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 8.24292,
+              "beta": -0.03117,
+              "r2": 0.11487,
+              "t_alpha_nw": 4.56653,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -8.66969,
+              "info_ratio_ann": 2.41507,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0312,
+            "ann_ret_pct": 11.76,
+            "tot_ret_pct": 34.55,
+            "ann_vol_pct": 4.15,
+            "mdd_pct": -2.81,
+            "calmar": 4.193,
+            "ann_turnover_x": 36.94,
+            "price_pnl_pct": 26.37,
+            "funding_pnl_pct": 3.54,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.329,
+            "sharpe_1d": 2.2193,
+            "ex_btc_alpha_sharpe_1d": 2.5343,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 7.17503,
+              "beta": -0.03111,
+              "r2": 0.11493,
+              "t_alpha_nw": 3.99444,
+              "p_alpha_nw": 7e-05,
+              "t_beta_nw": -8.69631,
+              "info_ratio_ann": 2.10684,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0311,
+            "ann_ret_pct": 10.05,
+            "tot_ret_pct": 29.12,
+            "ann_vol_pct": 4.15,
+            "mdd_pct": -2.96,
+            "calmar": 3.398,
+            "ann_turnover_x": 36.94,
+            "price_pnl_pct": 26.37,
+            "funding_pnl_pct": 3.54,
+            "fee_cost_pct": 3.94,
+            "impact_cost_pct": 0.18,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 1.9566,
+            "sharpe_1d": 1.8684,
+            "ex_btc_alpha_sharpe_1d": 2.1613,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 6.10721,
+              "beta": -0.03105,
+              "r2": 0.11494,
+              "t_alpha_nw": 3.41504,
+              "p_alpha_nw": 0.00066,
+              "t_beta_nw": -8.72082,
+              "info_ratio_ann": 1.79675,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.031,
+            "ann_ret_pct": 8.36,
+            "tot_ret_pct": 23.91,
+            "ann_vol_pct": 4.15,
+            "mdd_pct": -3.11,
+            "calmar": 2.689,
+            "ann_turnover_x": 36.94,
+            "price_pnl_pct": 26.37,
+            "funding_pnl_pct": 3.54,
+            "fee_cost_pct": 7.89,
+            "impact_cost_pct": 0.36,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.96,
+          "calmar": 3.398,
+          "ann_ret_pct": 10.05,
+          "ann_turnover_x": 36.94,
+          "ex_btc_alpha_sharpe_1d": 2.5343,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 7.17503,
+            "beta": -0.03111,
+            "r2": 0.11493,
+            "t_alpha_nw": 3.99444,
+            "p_alpha_nw": 7e-05,
+            "t_beta_nw": -8.69631,
+            "info_ratio_ann": 2.10684,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.3258,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.3258
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1153,
+            "max_gross": 0.8972,
+            "max_abs_net": 0.0814,
+            "mean_gross": 0.3332,
+            "pct_long_bars": 49.77,
+            "min_fold_end_gross": 0.267
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 1.3,
+              "gross_share_pct": 6.76
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 6.66,
+              "gross_share_pct": 6.65
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 2.19,
+              "gross_share_pct": 7.57
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 1.53,
+              "gross_share_pct": 4.44
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -2.64,
+              "gross_share_pct": 5.66
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 1.58,
+              "gross_share_pct": 5.81
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 1.34,
+              "gross_share_pct": 5.07
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.84,
+              "gross_share_pct": 4.16
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.39,
+              "gross_share_pct": 5.78
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 1.89,
+              "gross_share_pct": 5.87
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.84,
+              "gross_share_pct": 5.82
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 2.68,
+              "gross_share_pct": 7.29
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 4.03,
+              "gross_share_pct": 9.38
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 2.24,
+              "gross_share_pct": 6.67
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 2.12,
+              "gross_share_pct": 6.23
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -2.2,
+              "gross_share_pct": 6.83
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7009,
+            "sharpe_1h_3x": 1.584,
+            "break_even_x": 7.263,
+            "ex_trx_1x_sr": 1.9249,
+            "ex_trx_2x_sr": 1.5884,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 6.66,
+            "top1_gross_share_pct": 6.65,
+            "ex_top1_1x_sr": 1.7256,
+            "ex_top1_2x_sr": 1.3793,
+            "ex_top2_1x_sr": 1.3452,
+            "ex_top2_2x_sr": 1.0316,
+            "ex_top3_1x_sr": 1.0282,
+            "ex_top3_2x_sr": 0.7613,
+            "xrp_net_pnl_pct": -2.64,
+            "xrp_gross_share_pct": 5.66,
+            "trx_net_pnl_pct": 4.03,
+            "trx_gross_share_pct": 9.38,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.4461,
+              "2024-07-01": 2.3205,
+              "2025-01-01": 2.193,
+              "2025-07-01": 1.0341,
+              "2026-01-01": 3.639,
+              "2026-07-01": -0.3519
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.4461,
+              "sharpe_1h_2x": 3.0471,
+              "ret_pct_1x": 7.47,
+              "funding_pnl_pct": 0.92,
+              "mdd_pct_1x": -2.06,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.3205,
+              "sharpe_1h_2x": 1.9818,
+              "ret_pct_1x": 4.61,
+              "funding_pnl_pct": 0.56,
+              "mdd_pct_1x": -2.25,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.193,
+              "sharpe_1h_2x": 1.8508,
+              "ret_pct_1x": 4.63,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -1.73,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0341,
+              "sharpe_1h_2x": 0.7176,
+              "ret_pct_1x": 2.18,
+              "funding_pnl_pct": 0.58,
+              "mdd_pct_1x": -2.96,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.639,
+              "sharpe_1h_2x": 3.1951,
+              "ret_pct_1x": 7.73,
+              "funding_pnl_pct": 0.73,
+              "mdd_pct_1x": -1.56,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -0.3519,
+              "sharpe_1h_2x": -0.7847,
+              "ret_pct_1x": -0.28,
+              "funding_pnl_pct": 0.16,
+              "mdd_pct_1x": -2.65,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    },
+    "V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5": {
+      "config": {
+        "vol_ceil_ann": 0.085,
+        "max_mult": 2.5,
+        "n_phases": 8,
+        "is_pre_scaled": true,
+        "double_scaling_guard": true
+      },
+      "ref_4h": {
+        "sr_1x": 2.6109,
+        "sr_2x": 2.4316,
+        "calmar": 5.715,
+        "mdd_pct": -2.75,
+        "ann_ret_pct": 15.72,
+        "tot_ret_pct": 47.64,
+        "ann_to_x": 23.65,
+        "funding_pnl_pct": 4.13,
+        "bear_sr_1x": 2.4596
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.13,
+        "ann_ret_diff_pct": 0.04,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0031
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.8081,
+          "sr_1x": 2.6267,
+          "sr_2x": 2.4452,
+          "sr_3x": 2.2635,
+          "break_even_x": 15.479,
+          "ex_btc_asr_1d": 2.9027,
+          "calmar": 5.544,
+          "mdd_pct": -2.83,
+          "ann_ret_pct": 15.68,
+          "tot_ret_pct": 47.51,
+          "ann_vol_pct": 5.61,
+          "ann_to_x": 23.65,
+          "funding_pnl_pct": 4.13,
+          "bear_sr_1x": 2.3347,
+          "ex_trx_1x_sr": 2.2278,
+          "ex_trx_2x_sr": 2.0618,
+          "xrp_net_pnl_pct": -2.53,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1319,
+          "max_gross": 1.0532,
+          "max_abs_net": 0.1267,
+          "jul_aug_2026_sr": 0.4746
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.8106,
+          "sr_1x": 2.54,
+          "sr_2x": 2.2691,
+          "sr_3x": 1.998,
+          "break_even_x": 10.387,
+          "ex_btc_asr_1d": 2.7847,
+          "calmar": 4.228,
+          "mdd_pct": -3.36,
+          "ann_ret_pct": 14.22,
+          "tot_ret_pct": 42.59,
+          "ann_vol_pct": 5.29,
+          "ann_to_x": 33.73,
+          "funding_pnl_pct": 4.22,
+          "bear_sr_1x": 2.5109,
+          "ex_trx_1x_sr": 2.1411,
+          "ex_trx_2x_sr": 1.8935,
+          "xrp_net_pnl_pct": -2.97,
+          "pos_coins": 14,
+          "max_coin_abs": 0.1345,
+          "max_gross": 1.0532,
+          "max_abs_net": 0.1129,
+          "jul_aug_2026_sr": -0.2209
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.8081,
+            "sharpe_1d": 2.7421,
+            "ex_btc_alpha_sharpe_1d": 3.0859,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 11.52297,
+              "beta": -0.0407,
+              "r2": 0.11329,
+              "t_alpha_nw": 4.84199,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.58273,
+              "info_ratio_ann": 2.56541,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0407,
+            "ann_ret_pct": 16.86,
+            "tot_ret_pct": 51.56,
+            "ann_vol_pct": 5.6,
+            "mdd_pct": -2.79,
+            "calmar": 6.054,
+            "ann_turnover_x": 23.65,
+            "price_pnl_pct": 37.87,
+            "funding_pnl_pct": 4.13,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.6267,
+            "sharpe_1d": 2.5682,
+            "ex_btc_alpha_sharpe_1d": 2.9027,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 10.82207,
+              "beta": -0.04075,
+              "r2": 0.1139,
+              "t_alpha_nw": 4.55773,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.60779,
+              "info_ratio_ann": 2.41312,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0408,
+            "ann_ret_pct": 15.68,
+            "tot_ret_pct": 47.51,
+            "ann_vol_pct": 5.61,
+            "mdd_pct": -2.83,
+            "calmar": 5.544,
+            "ann_turnover_x": 23.65,
+            "price_pnl_pct": 37.87,
+            "funding_pnl_pct": 4.13,
+            "fee_cost_pct": 2.52,
+            "impact_cost_pct": 0.19,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.4452,
+            "sharpe_1d": 2.3938,
+            "ex_btc_alpha_sharpe_1d": 2.7187,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 10.12118,
+              "beta": -0.04081,
+              "r2": 0.11449,
+              "t_alpha_nw": 4.27163,
+              "p_alpha_nw": 2e-05,
+              "t_beta_nw": -6.63267,
+              "info_ratio_ann": 2.26018,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0408,
+            "ann_ret_pct": 14.51,
+            "tot_ret_pct": 43.56,
+            "ann_vol_pct": 5.61,
+            "mdd_pct": -2.93,
+            "calmar": 4.951,
+            "ann_turnover_x": 23.65,
+            "price_pnl_pct": 37.87,
+            "funding_pnl_pct": 4.13,
+            "fee_cost_pct": 5.05,
+            "impact_cost_pct": 0.37,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -2.83,
+          "calmar": 5.544,
+          "ann_ret_pct": 15.68,
+          "ann_turnover_x": 23.65,
+          "ex_btc_alpha_sharpe_1d": 2.9027,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 10.82207,
+            "beta": -0.04075,
+            "r2": 0.1139,
+            "t_alpha_nw": 4.55773,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.60779,
+            "info_ratio_ann": 2.41312,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.3347,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.3347
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1319,
+            "max_gross": 1.0532,
+            "max_abs_net": 0.1267,
+            "mean_gross": 0.4017,
+            "pct_long_bars": 49.08,
+            "min_fold_end_gross": 0.2632
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 2.71,
+              "gross_share_pct": 6.79
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 8.5,
+              "gross_share_pct": 6.71
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 3.67,
+              "gross_share_pct": 7.6
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.7,
+              "gross_share_pct": 4.6
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -2.53,
+              "gross_share_pct": 5.76
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.94,
+              "gross_share_pct": 5.84
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 3.23,
+              "gross_share_pct": 5.08
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.86,
+              "gross_share_pct": 4.28
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.17,
+              "gross_share_pct": 5.82
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.36,
+              "gross_share_pct": 5.82
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.27,
+              "gross_share_pct": 5.8
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 5.27,
+              "gross_share_pct": 7.18
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 5.41,
+              "gross_share_pct": 9.26
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 1.89,
+              "gross_share_pct": 6.53
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 4.11,
+              "gross_share_pct": 6.19
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -2.27,
+              "gross_share_pct": 6.74
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.8081,
+            "sharpe_1h_3x": 2.2635,
+            "break_even_x": 15.479,
+            "ex_trx_1x_sr": 2.2278,
+            "ex_trx_2x_sr": 2.0618,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 8.5,
+            "top1_gross_share_pct": 6.71,
+            "ex_top1_1x_sr": 2.0962,
+            "ex_top1_2x_sr": 1.9245,
+            "ex_top2_1x_sr": 1.7089,
+            "ex_top2_2x_sr": 1.552,
+            "ex_top3_1x_sr": 1.2722,
+            "ex_top3_2x_sr": 1.137,
+            "xrp_net_pnl_pct": -2.53,
+            "xrp_gross_share_pct": 5.76,
+            "trx_net_pnl_pct": 5.41,
+            "trx_gross_share_pct": 9.26,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.7133,
+              "2024-07-01": 3.0335,
+              "2025-01-01": 2.2473,
+              "2025-07-01": 1.0182,
+              "2026-01-01": 3.8096,
+              "2026-07-01": 0.4746
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.7133,
+              "sharpe_1h_2x": 3.5543,
+              "ret_pct_1x": 12.07,
+              "funding_pnl_pct": 1.07,
+              "mdd_pct_1x": -2.45,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 3.0335,
+              "sharpe_1h_2x": 2.8667,
+              "ret_pct_1x": 8.21,
+              "funding_pnl_pct": 0.61,
+              "mdd_pct_1x": -2.71,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.2473,
+              "sharpe_1h_2x": 2.0463,
+              "ret_pct_1x": 6.2,
+              "funding_pnl_pct": 0.7,
+              "mdd_pct_1x": -1.69,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0182,
+              "sharpe_1h_2x": 0.8764,
+              "ret_pct_1x": 2.91,
+              "funding_pnl_pct": 0.67,
+              "mdd_pct_1x": -2.83,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.8096,
+              "sharpe_1h_2x": 3.5943,
+              "ret_pct_1x": 10.86,
+              "funding_pnl_pct": 0.89,
+              "mdd_pct_1x": -2.12,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.4746,
+              "sharpe_1h_2x": 0.1985,
+              "ret_pct_1x": 0.4,
+              "funding_pnl_pct": 0.19,
+              "mdd_pct_1x": -1.77,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.8106,
+            "sharpe_1d": 2.7185,
+            "ex_btc_alpha_sharpe_1d": 3.0576,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 10.88926,
+              "beta": -0.03856,
+              "r2": 0.112,
+              "t_alpha_nw": 4.79152,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -7.72041,
+              "info_ratio_ann": 2.54188,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0386,
+            "ann_ret_pct": 15.87,
+            "tot_ret_pct": 48.15,
+            "ann_vol_pct": 5.29,
+            "mdd_pct": -3.14,
+            "calmar": 5.053,
+            "ann_turnover_x": 33.73,
+            "price_pnl_pct": 35.46,
+            "funding_pnl_pct": 4.22,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.54,
+            "sharpe_1d": 2.4603,
+            "ex_btc_alpha_sharpe_1d": 2.7847,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 9.90021,
+              "beta": -0.03859,
+              "r2": 0.11247,
+              "t_alpha_nw": 4.37225,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -7.75273,
+              "info_ratio_ann": 2.31502,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0386,
+            "ann_ret_pct": 14.22,
+            "tot_ret_pct": 42.59,
+            "ann_vol_pct": 5.29,
+            "mdd_pct": -3.36,
+            "calmar": 4.228,
+            "ann_turnover_x": 33.73,
+            "price_pnl_pct": 35.46,
+            "funding_pnl_pct": 4.22,
+            "fee_cost_pct": 3.6,
+            "impact_cost_pct": 0.22,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.2691,
+            "sharpe_1d": 2.2011,
+            "ex_btc_alpha_sharpe_1d": 2.5105,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 8.91119,
+              "beta": -0.03861,
+              "r2": 0.11291,
+              "t_alpha_nw": 3.94884,
+              "p_alpha_nw": 8e-05,
+              "t_beta_nw": -7.78442,
+              "info_ratio_ann": 2.08709,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0386,
+            "ann_ret_pct": 12.6,
+            "tot_ret_pct": 37.25,
+            "ann_vol_pct": 5.29,
+            "mdd_pct": -3.59,
+            "calmar": 3.506,
+            "ann_turnover_x": 33.73,
+            "price_pnl_pct": 35.46,
+            "funding_pnl_pct": 4.22,
+            "fee_cost_pct": 7.2,
+            "impact_cost_pct": 0.44,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -3.36,
+          "calmar": 4.228,
+          "ann_ret_pct": 14.22,
+          "ann_turnover_x": 33.73,
+          "ex_btc_alpha_sharpe_1d": 2.7847,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 9.90021,
+            "beta": -0.03859,
+            "r2": 0.11247,
+            "t_alpha_nw": 4.37225,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -7.75273,
+            "info_ratio_ann": 2.31502,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.5109,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.5109
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1345,
+            "max_gross": 1.0532,
+            "max_abs_net": 0.1129,
+            "mean_gross": 0.3998,
+            "pct_long_bars": 49.4,
+            "min_fold_end_gross": 0.2632
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 2.48,
+              "gross_share_pct": 6.77
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 8.18,
+              "gross_share_pct": 6.66
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 3.43,
+              "gross_share_pct": 7.63
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.49,
+              "gross_share_pct": 4.56
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -2.97,
+              "gross_share_pct": 5.76
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 0.73,
+              "gross_share_pct": 5.82
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 3.01,
+              "gross_share_pct": 5.1
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.73,
+              "gross_share_pct": 4.3
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.17,
+              "gross_share_pct": 5.85
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.19,
+              "gross_share_pct": 5.88
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.23,
+              "gross_share_pct": 5.81
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 4.82,
+              "gross_share_pct": 7.17
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 5.03,
+              "gross_share_pct": 9.27
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 1.76,
+              "gross_share_pct": 6.55
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 3.72,
+              "gross_share_pct": 6.19
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -2.16,
+              "gross_share_pct": 6.7
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.8106,
+            "sharpe_1h_3x": 1.998,
+            "break_even_x": 10.387,
+            "ex_trx_1x_sr": 2.1411,
+            "ex_trx_2x_sr": 1.8935,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 8.18,
+            "top1_gross_share_pct": 6.66,
+            "ex_top1_1x_sr": 1.9608,
+            "ex_top1_2x_sr": 1.7084,
+            "ex_top2_1x_sr": 1.5838,
+            "ex_top2_2x_sr": 1.3527,
+            "ex_top3_1x_sr": 1.164,
+            "ex_top3_2x_sr": 0.9656,
+            "xrp_net_pnl_pct": -2.97,
+            "xrp_gross_share_pct": 5.76,
+            "trx_net_pnl_pct": 5.03,
+            "trx_gross_share_pct": 9.27,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.5288,
+              "2024-07-01": 2.6581,
+              "2025-01-01": 2.4234,
+              "2025-07-01": 1.0621,
+              "2026-01-01": 4.0777,
+              "2026-07-01": -0.2209
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.5288,
+              "sharpe_1h_2x": 3.2469,
+              "ret_pct_1x": 9.94,
+              "funding_pnl_pct": 1.11,
+              "mdd_pct_1x": -2.18,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.6581,
+              "sharpe_1h_2x": 2.4104,
+              "ret_pct_1x": 6.52,
+              "funding_pnl_pct": 0.66,
+              "mdd_pct_1x": -2.71,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.4234,
+              "sharpe_1h_2x": 2.1508,
+              "ret_pct_1x": 6.52,
+              "funding_pnl_pct": 0.7,
+              "mdd_pct_1x": -1.74,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0621,
+              "sharpe_1h_2x": 0.8503,
+              "ret_pct_1x": 2.99,
+              "funding_pnl_pct": 0.68,
+              "mdd_pct_1x": -3.3,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 4.0777,
+              "sharpe_1h_2x": 3.7633,
+              "ret_pct_1x": 11.23,
+              "funding_pnl_pct": 0.88,
+              "mdd_pct_1x": -2.11,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -0.2209,
+              "sharpe_1h_2x": -0.5809,
+              "ret_pct_1x": -0.22,
+              "funding_pnl_pct": 0.19,
+              "mdd_pct_1x": -2.71,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    },
+    "V7toV16_GrandApex_Hier2L_PreStagV6_Growth_12p0": {
+      "config": {
+        "vol_ceil_ann": 0.12,
+        "max_mult": 3.5,
+        "n_phases": 8,
+        "is_pre_scaled": true,
+        "double_scaling_guard": true
+      },
+      "ref_4h": {
+        "sr_1x": 2.58,
+        "sr_2x": 2.394,
+        "calmar": 5.775,
+        "mdd_pct": -3.89,
+        "ann_ret_pct": 22.49,
+        "tot_ret_pct": 71.84,
+        "ann_to_x": 34.34,
+        "funding_pnl_pct": 5.85,
+        "bear_sr_1x": 2.3755
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.22,
+        "ann_ret_diff_pct": 0.06,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0032
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.7844,
+          "sr_1x": 2.5962,
+          "sr_2x": 2.4078,
+          "sr_3x": 2.2193,
+          "break_even_x": 14.792,
+          "ex_btc_asr_1d": 2.8647,
+          "calmar": 5.608,
+          "mdd_pct": -4.0,
+          "ann_ret_pct": 22.43,
+          "tot_ret_pct": 71.62,
+          "ann_vol_pct": 7.92,
+          "ann_to_x": 34.34,
+          "funding_pnl_pct": 5.85,
+          "bear_sr_1x": 2.265,
+          "ex_trx_1x_sr": 2.2028,
+          "ex_trx_2x_sr": 2.0305,
+          "xrp_net_pnl_pct": -2.93,
+          "pos_coins": 14,
+          "max_coin_abs": 0.18,
+          "max_gross": 1.4687,
+          "max_abs_net": 0.1786,
+          "jul_aug_2026_sr": 0.3531
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.7963,
+          "sr_1x": 2.5205,
+          "sr_2x": 2.2445,
+          "sr_3x": 1.9683,
+          "break_even_x": 10.139,
+          "ex_btc_asr_1d": 2.765,
+          "calmar": 4.315,
+          "mdd_pct": -4.73,
+          "ann_ret_pct": 20.41,
+          "tot_ret_pct": 64.15,
+          "ann_vol_pct": 7.48,
+          "ann_to_x": 48.16,
+          "funding_pnl_pct": 5.99,
+          "bear_sr_1x": 2.4625,
+          "ex_trx_1x_sr": 2.1268,
+          "ex_trx_2x_sr": 1.8746,
+          "xrp_net_pnl_pct": -3.58,
+          "pos_coins": 14,
+          "max_coin_abs": 0.18,
+          "max_gross": 1.4687,
+          "max_abs_net": 0.1487,
+          "jul_aug_2026_sr": -0.2802
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.7844,
+            "sharpe_1d": 2.7221,
+            "ex_btc_alpha_sharpe_1d": 3.0549,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 16.13147,
+              "beta": -0.05643,
+              "r2": 0.10942,
+              "t_alpha_nw": 4.78757,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -6.50298,
+              "info_ratio_ann": 2.53967,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0564,
+            "ann_ret_pct": 24.27,
+            "tot_ret_pct": 78.57,
+            "ann_vol_pct": 7.92,
+            "mdd_pct": -3.94,
+            "calmar": 6.164,
+            "ann_turnover_x": 34.34,
+            "price_pnl_pct": 52.97,
+            "funding_pnl_pct": 5.85,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.5962,
+            "sharpe_1d": 2.5413,
+            "ex_btc_alpha_sharpe_1d": 2.8647,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 15.10383,
+              "beta": -0.05651,
+              "r2": 0.10998,
+              "t_alpha_nw": 4.49287,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.52859,
+              "info_ratio_ann": 2.38156,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0565,
+            "ann_ret_pct": 22.43,
+            "tot_ret_pct": 71.62,
+            "ann_vol_pct": 7.92,
+            "mdd_pct": -4.0,
+            "calmar": 5.608,
+            "ann_turnover_x": 34.34,
+            "price_pnl_pct": 52.97,
+            "funding_pnl_pct": 5.85,
+            "fee_cost_pct": 3.67,
+            "impact_cost_pct": 0.31,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.4078,
+            "sharpe_1d": 2.36,
+            "ex_btc_alpha_sharpe_1d": 2.6737,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 14.07623,
+              "beta": -0.05658,
+              "r2": 0.11052,
+              "t_alpha_nw": 4.19624,
+              "p_alpha_nw": 3e-05,
+              "t_beta_nw": -6.55405,
+              "info_ratio_ann": 2.22278,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0566,
+            "ann_ret_pct": 20.62,
+            "tot_ret_pct": 64.93,
+            "ann_vol_pct": 7.92,
+            "mdd_pct": -4.12,
+            "calmar": 5.005,
+            "ann_turnover_x": 34.34,
+            "price_pnl_pct": 52.97,
+            "funding_pnl_pct": 5.85,
+            "fee_cost_pct": 7.33,
+            "impact_cost_pct": 0.61,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -4.0,
+          "calmar": 5.608,
+          "ann_ret_pct": 22.43,
+          "ann_turnover_x": 34.34,
+          "ex_btc_alpha_sharpe_1d": 2.8647,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 15.10383,
+            "beta": -0.05651,
+            "r2": 0.10998,
+            "t_alpha_nw": 4.49287,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -6.52859,
+            "info_ratio_ann": 2.38156,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.265,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.265
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.18,
+            "max_gross": 1.4687,
+            "max_abs_net": 0.1786,
+            "mean_gross": 0.5693,
+            "pct_long_bars": 48.9,
+            "min_fold_end_gross": 0.3673
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 4.06,
+              "gross_share_pct": 6.82
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 12.04,
+              "gross_share_pct": 6.71
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 4.97,
+              "gross_share_pct": 7.59
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 5.14,
+              "gross_share_pct": 4.61
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -2.93,
+              "gross_share_pct": 5.75
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 1.31,
+              "gross_share_pct": 5.83
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 4.46,
+              "gross_share_pct": 5.06
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.69,
+              "gross_share_pct": 4.26
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 2.18,
+              "gross_share_pct": 5.81
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 3.27,
+              "gross_share_pct": 5.78
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.27,
+              "gross_share_pct": 5.8
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 7.04,
+              "gross_share_pct": 7.21
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 7.54,
+              "gross_share_pct": 9.28
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 2.57,
+              "gross_share_pct": 6.54
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 5.71,
+              "gross_share_pct": 6.22
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -3.48,
+              "gross_share_pct": 6.74
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7844,
+            "sharpe_1h_3x": 2.2193,
+            "break_even_x": 14.792,
+            "ex_trx_1x_sr": 2.2028,
+            "ex_trx_2x_sr": 2.0305,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 12.04,
+            "top1_gross_share_pct": 6.71,
+            "ex_top1_1x_sr": 2.0638,
+            "ex_top1_2x_sr": 1.8854,
+            "ex_top2_1x_sr": 1.6821,
+            "ex_top2_2x_sr": 1.5189,
+            "ex_top3_1x_sr": 1.2669,
+            "ex_top3_2x_sr": 1.1264,
+            "xrp_net_pnl_pct": -2.93,
+            "xrp_gross_share_pct": 5.75,
+            "trx_net_pnl_pct": 7.54,
+            "trx_gross_share_pct": 9.28,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.5518,
+              "2024-07-01": 3.1394,
+              "2025-01-01": 2.289,
+              "2025-07-01": 0.9847,
+              "2026-01-01": 3.7584,
+              "2026-07-01": 0.3531
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.5518,
+              "sharpe_1h_2x": 3.3872,
+              "ret_pct_1x": 16.5,
+              "funding_pnl_pct": 1.52,
+              "mdd_pct_1x": -3.63,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 3.1394,
+              "sharpe_1h_2x": 2.9686,
+              "ret_pct_1x": 12.27,
+              "funding_pnl_pct": 0.87,
+              "mdd_pct_1x": -3.72,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.289,
+              "sharpe_1h_2x": 2.0766,
+              "ret_pct_1x": 8.93,
+              "funding_pnl_pct": 0.99,
+              "mdd_pct_1x": -2.34,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 0.9847,
+              "sharpe_1h_2x": 0.8359,
+              "ret_pct_1x": 3.96,
+              "funding_pnl_pct": 0.94,
+              "mdd_pct_1x": -4.0,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.7584,
+              "sharpe_1h_2x": 3.5346,
+              "ret_pct_1x": 15.41,
+              "funding_pnl_pct": 1.26,
+              "mdd_pct_1x": -2.98,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.3531,
+              "sharpe_1h_2x": 0.0751,
+              "ret_pct_1x": 0.39,
+              "funding_pnl_pct": 0.26,
+              "mdd_pct_1x": -2.59,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.7963,
+            "sharpe_1d": 2.7042,
+            "ex_btc_alpha_sharpe_1d": 3.0432,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 15.32812,
+              "beta": -0.05462,
+              "r2": 0.11231,
+              "t_alpha_nw": 4.7823,
+              "p_alpha_nw": 0.0,
+              "t_beta_nw": -7.77422,
+              "info_ratio_ann": 2.52994,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0546,
+            "ann_ret_pct": 22.92,
+            "tot_ret_pct": 73.44,
+            "ann_vol_pct": 7.48,
+            "mdd_pct": -4.46,
+            "calmar": 5.137,
+            "ann_turnover_x": 48.16,
+            "price_pnl_pct": 49.82,
+            "funding_pnl_pct": 5.99,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.5205,
+            "sharpe_1d": 2.4411,
+            "ex_btc_alpha_sharpe_1d": 2.765,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 13.90305,
+              "beta": -0.05465,
+              "r2": 0.11274,
+              "t_alpha_nw": 4.35425,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -7.80749,
+              "info_ratio_ann": 2.29862,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0547,
+            "ann_ret_pct": 20.41,
+            "tot_ret_pct": 64.15,
+            "ann_vol_pct": 7.48,
+            "mdd_pct": -4.73,
+            "calmar": 4.315,
+            "ann_turnover_x": 48.16,
+            "price_pnl_pct": 49.82,
+            "funding_pnl_pct": 5.99,
+            "fee_cost_pct": 5.14,
+            "impact_cost_pct": 0.36,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.2445,
+            "sharpe_1d": 2.177,
+            "ex_btc_alpha_sharpe_1d": 2.4855,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 12.47807,
+              "beta": -0.05468,
+              "r2": 0.11315,
+              "t_alpha_nw": 3.92188,
+              "p_alpha_nw": 9e-05,
+              "t_beta_nw": -7.84014,
+              "info_ratio_ann": 2.06625,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0547,
+            "ann_ret_pct": 17.95,
+            "tot_ret_pct": 55.36,
+            "ann_vol_pct": 7.48,
+            "mdd_pct": -5.06,
+            "calmar": 3.548,
+            "ann_turnover_x": 48.16,
+            "price_pnl_pct": 49.82,
+            "funding_pnl_pct": 5.99,
+            "fee_cost_pct": 10.28,
+            "impact_cost_pct": 0.73,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -4.73,
+          "calmar": 4.315,
+          "ann_ret_pct": 20.41,
+          "ann_turnover_x": 48.16,
+          "ex_btc_alpha_sharpe_1d": 2.765,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 13.90305,
+            "beta": -0.05465,
+            "r2": 0.11274,
+            "t_alpha_nw": 4.35425,
+            "p_alpha_nw": 1e-05,
+            "t_beta_nw": -7.80749,
+            "info_ratio_ann": 2.29862,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.4625,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.4625
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.18,
+            "max_gross": 1.4687,
+            "max_abs_net": 0.1487,
+            "mean_gross": 0.5667,
+            "pct_long_bars": 49.77,
+            "min_fold_end_gross": 0.3673
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 3.75,
+              "gross_share_pct": 6.79
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 11.6,
+              "gross_share_pct": 6.65
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 4.62,
+              "gross_share_pct": 7.62
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 4.89,
+              "gross_share_pct": 4.56
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -3.58,
+              "gross_share_pct": 5.75
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": 1.02,
+              "gross_share_pct": 5.82
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 4.17,
+              "gross_share_pct": 5.09
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.53,
+              "gross_share_pct": 4.28
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 2.2,
+              "gross_share_pct": 5.84
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 3.05,
+              "gross_share_pct": 5.84
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": 0.26,
+              "gross_share_pct": 5.82
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 6.45,
+              "gross_share_pct": 7.19
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 7.01,
+              "gross_share_pct": 9.27
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 2.45,
+              "gross_share_pct": 6.56
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 5.18,
+              "gross_share_pct": 6.22
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -3.3,
+              "gross_share_pct": 6.7
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.7963,
+            "sharpe_1h_3x": 1.9683,
+            "break_even_x": 10.139,
+            "ex_trx_1x_sr": 2.1268,
+            "ex_trx_2x_sr": 1.8746,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 11.6,
+            "top1_gross_share_pct": 6.65,
+            "ex_top1_1x_sr": 1.9411,
+            "ex_top1_2x_sr": 1.6836,
+            "ex_top2_1x_sr": 1.5692,
+            "ex_top2_2x_sr": 1.3335,
+            "ex_top3_1x_sr": 1.168,
+            "ex_top3_2x_sr": 0.9655,
+            "xrp_net_pnl_pct": -3.58,
+            "xrp_gross_share_pct": 5.75,
+            "trx_net_pnl_pct": 7.01,
+            "trx_gross_share_pct": 9.27,
+            "pos_coins": 14,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.3591,
+              "2024-07-01": 2.8394,
+              "2025-01-01": 2.415,
+              "2025-07-01": 1.0039,
+              "2026-01-01": 4.0685,
+              "2026-07-01": -0.2802
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.3591,
+              "sharpe_1h_2x": 3.0757,
+              "ret_pct_1x": 13.53,
+              "funding_pnl_pct": 1.56,
+              "mdd_pct_1x": -3.26,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.8394,
+              "sharpe_1h_2x": 2.5845,
+              "ret_pct_1x": 10.02,
+              "funding_pnl_pct": 0.93,
+              "mdd_pct_1x": -3.71,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.415,
+              "sharpe_1h_2x": 2.1349,
+              "ret_pct_1x": 9.22,
+              "funding_pnl_pct": 1.0,
+              "mdd_pct_1x": -2.33,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.0039,
+              "sharpe_1h_2x": 0.7853,
+              "ret_pct_1x": 3.97,
+              "funding_pnl_pct": 0.97,
+              "mdd_pct_1x": -4.7,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 4.0685,
+              "sharpe_1h_2x": 3.749,
+              "ret_pct_1x": 16.18,
+              "funding_pnl_pct": 1.26,
+              "mdd_pct_1x": -2.94,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -0.2802,
+              "sharpe_1h_2x": -0.64,
+              "ret_pct_1x": -0.39,
+              "funding_pnl_pct": 0.27,
+              "mdd_pct_1x": -3.79,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    },
+    "V7toV16_GrandApex_Stag12_DVolCorr_Grow_12p2": {
+      "config": {
+        "vol_ceil_ann": 0.122,
+        "max_mult": 3.5,
+        "n_phases": 8,
+        "is_pre_scaled": true,
+        "double_scaling_guard": true
+      },
+      "ref_4h": {
+        "sr_1x": 2.4015,
+        "sr_2x": 2.2475,
+        "calmar": 6.147,
+        "mdd_pct": -3.49,
+        "ann_ret_pct": 21.45,
+        "tot_ret_pct": 67.97,
+        "ann_to_x": 30.56,
+        "funding_pnl_pct": 6.19,
+        "bear_sr_1x": 2.3496
+      },
+      "alignment_check_4h_vs_1h_step": {
+        "tot_ret_diff_pct": 0.43,
+        "ann_ret_diff_pct": 0.12,
+        "funding_diff_pct": 0.0,
+        "turnover_diff_x": 0.0,
+        "sr_1d_diff": 0.0037
+      },
+      "summary_1h": {
+        "step_held_1h": {
+          "sr_0x": 2.5221,
+          "sr_1x": 2.3691,
+          "sr_2x": 2.2161,
+          "sr_3x": 2.0631,
+          "break_even_x": 16.486,
+          "ex_btc_asr_1d": 2.6859,
+          "calmar": 4.795,
+          "mdd_pct": -4.45,
+          "ann_ret_pct": 21.33,
+          "tot_ret_pct": 67.54,
+          "ann_vol_pct": 8.31,
+          "ann_to_x": 30.56,
+          "funding_pnl_pct": 6.19,
+          "bear_sr_1x": 2.185,
+          "ex_trx_1x_sr": 1.9751,
+          "ex_trx_2x_sr": 1.8357,
+          "xrp_net_pnl_pct": -3.47,
+          "pos_coins": 12,
+          "max_coin_abs": 0.168,
+          "max_gross": 1.3482,
+          "max_abs_net": 0.1441,
+          "jul_aug_2026_sr": 0.0348
+        },
+        "mode_a2_fast_squeezebrake": {
+          "sr_0x": 2.5767,
+          "sr_1x": 2.368,
+          "sr_2x": 2.1593,
+          "sr_3x": 1.9504,
+          "break_even_x": 12.345,
+          "ex_btc_asr_1d": 2.6191,
+          "calmar": 4.904,
+          "mdd_pct": -4.09,
+          "ann_ret_pct": 20.04,
+          "tot_ret_pct": 62.81,
+          "ann_vol_pct": 7.84,
+          "ann_to_x": 39.32,
+          "funding_pnl_pct": 6.25,
+          "bear_sr_1x": 2.28,
+          "ex_trx_1x_sr": 1.9721,
+          "ex_trx_2x_sr": 1.7818,
+          "xrp_net_pnl_pct": -3.93,
+          "pos_coins": 12,
+          "max_coin_abs": 0.1728,
+          "max_gross": 1.3482,
+          "max_abs_net": 0.1397,
+          "jul_aug_2026_sr": -0.6434
+        }
+      },
+      "metrics_1h": {
+        "step_held_1h": {
+          "cost0": {
+            "sharpe_1h": 2.5221,
+            "sharpe_1d": 2.505,
+            "ex_btc_alpha_sharpe_1d": 2.8468,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 15.44086,
+              "beta": -0.06068,
+              "r2": 0.11867,
+              "t_alpha_nw": 4.47368,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -6.80566,
+              "info_ratio_ann": 2.36667,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0607,
+            "ann_ret_pct": 22.89,
+            "tot_ret_pct": 73.31,
+            "ann_vol_pct": 8.31,
+            "mdd_pct": -4.4,
+            "calmar": 5.204,
+            "ann_turnover_x": 30.56,
+            "price_pnl_pct": 49.72,
+            "funding_pnl_pct": 6.19,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.3691,
+            "sharpe_1d": 2.3535,
+            "ex_btc_alpha_sharpe_1d": 2.6859,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 14.56402,
+              "beta": -0.06073,
+              "r2": 0.11888,
+              "t_alpha_nw": 4.22453,
+              "p_alpha_nw": 3e-05,
+              "t_beta_nw": -6.81906,
+              "info_ratio_ann": 2.23288,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0607,
+            "ann_ret_pct": 21.33,
+            "tot_ret_pct": 67.54,
+            "ann_vol_pct": 8.31,
+            "mdd_pct": -4.45,
+            "calmar": 4.795,
+            "ann_turnover_x": 30.56,
+            "price_pnl_pct": 49.72,
+            "funding_pnl_pct": 6.19,
+            "fee_cost_pct": 3.26,
+            "impact_cost_pct": 0.13,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.2161,
+            "sharpe_1d": 2.2019,
+            "ex_btc_alpha_sharpe_1d": 2.5248,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 13.68721,
+              "beta": -0.06077,
+              "r2": 0.11909,
+              "t_alpha_nw": 3.97458,
+              "p_alpha_nw": 8e-05,
+              "t_beta_nw": -6.8324,
+              "info_ratio_ann": 2.09897,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0608,
+            "ann_ret_pct": 19.8,
+            "tot_ret_pct": 61.95,
+            "ann_vol_pct": 8.31,
+            "mdd_pct": -4.5,
+            "calmar": 4.4,
+            "ann_turnover_x": 30.56,
+            "price_pnl_pct": 49.72,
+            "funding_pnl_pct": 6.19,
+            "fee_cost_pct": 6.52,
+            "impact_cost_pct": 0.26,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -4.45,
+          "calmar": 4.795,
+          "ann_ret_pct": 21.33,
+          "ann_turnover_x": 30.56,
+          "ex_btc_alpha_sharpe_1d": 2.6859,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 14.56402,
+            "beta": -0.06073,
+            "r2": 0.11888,
+            "t_alpha_nw": 4.22453,
+            "p_alpha_nw": 3e-05,
+            "t_beta_nw": -6.81906,
+            "info_ratio_ann": 2.23288,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.185,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.185
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.168,
+            "max_gross": 1.3482,
+            "max_abs_net": 0.1441,
+            "mean_gross": 0.5784,
+            "pct_long_bars": 45.47,
+            "min_fold_end_gross": 0.3939
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 4.18,
+              "gross_share_pct": 6.55
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 13.11,
+              "gross_share_pct": 6.8
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 3.86,
+              "gross_share_pct": 7.43
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.26,
+              "gross_share_pct": 4.55
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -3.47,
+              "gross_share_pct": 5.84
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": -0.22,
+              "gross_share_pct": 5.41
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 5.15,
+              "gross_share_pct": 5.18
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.98,
+              "gross_share_pct": 4.4
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.14,
+              "gross_share_pct": 5.79
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.97,
+              "gross_share_pct": 5.84
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -1.54,
+              "gross_share_pct": 5.87
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 6.8,
+              "gross_share_pct": 7.31
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 7.56,
+              "gross_share_pct": 9.46
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 0.62,
+              "gross_share_pct": 6.63
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 8.59,
+              "gross_share_pct": 6.05
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.47,
+              "gross_share_pct": 6.89
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.5221,
+            "sharpe_1h_3x": 2.0631,
+            "break_even_x": 16.486,
+            "ex_trx_1x_sr": 1.9751,
+            "ex_trx_2x_sr": 1.8357,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 13.11,
+            "top1_gross_share_pct": 6.8,
+            "ex_top1_1x_sr": 1.7981,
+            "ex_top1_2x_sr": 1.6539,
+            "ex_top2_1x_sr": 1.3433,
+            "ex_top2_2x_sr": 1.2156,
+            "ex_top3_1x_sr": 0.9878,
+            "ex_top3_2x_sr": 0.8726,
+            "xrp_net_pnl_pct": -3.47,
+            "xrp_gross_share_pct": 5.84,
+            "trx_net_pnl_pct": 7.56,
+            "trx_gross_share_pct": 9.46,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 6,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 2.7602,
+              "2024-07-01": 3.002,
+              "2025-01-01": 2.0093,
+              "2025-07-01": 1.172,
+              "2026-01-01": 3.9537,
+              "2026-07-01": 0.0348
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 2.7602,
+              "sharpe_1h_2x": 2.6102,
+              "ret_pct_1x": 13.36,
+              "funding_pnl_pct": 1.56,
+              "mdd_pct_1x": -4.28,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 3.002,
+              "sharpe_1h_2x": 2.8474,
+              "ret_pct_1x": 11.86,
+              "funding_pnl_pct": 1.01,
+              "mdd_pct_1x": -2.97,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.0093,
+              "sharpe_1h_2x": 1.8555,
+              "ret_pct_1x": 7.96,
+              "funding_pnl_pct": 1.04,
+              "mdd_pct_1x": -2.6,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.172,
+              "sharpe_1h_2x": 1.0525,
+              "ret_pct_1x": 5.51,
+              "funding_pnl_pct": 1.06,
+              "mdd_pct_1x": -4.45,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 3.9537,
+              "sharpe_1h_2x": 3.7804,
+              "ret_pct_1x": 15.99,
+              "funding_pnl_pct": 1.26,
+              "mdd_pct_1x": -2.57,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": 0.0348,
+              "sharpe_1h_2x": -0.2074,
+              "ret_pct_1x": -0.0,
+              "funding_pnl_pct": 0.25,
+              "mdd_pct_1x": -2.97,
+              "bars_1h": 1488
+            }
+          }
+        },
+        "mode_a2_fast_squeezebrake": {
+          "cost0": {
+            "sharpe_1h": 2.5767,
+            "sharpe_1d": 2.5033,
+            "ex_btc_alpha_sharpe_1d": 2.8329,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 14.88427,
+              "beta": -0.05734,
+              "r2": 0.11357,
+              "t_alpha_nw": 4.48163,
+              "p_alpha_nw": 1e-05,
+              "t_beta_nw": -7.32273,
+              "info_ratio_ann": 2.35508,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0573,
+            "ann_ret_pct": 22.02,
+            "tot_ret_pct": 70.08,
+            "ann_vol_pct": 7.84,
+            "mdd_pct": -3.98,
+            "calmar": 5.535,
+            "ann_turnover_x": 39.32,
+            "price_pnl_pct": 47.68,
+            "funding_pnl_pct": 6.25,
+            "fee_cost_pct": 0.0,
+            "impact_cost_pct": 0.0,
+            "bars_1h": 23376
+          },
+          "cost1": {
+            "sharpe_1h": 2.368,
+            "sharpe_1d": 2.3017,
+            "ex_btc_alpha_sharpe_1d": 2.6191,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 13.75322,
+              "beta": -0.05735,
+              "r2": 0.11373,
+              "t_alpha_nw": 4.15091,
+              "p_alpha_nw": 4e-05,
+              "t_beta_nw": -7.33961,
+              "info_ratio_ann": 2.17738,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0574,
+            "ann_ret_pct": 20.04,
+            "tot_ret_pct": 62.81,
+            "ann_vol_pct": 7.84,
+            "mdd_pct": -4.09,
+            "calmar": 4.904,
+            "ann_turnover_x": 39.32,
+            "price_pnl_pct": 47.68,
+            "funding_pnl_pct": 6.25,
+            "fee_cost_pct": 4.2,
+            "impact_cost_pct": 0.17,
+            "bars_1h": 23376
+          },
+          "cost2": {
+            "sharpe_1h": 2.1593,
+            "sharpe_1d": 2.0998,
+            "ex_btc_alpha_sharpe_1d": 2.405,
+            "newey_west_ex_btc": {
+              "alpha_ann_pct": 12.62223,
+              "beta": -0.05737,
+              "r2": 0.11389,
+              "t_alpha_nw": 3.8181,
+              "p_alpha_nw": 0.00014,
+              "t_beta_nw": -7.35633,
+              "info_ratio_ann": 1.99939,
+              "lags": 6.0,
+              "inference_defined": 1.0,
+              "beta_identified": 1.0
+            },
+            "beta_btc": -0.0574,
+            "ann_ret_pct": 18.09,
+            "tot_ret_pct": 55.85,
+            "ann_vol_pct": 7.84,
+            "mdd_pct": -4.29,
+            "calmar": 4.218,
+            "ann_turnover_x": 39.32,
+            "price_pnl_pct": 47.68,
+            "funding_pnl_pct": 6.25,
+            "fee_cost_pct": 8.39,
+            "impact_cost_pct": 0.35,
+            "bars_1h": 23376
+          },
+          "mdd_pct": -4.09,
+          "calmar": 4.904,
+          "ann_ret_pct": 20.04,
+          "ann_turnover_x": 39.32,
+          "ex_btc_alpha_sharpe_1d": 2.6191,
+          "newey_west_ex_btc": {
+            "alpha_ann_pct": 13.75322,
+            "beta": -0.05735,
+            "r2": 0.11373,
+            "t_alpha_nw": 4.15091,
+            "p_alpha_nw": 4e-05,
+            "t_beta_nw": -7.33961,
+            "info_ratio_ann": 2.17738,
+            "lags": 6.0,
+            "inference_defined": 1.0,
+            "beta_identified": 1.0
+          },
+          "bear_sr_1x": 2.28,
+          "subwindows": {
+            "bear_2025_09_to_2026_09": {
+              "sharpe_1h_1x": 2.28
+            }
+          },
+          "risk_and_bias_audit": {
+            "dead_coin_max_abs_w": 0.0,
+            "pre_oos_max_abs_w": 0.0,
+            "max_coin_abs": 0.1728,
+            "max_gross": 1.3482,
+            "max_abs_net": 0.1397,
+            "mean_gross": 0.5762,
+            "pct_long_bars": 46.86,
+            "min_fold_end_gross": 0.3939
+          },
+          "coin_attr": {
+            "BTCUSDT": {
+              "net_pnl_pct": 3.92,
+              "gross_share_pct": 6.55
+            },
+            "ETHUSDT": {
+              "net_pnl_pct": 12.83,
+              "gross_share_pct": 6.76
+            },
+            "BNBUSDT": {
+              "net_pnl_pct": 3.64,
+              "gross_share_pct": 7.45
+            },
+            "SOLUSDT": {
+              "net_pnl_pct": 3.21,
+              "gross_share_pct": 4.52
+            },
+            "XRPUSDT": {
+              "net_pnl_pct": -3.93,
+              "gross_share_pct": 5.84
+            },
+            "DOGEUSDT": {
+              "net_pnl_pct": -0.4,
+              "gross_share_pct": 5.4
+            },
+            "ADAUSDT": {
+              "net_pnl_pct": 5.03,
+              "gross_share_pct": 5.19
+            },
+            "AVAXUSDT": {
+              "net_pnl_pct": 0.92,
+              "gross_share_pct": 4.41
+            },
+            "LINKUSDT": {
+              "net_pnl_pct": 1.21,
+              "gross_share_pct": 5.81
+            },
+            "DOTUSDT": {
+              "net_pnl_pct": 2.84,
+              "gross_share_pct": 5.87
+            },
+            "LTCUSDT": {
+              "net_pnl_pct": -1.59,
+              "gross_share_pct": 5.87
+            },
+            "BCHUSDT": {
+              "net_pnl_pct": 6.37,
+              "gross_share_pct": 7.32
+            },
+            "TRXUSDT": {
+              "net_pnl_pct": 7.24,
+              "gross_share_pct": 9.44
+            },
+            "ETCUSDT": {
+              "net_pnl_pct": 0.78,
+              "gross_share_pct": 6.63
+            },
+            "XLMUSDT": {
+              "net_pnl_pct": 7.97,
+              "gross_share_pct": 6.06
+            },
+            "ATOMUSDT": {
+              "net_pnl_pct": -0.47,
+              "gross_share_pct": 6.88
+            }
+          },
+          "stress_and_breadth": {
+            "sharpe_1h_0x": 2.5767,
+            "sharpe_1h_3x": 1.9504,
+            "break_even_x": 12.345,
+            "ex_trx_1x_sr": 1.9721,
+            "ex_trx_2x_sr": 1.7818,
+            "top1_coin": "ETHUSDT",
+            "top1_net_pnl_pct": 12.83,
+            "top1_gross_share_pct": 6.76,
+            "ex_top1_1x_sr": 1.751,
+            "ex_top1_2x_sr": 1.5567,
+            "ex_top2_1x_sr": 1.3033,
+            "ex_top2_2x_sr": 1.1315,
+            "ex_top3_1x_sr": 0.9518,
+            "ex_top3_2x_sr": 0.7968,
+            "xrp_net_pnl_pct": -3.93,
+            "xrp_gross_share_pct": 5.84,
+            "trx_net_pnl_pct": 7.24,
+            "trx_gross_share_pct": 9.44,
+            "pos_coins": 12,
+            "total_coins": 16,
+            "pos_folds": 5,
+            "total_folds": 6,
+            "per_fold_1x_sr": {
+              "2024-01-01": 3.0521,
+              "2024-07-01": 2.6997,
+              "2025-01-01": 2.0578,
+              "2025-07-01": 1.2541,
+              "2026-01-01": 4.0193,
+              "2026-07-01": -0.6434
+            }
+          },
+          "subperiods_6": {
+            "24H1": {
+              "sharpe_1h_1x": 3.0521,
+              "sharpe_1h_2x": 2.8324,
+              "ret_pct_1x": 13.32,
+              "funding_pnl_pct": 1.59,
+              "mdd_pct_1x": -3.16,
+              "bars_1h": 4368
+            },
+            "24H2": {
+              "sharpe_1h_1x": 2.6997,
+              "sharpe_1h_2x": 2.4898,
+              "ret_pct_1x": 9.81,
+              "funding_pnl_pct": 1.04,
+              "mdd_pct_1x": -3.07,
+              "bars_1h": 4416
+            },
+            "25H1": {
+              "sharpe_1h_1x": 2.0578,
+              "sharpe_1h_2x": 1.8556,
+              "ret_pct_1x": 7.86,
+              "funding_pnl_pct": 1.04,
+              "mdd_pct_1x": -2.93,
+              "bars_1h": 4344
+            },
+            "25H2": {
+              "sharpe_1h_1x": 1.2541,
+              "sharpe_1h_2x": 1.0925,
+              "ret_pct_1x": 5.59,
+              "funding_pnl_pct": 1.07,
+              "mdd_pct_1x": -4.04,
+              "bars_1h": 4416
+            },
+            "26H1": {
+              "sharpe_1h_1x": 4.0193,
+              "sharpe_1h_2x": 3.7844,
+              "ret_pct_1x": 15.86,
+              "funding_pnl_pct": 1.25,
+              "mdd_pct_1x": -2.55,
+              "bars_1h": 4344
+            },
+            "26JulAug": {
+              "sharpe_1h_1x": -0.6434,
+              "sharpe_1h_2x": -0.9364,
+              "ret_pct_1x": -0.85,
+              "funding_pnl_pct": 0.25,
+              "mdd_pct_1x": -4.09,
+              "bars_1h": 1488
+            }
+          }
+        }
+      }
+    }
+  }
+}

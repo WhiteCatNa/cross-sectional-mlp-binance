@@ -1,0 +1,21 @@
+{
+  "at": "2026-11-15T03:33:19.670512+08:00",
+  "scope": "P0 patch independent review and supplemental acceptance",
+  "owner_patch_review": "partially_accepted_with_reproduced_coverage_gaps",
+  "supplemental_gate_implemented": true,
+  "owner_entrypoints_changed": false,
+  "real_artifact_checks": "passed",
+  "overall_risk_scope_status": "partial",
+  "cases": 32,
+  "matched_risk_cases": 16,
+  "unverified_risk_cases": 16,
+  "new_tests_passed": 16,
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/audit_gate_review_20261115_01/REPORT.md",
+  "report_sha256": "66ba25a164cd036e650c0d85b9f38f7ac43c66fb1c0c3d607b96d7f3e8082f52",
+  "acceptance_sha256": "e1886939138644f1a55bc9844661984d2ab49dcd0791955e36e50f4eaf89c634",
+  "antigravity": {
+    "conversation_id": "2bc422b6-6a08-4c6c-b8b7-4fb620f909c1",
+    "response_sha256": "6065fd4681fd9a29e862cd56c9a0c1a04f11662e92c45c5f4d2f4ea3dc9338cc"
+  },
+  "next_action": "Continue the existing width32 training. Use the independent width32 delivery gate after formal reports exist; do not promote structural candidates from generic old passed status."
+}

@@ -1,0 +1,60 @@
+{
+  "spec_version": "v18.6",
+  "device": "cpu",
+  "gpu_name": "cpu",
+  "dry_run_tiny": true,
+  "allow_tf32_matmul": false,
+  "presets": [
+    {
+      "preset": "V18_Grand4Stream_d16",
+      "actor_params": 19198,
+      "critic_params": 14611,
+      "total_params": 33809,
+      "grid_results": [
+        {
+          "N": 6,
+          "L": 8,
+          "B": 2,
+          "odd_err": 0.0,
+          "e2e_odd_err": 0.0,
+          "q_even_err": 0.0,
+          "perm_err": 5.6e-08,
+          "mom_shock_leak": 0.0,
+          "oi_poison_leak": 0.0,
+          "min_q_gap": 0.170208,
+          "fwd_bwd_ms": 15.439,
+          "peak_vram_mb": null
+        }
+      ]
+    },
+    {
+      "preset": "V18_Compact4Stream_d12",
+      "actor_params": 14207,
+      "critic_params": 7859,
+      "total_params": 22066,
+      "grid_results": [
+        {
+          "N": 6,
+          "L": 8,
+          "B": 2,
+          "odd_err": 0.0,
+          "e2e_odd_err": 0.0,
+          "q_even_err": 0.0,
+          "perm_err": 3e-08,
+          "mom_shock_leak": 0.0,
+          "oi_poison_leak": 0.0,
+          "min_q_gap": 0.171941,
+          "fwd_bwd_ms": 22.443,
+          "peak_vram_mb": null
+        }
+      ]
+    }
+  ],
+  "v18_1h_check": {
+    "total_params": 29792,
+    "odd_err": 0.0,
+    "even_err": 0.0
+  },
+  "all_hard_gates_passed": true,
+  "elapsed_sec": 0.283
+}

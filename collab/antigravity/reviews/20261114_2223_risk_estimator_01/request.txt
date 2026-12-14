@@ -1,0 +1,547 @@
+You are Antigravity, acting as the independent numerical-code reviewer in the user's collaboration with Codex. You are not alone in this codebase. Do not edit files, use tools, run terminal commands, or read other data. Review ONLY the supplied source; do not claim tests were executed. Reply in Chinese under900Chinese characters. Prioritize actionable correctness bugs, distinguish them from unproven concerns, and do not invent performance improvements.
+The user goal is full-period net-cost Sharpe2.2, but this task is ONLY the already-designed first-stage risk-estimator accuracy comparison: SAME frozen recorded execution weights for all four covariance estimates, never rebalance/retrain/infer/place orders. All historical data has been viewed, so results are descriptive, cannot tune parameters or count as the90-day prospective gate. Frozen original matrix training continues elsewhere; you have no authority over it.
+Fixed design:60daily log returns from61source00:00candle closes availableat04:00. C0sample ddof1, scalar annual variance fallback1e-4; C1centered finite-window EW half-life20with correction1-sum(a^2); C2/C3shrink corresponding matrix25%toward diagonal. Primary daily loss log(v)+y_simple^2/v, vfloor1e-12. SAME y_simple=w*(next04-to04simple-return minus unweighted prior60simple mean); loglabel sensitivity. Primary pairC3-C0 only enhanced TFT cost1. Others3models*2costs correlated sensitivity accounts.973full intervals+last20h excludedfromscoringbutretained. Reproduce all5844saved C0risk records within1e-10. Bootstrap5000circular calendar blocks14and28,seed20261112,retain gaps/invaliddrawcounts,same draws for6accounts. No independent OOS claim.
+Please check numerical formulas, time indexing, missing/zero/partial handling, common pairing, and artifacts. Source follows:
+
+FILE estimators.py
+"""The four already specified covariance estimates; no portfolio optimization."""
+import numpy as np
+
+ANNUALIZATION = 365
+VARIANCE_FLOOR = 1e-12
+
+
+def covariance_estimates(prices):
+    prices = np.asarray(prices, dtype=float)
+    if prices.ndim != 2 or prices.shape[0] != 61:
+        raise ValueError('exactly 61 daily closes required')
+    if not np.isfinite(prices).all() or (prices <= 0).any():
+        raise ValueError('missing or nonpositive historical price')
+    returns = np.diff(np.log(prices), axis=0)
+    n = prices.shape[1]
+    if n == 0:
+        return {key: np.zeros((0, 0)) for key in ('C0', 'C1', 'C2', 'C3')}
+    c0 = np.cov(returns, rowvar=False, ddof=1) if n > 1 else np.array([[1e-4 / 365]])
+    a = np.exp2(-np.arange(59, -1, -1, dtype=float) / 20)
+    a /= a.sum()
+    centered = returns - a @ returns
+    c1 = (centered.T * a) @ centered / (1 - a @ a)
+    result = {'C0': c0, 'C1': c1,
+              'C2': .75 * c0 + .25 * np.diag(np.diag(c0)),
+              'C3': .75 * c1 + .25 * np.diag(np.diag(c1))}
+    for matrix in result.values():
+        check_matrix(matrix)
+    return result
+
+
+def check_matrix(matrix):
+    matrix = np.asarray(matrix, dtype=float)
+    if matrix.ndim != 2 or matrix.shape[0] != matrix.shape[1] or not np.isfinite(matrix).all():
+        raise ValueError('invalid covariance dimensions or values')
+    scale = max(1., float(np.max(abs(np.diag(matrix))))) if matrix.size else 1.
+    tolerance = 1e-12 * scale
+    if not np.allclose(matrix, matrix.T, atol=tolerance, rtol=0):
+        raise ValueError('asymmetric covariance')
+    if matrix.size and np.linalg.eigvalsh(matrix).min() < -tolerance:
+        raise ValueError('materially nonPSD covariance')
+    return tolerance
+
+
+def projected_variance(weights, matrix):
+    weights = np.asarray(weights, dtype=float)
+    tolerance = check_matrix(matrix)
+    if weights.ndim != 1 or matrix.shape != (len(weights), len(weights)) or not np.isfinite(weights).all():
+        raise ValueError('invalid exposure')
+    long, short = np.maximum(weights, 0), np.minimum(weights, 0)
+    raw = float(weights @ matrix @ weights)
+    if raw < -tolerance * float(weights @ weights) - 1e-18:
+        raise ValueError('materially negative projected variance')
+    vl, vs, cross = float(long @ matrix @ long), float(short @ matrix @ short), float(long @ matrix @ short)
+    if not np.isclose(vl + vs + 2 * cross, raw, atol=1e-14, rtol=1e-12):
+        raise ValueError('side decomposition failed')
+    variance = max(raw, 0.)
+    return {'raw_variance': raw, 'variance': variance, 'long_variance': vl,
+            'short_variance': vs, 'cross_covariance': cross,
+            'negative_roundoff_clipped': raw < 0, 'variance_floor_applied': variance < VARIANCE_FLOOR}
+
+
+def shared_labels(prices, next_prices, weights):
+    prices = np.asarray(prices, dtype=float)
+    next_prices, weights = np.asarray(next_prices, dtype=float), np.asarray(weights, dtype=float)
+    if (prices.shape != (61, len(weights)) or next_prices.shape != weights.shape or
+            not np.isfinite(prices).all() or not np.isfinite(next_prices).all() or
+            (prices <= 0).any() or (next_prices <= 0).any() or not np.isfinite(weights).all()):
+        raise ValueError('invalid label inputs')
+    simple = prices[1:] / prices[:-1] - 1
+    logs = np.diff(np.log(prices), axis=0)
+    mean_simple, mean_log = simple.mean(axis=0), logs.mean(axis=0)
+    ys = float(weights @ (next_prices / prices[-1] - 1 - mean_simple))
+    yl = float(weights @ (np.log(next_prices / prices[-1]) - mean_log))
+    if not np.isfinite(ys) or not np.isfinite(yl):
+        raise ValueError('nonfinite projected label')
+    return ys, yl, mean_simple, mean_log
+
+
+def qlike(variance, label):
+    if not np.isfinite(variance) or variance < 0 or not np.isfinite(label):
+        raise ValueError('nonfinite or negative loss input')
+    v = max(float(variance), VARIANCE_FLOOR)
+    return float(np.log(v) + float(label) ** 2 / v)
+
+
+def calendar_bootstrap(differences, calendar, block_days, *, replicates=5000, seed=20261112):
+    """Keep date gaps as NaNs; every column receives the identical block draws."""
+    differences = np.asarray(differences, dtype=float)
+    calendar = np.asarray(calendar, dtype='datetime64[D]')
+    if (differences.ndim != 2 or len(calendar) != len(differences) or len(calendar) == 0 or
+            np.isnat(calendar).any() or (np.diff(calendar) != np.timedelta64(1, 'D')).any() or
+            np.isinf(differences).any() or block_days < 1 or replicates < 1):
+        raise ValueError('complete daily calendar with finite-or-missing paired differences required')
+    n, columns = differences.shape
+    draws = np.full((replicates, columns), np.nan)
+    rng = np.random.default_rng(seed)
+    offsets = np.arange(block_days)
+    for first in range(0, replicates, 64):
+        count = min(64, replicates - first)
+        starts = rng.integers(0, n, (count, (n + block_days - 1) // block_days))
+        indices = ((starts[:, :, None] + offsets) % n).reshape(count, -1)[:, :n]
+        values = differences[indices]
+        valid = np.isfinite(values).sum(axis=1)
+        draws[first:first + count] = np.divide(np.nansum(values, axis=1), valid,
+                                               out=np.full((count, columns), np.nan), where=valid > 0)
+    result = []
+    for i in range(columns):
+        valid = np.isfinite(draws[:, i])
+        ci = np.quantile(draws[valid, i], [.025, .975]).tolist() if valid.any() else [None, None]
+        result.append({'ci_lower': ci[0], 'ci_upper': ci[1], 'valid_replicates': int(valid.sum()),
+                       'invalid_replicates': int((~valid).sum())})
+    return result
+
+FILE run.py
+"""Retrospective implementation of the preserved risk-estimator design."""
+import os
+for key in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+            'VECLIB_MAXIMUM_THREADS', 'NUMEXPR_NUM_THREADS'):
+    os.environ[key] = '1'
+import argparse
+import contextlib
+import datetime
+import fcntl
+import hashlib
+import json
+from pathlib import Path
+from unittest.mock import patch
+import numpy as np
+import pandas as pd
+from estimators import covariance_estimates, projected_variance, shared_labels, qlike, calendar_bootstrap
+
+HERE = Path(__file__).resolve().parent
+ROOT = Path('/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance')
+SOURCE = ROOT / 'roles/continuous_account_20261109'
+ARMS = ['tft_original', 'tft_rank_cost', 'tft_rank_cost_state']
+ACCOUNTS = [(cost, arm) for cost in [1, 2] for arm in ARMS]
+CANDIDATES = ['C0', 'C1', 'C2', 'C3']
+
+
+def read(path):
+    return json.loads(Path(path).read_text())
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as f:
+        for block in iter(lambda: f.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def stable(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def array_sha(value):
+    a = np.ascontiguousarray(value)
+    return hashlib.sha256(str((a.dtype.str, a.shape)).encode() + a.tobytes()).hexdigest()
+
+
+def write(path, value):
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    with tmp.open('x') as f:
+        json.dump(value, f, ensure_ascii=False, indent=2, allow_nan=False)
+        f.write('\n')
+    tmp.replace(path)
+
+
+def freeze():
+    protocol = read(HERE / 'protocol.json')
+    original = Path(protocol['source_protocol'])
+    if sha(original) != protocol['source_protocol_sha256'] or read(original) != protocol['source_design']:
+        raise ValueError('original risk design changed')
+    for rel, digest in protocol['source_design']['read_only_source_pins'].items():
+        if sha(ROOT / rel) != digest:
+            raise ValueError('protected original design input changed: ' + rel)
+    pins = {str(HERE / n): sha(HERE / n) for n in ['protocol.json', 'run.py', 'estimators.py', 'test_contract.py']}
+    for base in [SOURCE / 'run_02', SOURCE / 'risk_calibration_20261111', original.parent]:
+        pins[str(base / 'delivery_manifest.json')] = sha(base / 'delivery_manifest.json')
+        for rel, digest in read(base / 'delivery_manifest.json').items():
+            if sha(base / rel) != digest:
+                raise ValueError('protected delivery changed: ' + str(base / rel))
+            pins[str(base / rel)] = digest
+    acceptance = read(SOURCE / 'risk_calibration_20261111/results/acceptance.json')
+    for name, digest in acceptance['input_hashes'].items():
+        if sha(name) != digest:
+            raise ValueError('raw historical source changed: ' + name)
+        pins[name] = digest
+    f = ROOT / 'roles/optimization_20261111/forward/protocol.json'
+    pins[str(f)] = sha(f)
+    core = {'protocol': protocol, 'pins': pins}
+    value = dict(core, identity=stable(core))
+    if (HERE / 'manifest.json').exists():
+        if read(HERE / 'manifest.json') != value:
+            raise ValueError('frozen implementation changed; retain old attempt')
+    else:
+        write(HERE / 'manifest.json', value)
+    return value
+
+
+def verify(manifest):
+    if stable({k: manifest[k] for k in ['protocol', 'pins']}) != manifest['identity']:
+        raise ValueError('manifest identity invalid')
+    for name, digest in manifest['pins'].items():
+        if sha(name) != digest:
+            raise ValueError('pinned file changed: ' + name)
+
+
+def historical_prices(close, source):
+    """Future appended rows cannot enter this fixed past-only selection."""
+    return close.reindex(pd.date_range(source - pd.Timedelta(days=60), source, freq='D')).to_numpy()
+
+
+def load_inputs():
+    symbols = read(ROOT / 'roles/optimization_20261111/forward/protocol.json')['trading_symbols']
+    prices = {}
+    for sym in symbols:
+        k = pd.read_csv(ROOT / 'data' / f'{sym}_klines.csv.gz', usecols=['open_time', 'close', 'close_time'])
+        dates = pd.to_datetime(k.open_time, unit='ms')
+        if dates.duplicated().any() or not dates.is_monotonic_increasing:
+            raise ValueError('duplicate or unordered price timestamps')
+        if not (k.close_time.to_numpy() < k.open_time.to_numpy() + 4 * 3600 * 1000).all():
+            raise ValueError('close available later than information cutoff')
+        prices[sym] = pd.Series(k.close.to_numpy(), index=dates)
+    decisions = {}
+    for cost, arm in ACCOUNTS:
+        tag = f'legacy__cost{cost}__{arm}'
+        df = pd.read_csv(SOURCE / 'run_02/runs' / tag / 'decisions.csv.gz', parse_dates=['signal_time', 'execution_time'])
+        expected = pd.date_range('2024-01-01', '2026-08-31', freq='D')
+        if not np.array_equal(df.signal_time.to_numpy(), expected.to_numpy()):
+            raise ValueError('not the original complete daily decision calendar')
+        if not (df.execution_time == df.signal_time + pd.Timedelta(hours=4)).all():
+            raise ValueError('execution/information cutoff mismatch')
+        decisions[(cost, arm)] = df
+    aux = pd.read_csv(SOURCE / 'risk_calibration_20261111/results/aligned_intervals.csv.gz', parse_dates=['source_bar_label'])
+    partial = pd.read_csv(SOURCE / 'risk_calibration_20261111/results/partial_intervals.csv', parse_dates=['source_bar_label'])
+    auxiliary = pd.concat([aux, partial]).set_index(['cost_multiplier', 'arm', 'source_bar_label'])
+    if not auxiliary.index.is_unique:
+        raise ValueError('duplicate ledger auxiliary record')
+    return symbols, pd.DataFrame(prices)[symbols], decisions, auxiliary
+
+
+def calculate(manifest, out):
+    symbols, close, decisions, auxiliary = load_inputs()
+    reference = decisions[ACCOUNTS[0]]
+    ecol, wcol = ['E_' + x for x in symbols], ['w_' + x for x in symbols]
+    for df in decisions.values():
+        if not df[ecol].equals(reference[ecol]):
+            raise ValueError('accounts do not share the original common E')
+    covariances = np.full((len(reference), 4, len(symbols), len(symbols)), np.nan)
+    coverage, rows, receipts = [], [], []
+    max_error = 0.; reproduced = 0
+    for i, signal in enumerate(reference.signal_time):
+        eligible = reference.iloc[i][ecol].to_numpy(dtype=bool)
+        history_all = historical_prices(close, signal)
+        history = history_all[:, eligible]
+        matrices, forecast_failure = None, None
+        try:
+            matrices = covariance_estimates(history)
+            for j, key in enumerate(CANDIDATES):
+                covariances[i, j][np.ix_(eligible, eligible)] = matrices[key]
+        except ValueError as exc:
+            forecast_failure = str(exc)
+        full = signal < pd.Timestamp('2026-08-31')
+        for cost, arm in ACCOUNTS:
+            decision = decisions[(cost, arm)].iloc[i]
+            weights = decision[wcol].to_numpy(dtype=float)
+            w = weights[eligible]
+            status = 'scored' if full else 'partial_interval_excluded'
+            reason = ''
+            if forecast_failure or not np.isfinite(weights).all() or abs(weights[~eligible]).sum() > 1e-9:
+                status, reason = 'invalid_history_or_exposure', forecast_failure or 'invalid/outside-E weights'
+            elif abs(weights).sum() <= 1e-12:
+                status = 'zero_exposure_excluded'
+            parts, means = None, None
+            if status != 'invalid_history_or_exposure':
+                try:
+                    parts = {key: projected_variance(w, matrix) for key, matrix in matrices.items()}
+                except ValueError as exc:
+                    status, reason = 'invalid_covariance', str(exc)
+            if parts is not None:
+                error = abs(np.sqrt(parts['C0']['variance'] * 365) - decision.ex_ante_vol)
+                max_error = max(max_error, float(error)); reproduced += 1
+                if error > 1e-10:
+                    status, reason = 'C0_reconstruction_failed', 'recorded risk differs by more than1e-10'
+                means = {'simple': array_sha((history[1:] / history[:-1] - 1).mean(axis=0)),
+                         'log': array_sha(np.diff(np.log(history), axis=0).mean(axis=0))}
+            ys, yl = None, None
+            if status == 'scored':
+                try:
+                    next_price = close.reindex([signal + pd.Timedelta(days=1)]).to_numpy()[0, eligible]
+                    ys, yl, ms, ml = shared_labels(history, next_price, w)
+                    if means != {'simple': array_sha(ms), 'log': array_sha(ml)}:
+                        raise ValueError('future label altered forecast means')
+                except ValueError as exc:
+                    status, reason = 'missing_future_label', str(exc)
+            info = {'cost_multiplier': cost, 'arm': arm, 'source_bar_open': str(signal),
+                    'information_cutoff': str(signal + pd.Timedelta(hours=4)),
+                    'label_maturity': str(signal + pd.Timedelta(days=1, hours=4)),
+                    'status': status, 'reason': reason, 'eligible_count': int(eligible.sum()), 'full_interval': full,
+                    'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    'weights_sha256': array_sha(weights), 'eligibility_sha256': array_sha(eligible),
+                    'input_snapshot_sha256': array_sha(history_all), 'provenance': 'retrospective_reconstruction',
+                    'implementation_identity': manifest['identity'],
+                    'protocol_sha256': manifest['pins'][str(HERE / 'protocol.json')],
+                    'code_sha256': {name: manifest['pins'][str(HERE / name)] for name in ['run.py', 'estimators.py']},
+                    'account_state_provenance': str(SOURCE / 'run_02/runs' / f'legacy__cost{cost}__{arm}' / 'decisions.csv.gz'),
+                    'covariance_sha256': {key: array_sha(m) for key, m in matrices.items()} if matrices else None,
+                    'daily_variances': {key: part['variance'] for key, part in parts.items()} if parts else None,
+                    'common_label_means_sha256': means}
+            receipts.append(info)
+            cov = {k: info[k] for k in ['cost_multiplier', 'arm', 'source_bar_open', 'information_cutoff', 'label_maturity', 'status', 'reason', 'eligible_count', 'full_interval']}
+            coverage.append(cov)
+            ledger = auxiliary.loc[(cost, arm, signal)]
+            for key in CANDIDATES:
+                part = parts[key] if parts else {k: None for k in ['raw_variance', 'variance', 'long_variance', 'short_variance', 'cross_covariance', 'negative_roundoff_clipped', 'variance_floor_applied']}
+                row = dict(cov, candidate=key, **part, y_simple=ys, y_log=yl,
+                           qlike_simple=qlike(part['variance'], ys) if status == 'scored' else None,
+                           qlike_log=qlike(part['variance'], yl) if status == 'scored' else None,
+                           ledger_hours=float(ledger.hours), ledger_price_return=float(ledger.price_return),
+                           ledger_funding_return=float(ledger.funding_return), ledger_cost_return=float(ledger.cost_return),
+                           ledger_net_return=float(ledger.net_return))
+                if abs(row['ledger_price_return'] + row['ledger_funding_return'] - row['ledger_cost_return'] - row['ledger_net_return']) > 1e-10:
+                    raise ValueError('saved auxiliary ledger identity failed')
+                rows.append(row)
+        if (i + 1) % 200 == 0:
+            print(f'RISK_DAYS {i + 1}/{len(reference)}', flush=True)
+    frame = pd.DataFrame(rows)
+    pd.DataFrame(coverage).to_csv(out / 'coverage.csv', index=False)
+    frame.to_csv(out / 'estimates.csv.gz', index=False, compression='gzip')
+    np.savez_compressed(out / 'covariances.npz', matrices=covariances,
+                        eligibility=reference[ecol].to_numpy(dtype=bool),
+                        source_times=reference.signal_time.to_numpy(), symbols=np.asarray(symbols))
+    write(out / 'receipts.json', receipts)
+    if reproduced != 5844 or max_error > 1e-10:
+        write(out / 'failure.json', {'reason': 'C0 reproduction failed; all coverage and partial outputs retained',
+                                    'reproduced': reproduced, 'expected': 5844, 'max_error': max_error})
+        raise ValueError(f'C0 reproduction failed: {reproduced}/5844, error={max_error}')
+    calendar = pd.date_range('2024-01-01', '2026-08-30', freq='D')
+    deltas, stats = [], []
+    for cost, arm in ACCOUNTS:
+        case = frame[(frame.cost_multiplier == cost) & (frame.arm == arm)]
+        matched = case[case.status == 'scored']
+        pivot = matched.pivot(index='source_bar_open', columns='candidate', values='qlike_simple')
+        pivot.index = pd.to_datetime(pivot.index)
+        delta = (pivot.C3 - pivot.C0).reindex(calendar)
+        deltas.append(delta.to_numpy())
+        for candidate in CANDIDATES:
+            x = matched[matched.candidate == candidate]
+            ratio = float((x.y_simple ** 2).sum() / x.variance.sum()) if x.variance.sum() > 0 else None
+            stats.append({'cost_multiplier': cost, 'arm': arm, 'candidate': candidate, 'scored_days': len(x),
+                          'mean_qlike_simple': float(x.qlike_simple.mean()), 'mean_qlike_log': float(x.qlike_log.mean()),
+                          'calibration_ratio_simple': ratio,
+                          'calibration_abs_log_simple': float(abs(np.log(ratio))) if ratio and ratio > 0 else None,
+                          'variance_floor_days': int(x.variance_floor_applied.sum()),
+                          'negative_roundoff_days': int(x.negative_roundoff_clipped.sum())})
+    stats_frame = pd.DataFrame(stats)
+    stats_frame.to_csv(out / 'summary.csv', index=False)
+    differences = np.stack(deltas, axis=1)
+    paired = []
+    for block in [14, 28]:
+        intervals = calendar_bootstrap(differences, calendar.to_numpy(), block)
+        for j, ((cost, arm), interval) in enumerate(zip(ACCOUNTS, intervals)):
+            x = stats_frame[(stats_frame.cost_multiplier == cost) & (stats_frame.arm == arm)].set_index('candidate')
+            paired.append({'cost_multiplier': cost, 'arm': arm, 'block_days': block,
+                           'mean_C3_minus_C0': float(np.nanmean(differences[:, j])), **interval,
+                           'mean_log_C3_minus_C0': float(x.loc['C3', 'mean_qlike_log'] - x.loc['C0', 'mean_qlike_log']),
+                           'calibration_C0': float(x.loc['C0', 'calibration_abs_log_simple']),
+                           'calibration_C3': float(x.loc['C3', 'calibration_abs_log_simple'])})
+    write(out / 'paired_bootstrap.json', paired)
+    primary = [x for x in paired if x['cost_multiplier'] == 1 and x['arm'] == 'tft_rank_cost_state']
+    audit = {'C0_records_reproduced': reproduced, 'max_C0_annual_vol_error': max_error,
+             'coverage_rows': len(coverage), 'candidate_rows': len(rows),
+             'coverage_status_counts': pd.Series([x['status'] for x in coverage]).value_counts().to_dict(),
+             'primary_descriptive_comparison': primary, 'prospective_gate_evaluated': False,
+             'prospective_days': 0, 'new_training_jobs': 0, 'inference_calls': 0,
+             'strategy_replays': 0, 'real_orders': 0, 'strategy_performance_changed': False}
+    write(out / 'audit.json', audit)
+    return audit
+
+
+def smoke_check(manifest, out):
+    symbols, close, decisions, _ = load_inputs()
+    records = []
+    for cost, arm in ACCOUNTS:
+        for _, row in decisions[(cost, arm)].iloc[:2].iterrows():
+            e = row[['E_' + s for s in symbols]].to_numpy(dtype=bool)
+            w = row[['w_' + s for s in symbols]].to_numpy(dtype=float)
+            if abs(w[~e]).sum() > 1e-9:
+                raise ValueError('smoke outside-E exposure')
+            history = historical_prices(close, row.signal_time)[:, e]
+            matrices = covariance_estimates(history)
+            parts = {k: projected_variance(w[e], v) for k, v in matrices.items()}
+            error = abs(np.sqrt(parts['C0']['variance'] * 365) - row.ex_ante_vol)
+            if error > 1e-10:
+                raise ValueError('smoke C0 reproduction failed')
+            next_price = close.loc[row.signal_time + pd.Timedelta(days=1)].to_numpy()[e]
+            ys, yl, _, _ = shared_labels(history, next_price, w[e])
+            for v in parts.values():
+                qlike(v['variance'], ys); qlike(v['variance'], yl)
+            records.append({'cost_multiplier': cost, 'arm': arm, 'source_bar_open': str(row.signal_time),
+                            'C0_annual_vol_error': float(error), 'all_four_losses_finite': True})
+    write(out / 'checks.json', records)
+    return {'status': 'passed', 'accounts': 6, 'dates_per_account': 2, 'risk_records': len(records),
+            'new_training_jobs': 0, 'inference_calls': 0, 'strategy_replays': 0, 'real_orders': 0}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('phase', choices=['preflight', 'smoke', 'formal'])
+    args = parser.parse_args()
+    if args.phase == 'preflight':
+        manifest = freeze()
+        print(json.dumps({'identity': manifest['identity'], 'pins': len(manifest['pins'])})); return
+    manifest = read(HERE / 'manifest.json'); verify(manifest)
+    if args.phase == 'formal':
+        smoke = read(HERE / 'smoke/COMPLETE.json')
+        if smoke['identity'] != manifest['identity']:
+            raise ValueError('matching smoke required before formal')
+        for name, digest in smoke['files'].items():
+            if sha(HERE / 'smoke' / name) != digest:
+                raise ValueError('smoke evidence changed')
+    out = HERE / ('smoke' if args.phase == 'smoke' else 'results')
+    if (out / 'COMPLETE.json').exists():
+        complete = read(out / 'COMPLETE.json')
+        if complete['identity'] != manifest['identity']:
+            raise ValueError('output belongs to a different frozen implementation')
+        for name, digest in complete['files'].items():
+            if sha(out / name) != digest: raise ValueError('output changed')
+        print('already complete; preserved'); return
+    attempts = []
+    def deny(*args, **kwargs):
+        attempts.append('network'); raise RuntimeError('network forbidden')
+    with (HERE / '.lock').open('a') as lock, contextlib.ExitStack() as stack:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for target in ['socket.socket.connect', 'socket.socket.connect_ex', 'socket.create_connection', 'requests.sessions.Session.request']:
+            stack.enter_context(patch(target, side_effect=deny))
+        out.mkdir(exist_ok=False)
+        audit = smoke_check(manifest, out) if args.phase == 'smoke' else calculate(manifest, out)
+        verify(manifest)
+        if attempts: raise RuntimeError('network attempt detected')
+        files = {str(f.relative_to(out)): sha(f) for f in out.iterdir() if f.is_file()}
+        write(out / 'COMPLETE.json', {'identity': manifest['identity'], 'files': files,
+                                    'network_attempts': attempts, 'audit': audit})
+        print(json.dumps(audit, indent=2))
+
+
+if __name__ == '__main__':
+    main()
+
+FILE test_contract.py
+import numpy as np
+import pandas as pd
+import pytest
+from estimators import covariance_estimates, projected_variance, shared_labels, qlike, calendar_bootstrap, check_matrix
+from run import historical_prices
+
+
+def prices(n=3):
+    r = np.random.default_rng(17).normal(0, .025, (60, n))
+    return np.exp(np.vstack([np.zeros((1, n)), np.cumsum(r, axis=0)]))
+
+
+def test_covariances_match_independent_numpy_weighted_estimator():
+    p = prices(); r = np.diff(np.log(p), axis=0)
+    c = covariance_estimates(p)
+    a = np.exp2(-np.arange(59, -1, -1) / 20.)
+    np.testing.assert_allclose(c['C0'], np.cov(r.T, ddof=1), atol=1e-16)
+    np.testing.assert_allclose(c['C1'], np.cov(r.T, aweights=a, ddof=1), atol=1e-16)
+    for original, shrunk in [('C0', 'C2'), ('C1', 'C3')]:
+        np.testing.assert_array_equal(np.diag(c[original]), np.diag(c[shrunk]))
+        assert np.linalg.eigvalsh(c[shrunk]).min() >= -1e-15
+
+
+def test_sample_projection_matches_direct_return_variance_and_sides():
+    p = prices(); w = np.array([.1, -.07, .03])
+    c = covariance_estimates(p)['C0']; result = projected_variance(w, c)
+    assert result['variance'] == pytest.approx(np.var(np.diff(np.log(p), axis=0) @ w, ddof=1), abs=1e-18)
+    assert result['long_variance'] + result['short_variance'] + 2 * result['cross_covariance'] == pytest.approx(result['variance'], abs=1e-18)
+
+
+def test_single_asset_keeps_frozen_fallback_but_ew_estimates_scalar_variance():
+    c = covariance_estimates(prices(1))
+    assert c['C0'][0, 0] * 365 == pytest.approx(1e-4)
+    np.testing.assert_array_equal(c['C0'], c['C2'])
+    np.testing.assert_array_equal(c['C1'], c['C3'])
+    assert c['C1'][0, 0] != pytest.approx(c['C0'][0, 0])
+
+
+def test_zero_eligible_universe_has_zero_risk():
+    for c in covariance_estimates(np.empty((61, 0))).values():
+        assert projected_variance(np.empty(0), c)['variance'] == 0
+
+
+@pytest.mark.parametrize('bad', [np.eye(2) * -1, np.array([[1., .1], [0., 1.]]), np.array([[np.nan]])])
+def test_invalid_covariances_are_not_silently_repaired(bad):
+    with pytest.raises(ValueError): check_matrix(bad)
+
+
+@pytest.mark.parametrize('value', [0., -1., np.nan, np.inf])
+def test_invalid_historical_prices_fail(value):
+    p = prices(); p[14, 0] = value
+    with pytest.raises(ValueError): covariance_estimates(p)
+
+
+def test_future_append_changes_label_but_never_historical_covariance():
+    index = pd.date_range('2023-01-01', periods=62, freq='D')
+    p = prices(); all_prices = pd.DataFrame(np.vstack([p, p[-1] * 1.03]), index=index)
+    before = historical_prices(all_prices.iloc[:61], index[60])
+    after = historical_prices(all_prices, index[60])
+    np.testing.assert_array_equal(before, after)
+    labels_a = shared_labels(before, all_prices.iloc[-1].to_numpy(), np.array([.1, -.1, .05]))
+    all_prices.iloc[-1] *= 2
+    np.testing.assert_array_equal(before, historical_prices(all_prices, index[60]))
+    labels_b = shared_labels(before, all_prices.iloc[-1].to_numpy(), np.array([.1, -.1, .05]))
+    assert labels_a[0] != labels_b[0]
+
+
+def test_label_uses_common_simple_mean_not_ew_log_mean():
+    p = prices(); w = np.array([.2, -.1, .04]); future = p[-1] * np.array([1.06, .97, 1.02])
+    ys, yl, ms, ml = shared_labels(p, future, w)
+    assert ys == pytest.approx(w @ (future / p[-1] - 1) - (p[1:] / p[:-1] - 1).mean(axis=0) @ w)
+    assert yl == pytest.approx(w @ np.log(future / p[-1]) - np.diff(np.log(p), axis=0).mean(axis=0) @ w)
+    assert abs(ys - yl) > 1e-6
+
+
+def test_qlike_uses_daily_variance_and_reports_degenerate_input():
+    v = .0001; y = .02
+    assert qlike(v, y) == pytest.approx(np.log(v) + 4)
+    assert qlike(0., 0.) == pytest.approx(np.log(1e-12))
+    with pytest.raises(ValueError): qlike(-.01, y)
+
+
+def test_bootstrap_shares_dates_and_keeps_all_missing_replicas_visible():
+    days = pd.date_range('2023-01-01', periods=31).to_numpy()
+    x = np.arange(31, dtype=float); x[[3, 8, 9]] = np.nan
+    result = calendar_bootstrap(np.column_stack([x, x, np.full(31, np.nan)]), days, 14, replicates=100)
+    assert result[0] == result[1]
+    assert result[2] == {'ci_lower': None, 'ci_upper': None, 'valid_replicates': 0, 'invalid_replicates': 100}
+    with pytest.raises(ValueError):
+        calendar_bootstrap(np.column_stack([x, x])[1:], np.delete(days, 5), 14, replicates=10)

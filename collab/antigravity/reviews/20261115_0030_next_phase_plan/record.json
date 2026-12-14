@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-11-15T00:30:44.061247+08:00",
+  "agent": "antigravity (agy CLI, plan mode, read-only)",
+  "conversation_id": "3938c2b1-b983-4231-bd2f-5b53995c1cdc",
+  "status": "SUCCESS",
+  "duration_seconds": 26.194249,
+  "request_sha256": "9e8b649ea7e44cd4593780eee5bcc6e6b342e2ef2ae272c318da26f24dda514d",
+  "response_sha256": "e9730e084604b5991d3ff7fdd1bcfa4e5c9e4bb1b5117d82b3cdd30a7c2a6fb3",
+  "scope": "supplied-evidence review only; no tools; no runtime verification",
+  "review": "20261115_0030_next_phase_plan",
+  "source_dir": "roles/code_audit_20261114",
+  "files": {
+    "request.txt": "9e8b649ea7e44cd4593780eee5bcc6e6b342e2ef2ae272c318da26f24dda514d",
+    "response.raw.json": "1ff5a3c3798473d871eb3df58b0159b3cc5cfab1d7aa2944d633be620598f892",
+    "response.md": "e9730e084604b5991d3ff7fdd1bcfa4e5c9e4bb1b5117d82b3cdd30a7c2a6fb3"
+  }
+}

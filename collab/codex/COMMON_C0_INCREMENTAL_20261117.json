@@ -1,0 +1,18 @@
+{
+  "recorded_at_local_utc_label": "2026-11-17T12:29:50.185314+00:00",
+  "status": "passed_offline_incremental_observation_and_source_protection",
+  "stage": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_incremental_20261117_01",
+  "delivery": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_incremental_20261117_01/DELIVERY.json",
+  "delivery_sha256": "b91d1a56f2249ea0b607706de783ac501dfa2e46905a7476626ca393dadc5e1b",
+  "verification": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_incremental_20261117_01/verification.json",
+  "verification_sha256": "5368f73dd468e389b3304cd436ae43af0f71f83ba8c65915756b2450bb933ef2",
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_incremental_20261117_01/README.md",
+  "report_sha256": "69f206f9aaa7d3bd4139bbc178f0168af9ee371a3bb681b3e17ceb0fc848d652",
+  "tests": 169,
+  "source_pins": 1984,
+  "output_pins": 74,
+  "new_training": 0,
+  "new_market_requests": 0,
+  "formal_forward_started": false,
+  "goal_achieved": false
+}

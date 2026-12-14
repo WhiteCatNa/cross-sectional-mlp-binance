@@ -1,0 +1,89 @@
+{
+  "spec_version": "1.0",
+  "owner": "Opt-11",
+  "agent": "agent11_v18_integrator",
+  "title": "V18 Grand Synthesis Full 13-Module Integration & Colab GPU Readiness Spec",
+  "execution_target": "colab_gpu",
+  "requires_gpu": true,
+  "module_path": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.models_v18_gpu",
+  "runner_module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu",
+  "modules": {
+    "models": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.models_v18_gpu",
+    "trainer": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu",
+    "launcher": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.colab_v18_launcher"
+  },
+  "fp32_policy": {
+    "allow_tf32": false,
+    "enforce_fn": "enforce_exact_fp32_v18"
+  },
+  "data_ceiling_iso": "2026-09-01",
+  "oos_window": "2024-01-01 .. 2026-09-01",
+  "bundles": {
+    "u16_4h": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+    "u60_4h": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz"
+  },
+  "integrated_sibling_modules": [
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent03_v17_features.v18_universal_physics",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v18_domain_generalization",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent04_generalization.v17_r9_post_train_dg",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent05_reward_cvar.v18_reward_experimental",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent05_reward_cvar.v18_shac_adapter",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent05_reward_cvar.v18_reward_health_monitor",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent06_architecture.v18_factor_isolated_arch",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent07_ensemble_risk.v18_anti_whipsaw_meta",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent08_execution_stress.v18_adaptive_exec",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent12_momentum_crash_shield.momentum_crash_shield",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent14_basis_carry_specialist.carry_basis_specialist",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent15_static_bias_decomposer.static_bias_neutralizer",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent17_multi_timeframe_fusion.mtf_orthogonal_fusion",
+    "roles.rsi_20261115.rl_crypto_next.opt_lab.agent18_tail_risk_drawdown_control.scale_down_tail_shield"
+  ],
+  "live_v17_api_freeze": {
+    "frozen_modules": [
+      "roles.rsi_20261115.rl_crypto_next.models_v17_gpu",
+      "roles.rsi_20261115.rl_crypto_next.train_v17_gpu",
+      "roles.rsi_20261115.rl_crypto_next.colab_v17_launcher"
+    ],
+    "new_v18_modules": [
+      "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.models_v18_gpu",
+      "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu",
+      "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.colab_v18_launcher"
+    ]
+  },
+  "invariants_required": {
+    "sign_odd_max_abs_err_fp32": 0.0,
+    "sign_even_critic_max_abs_err_fp32": 0.0,
+    "q10_monotone_non_crossing": true,
+    "prefix_causality_max_abs_err": 0.0,
+    "coin_permutation_max_abs_err": 1e-5,
+    "dead_coin_leak_max_abs_err": 0.0,
+    "missing_oi_sign_odd_max_abs_err": 0.0,
+    "scale_down_only_max_mult": 1.0,
+    "hard_c0_max_coin": 0.18,
+    "hard_c0_max_gross": 2.0,
+    "hard_c0_max_abs_net": 0.05,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "benchmarks": [
+    {
+      "id": "v18_grand_synthesis_colab_gpu_smoke",
+      "description": "End-to-end 2-family 2-seed V18 Grand Synthesis GPU smoke test on frozen u60/u16 <= 2026-09-01.",
+      "gpu_tier": "L4",
+      "requires_gpu": true,
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu",
+      "entrypoint": "main",
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu --device cuda --smoke --skip-cross-gen"
+    },
+    {
+      "id": "v18_grand_synthesis_full_5fam_12seed_l4",
+      "description": "Full 5-family x 12-seed (13131..14242) V18 Grand Synthesis training & Charter-C0 ensemble assembly on Colab L4.",
+      "gpu_tier": "L4",
+      "requires_gpu": true,
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu",
+      "entrypoint": "main",
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent11_v18_integrator.train_v18_gpu --device cuda --gpu-workers 4"
+    }
+  ]
+}

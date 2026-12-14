@@ -1,0 +1,42 @@
+{
+ "computed_at": "2026-11-15T02:10:16.403140+08:00",
+ "note": "daily (00:00Z) resampled Sharpe, secondary to the canonical 4h metric",
+ "rows": [
+  {
+   "config": "baseline_16w",
+   "cost": 1,
+   "days": 73,
+   "sharpe_daily_1d": -2.0457
+  },
+  {
+   "config": "baseline_16w",
+   "cost": 2,
+   "days": 73,
+   "sharpe_daily_1d": -2.1791
+  },
+  {
+   "config": "iter7_vhl15",
+   "cost": 1,
+   "days": 73,
+   "sharpe_daily_1d": -1.6148
+  },
+  {
+   "config": "iter7_vhl15",
+   "cost": 2,
+   "days": 73,
+   "sharpe_daily_1d": -1.8305
+  },
+  {
+   "config": "iter8_multiscale",
+   "cost": 1,
+   "days": 73,
+   "sharpe_daily_1d": -1.5618
+  },
+  {
+   "config": "iter8_multiscale",
+   "cost": 2,
+   "days": 73,
+   "sharpe_daily_1d": -1.7727
+  }
+ ]
+}

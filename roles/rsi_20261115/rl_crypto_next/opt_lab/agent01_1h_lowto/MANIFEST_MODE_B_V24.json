@@ -1,0 +1,55 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "release": "mode_b_v24_final_sprint_rc1",
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_compliant": true,
+  "opt16_round3_cli_and_mirror_verified": true,
+  "fast_synthetic_pytest": "16/16 PASSED",
+  "files": {
+    "derived_physics_1h.py": {
+      "sha256": "8f31ac9d8a4b43fd8d41339be5ec36ad261c2272e5b4eeb5a459a1b9c74c1c5d",
+      "bytes": 15562,
+      "lines": 304
+    },
+    "mode_b_v24_defensive.py": {
+      "sha256": "b63d23289fc819375528423b88f7e190cbe917bf933dff63e5d8d7dc43bf07fb",
+      "bytes": 20649,
+      "lines": 437
+    },
+    "eval_1h_v24_metrics.py": {
+      "sha256": "364e78b69e1c54e65b19674d6fee86b1135b85dae1b82bcdeffb9577679db311",
+      "bytes": 13259,
+      "lines": 303
+    },
+    "mode_b_v2_module.py": {
+      "sha256": "c5f998fe744ff7974bafd589756c01f64980eb8e2c694b2acf748b8b164e7b65",
+      "bytes": 117378,
+      "lines": 2610
+    },
+    "train_1h_v2_gpu.py": {
+      "sha256": "4219ab83849ddf881e136afd677870e684860856f3aa7ae584eb02cf2a76ad46",
+      "bytes": 39702,
+      "lines": 867
+    },
+    "colab_eval_v24_defensive.py": {
+      "sha256": "12b7f7c1b8c1e1d7d190a4a38673cff7b1d9cecb5b4d1116dbb12e5c6c84c0aa",
+      "bytes": 10486,
+      "lines": 217
+    },
+    "colab_bench_spec.json": {
+      "sha256": "5a851974b1d5e96c517440e3b567ed0490a2f24fdccbe960b2d1ee7bd6255e4f",
+      "bytes": 4953,
+      "lines": 81
+    },
+    "test_mode_b_v24_fast.py": {
+      "sha256": "c2e5173df51cd66e3b357af4c25f7a47b78b51b9a14858e5d01855e89ec4094a",
+      "bytes": 35938,
+      "lines": 683
+    },
+    "HANDOFF_MODE_B_V24.md": {
+      "sha256": "29a3a37165278ef3f3a52cc2931ab8f52fa7eb8ebd35760d7d3869359ed29963",
+      "bytes": 5906,
+      "lines": 40
+    }
+  }
+}

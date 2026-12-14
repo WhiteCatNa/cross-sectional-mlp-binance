@@ -1,0 +1,41 @@
+{
+ "note": "descriptive: subtract style beta exposure; not a new strategy",
+ "rows": {
+  "iter7": {
+   "beta": 0.04,
+   "sharpe_raw_daily": 2.147,
+   "sharpe_style_neutral": 2.015,
+   "delta": -0.132
+  },
+  "iter8": {
+   "beta": 0.04,
+   "sharpe_raw_daily": 2.161,
+   "sharpe_style_neutral": 2.031,
+   "delta": -0.129
+  },
+  "baseline": {
+   "beta": 0.051,
+   "sharpe_raw_daily": 1.398,
+   "sharpe_style_neutral": 1.22,
+   "delta": -0.178
+  },
+  "fwd_baseline_16w": {
+   "beta": 0.086,
+   "sharpe_raw_daily": -2.046,
+   "sharpe_style_neutral": -1.36,
+   "delta": 0.686
+  },
+  "fwd_iter7_vhl15": {
+   "beta": 0.09,
+   "sharpe_raw_daily": -1.615,
+   "sharpe_style_neutral": -0.906,
+   "delta": 0.709
+  },
+  "fwd_iter8_multiscale": {
+   "beta": 0.093,
+   "sharpe_raw_daily": -1.562,
+   "sharpe_style_neutral": -0.815,
+   "delta": 0.747
+  }
+ }
+}

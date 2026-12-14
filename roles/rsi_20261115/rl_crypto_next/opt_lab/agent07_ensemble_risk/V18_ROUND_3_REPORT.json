@@ -1,0 +1,74 @@
+{
+  "agent": "Opt-07",
+  "round": "V18_Round_3",
+  "execution_env": "mac_synthetic_only_cloud_rule_v4",
+  "synthetic_bounds": {
+    "T_max": 96,
+    "N_max": 8,
+    "historical_bundles_loaded": false
+  },
+  "pytest_status": "12/12 PASS",
+  "elapsed_sec": 2.63,
+  "eff_n_diversification_floor": {
+    "unconstrained_mean_eff_n": 1.88,
+    "floored_50pct_mean_eff_n": 4.17,
+    "floored_50pct_min_bar_eff_n": 3.0,
+    "exact_target_min_eff_n": 3.0
+  },
+  "crowding_squeeze_dampener": {
+    "fp32_sign_odd_err": 0.0,
+    "coin_perm_err": 0.0,
+    "calm_mean_d_crowd": 1.0,
+    "squeeze_min_d_crowd": 0.4331,
+    "squeeze_mean_mult_off": 0.3522,
+    "squeeze_mean_mult_on": 0.3504
+  },
+  "monte_carlo_20seed_crowd_defensive": {
+    "n_seeds": 20,
+    "T": 84,
+    "N": 6,
+    "homoskedastic": {
+      "mean_sr_delta": 0.0103,
+      "median_sr_delta": 0.0,
+      "max_abs_sr_delta": 0.2535,
+      "mean_mult": 0.9928,
+      "max_realized_mult": 1.0
+    },
+    "mild_vol_drift_jitter": {
+      "mean_v18_sr_delta": -0.1668,
+      "mean_v18_mult": 0.9683,
+      "mean_naive_2p5x_sr_delta": 0.1213
+    },
+    "calm_to_surprise_gap_crash": {
+      "mean_raw_mdd_pct": -4.689,
+      "mean_v18_mdd_pct": -3.816,
+      "mean_naive_2p5x_mdd_pct": -7.708
+    },
+    "crisis_vol_jump_crash": {
+      "mean_raw_mdd_pct": -4.639,
+      "mean_shield_mdd_pct": -2.21,
+      "mean_raw_exk4h": 14.12,
+      "mean_shield_exk4h": 11.93
+    }
+  },
+  "colab_runner_smoke_verified": {
+    "end_to_end_tiny_u8_smoke": "PASS",
+    "fixed_bugs_before_colab_launch": [
+      "Exact canonical keys from eval_crypto_weight_matrix (cost1.sharpe_4h, cost2.sharpe_4h, cost1.mdd_pct, cost1.calmar, subperiods_6.26JulAug)",
+      "Direct return-series subperiod slicing (zero IndexError on short/choppy-bear windows)",
+      "Adaptive CSCV block guard (10 blocks / 252 splits on real u16/u44 bundles; 4 blocks on short synthetic smoke)"
+    ]
+  },
+  "colab_handoff": {
+    "spec_path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/colab_bench_spec.json",
+    "spec_version": "v18_round3_crowddef_effn",
+    "owner_runner": "Opt-16",
+    "universes": [
+      "u16",
+      "u44"
+    ],
+    "n_candidates": 12,
+    "n_plateau_grid_points": 10,
+    "n_stress_audit_candidates": 5
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "round": 6,
+  "sprint": "30-Minute Continuous Optimization Sprint (Cloud Rule V4 Enforced)",
+  "status": "COMPLETED_ALL_GATES_PASSED",
+  "governance_compliance": {
+    "cloud_rule_v4_zero_heavy_mac_compute": true,
+    "live_v17_modules_untouched_frozen": [
+      "v17_reward_loss.py",
+      "v17_shac_adapter.py",
+      "v17_val_gating.py"
+    ],
+    "pytest_v18_lightweight": "13/13 PASSED in 2.17s (36/36 combined V17+V18)",
+    "hygiene_forbidden_token_hits": 0
+  },
+  "core_upgrades_round6": [
+    "Smooth Concave Carry-Bubble Cap (`fund_pos_cap_z=0.25` in `v18_reward_experimental.py`): saturates extreme bull-market positive funding receipts (>0.08%/8h) via `f_cap * tanh(pos_fund / f_cap)` (>6x gradient suppression on extreme funding bubbles so crowded carry cannot drown price-timing alpha before squeezes!), while keeping normal funding >99.5% linear, negative funding outflows 100.00% linear 1.0x, and 0.00e+00 FP32 sign-even!",
+    "Exact Rebalance-Cadence Invariance (`rebalance_bars` scaling in `to_quad_pen`): scales `to_quad_scale_eff = to_quad_scale * (reb / reb_ref)` and multiplies per-step `to_quad_pen` by `reb / reb_ref`, cutting 4.5x cadence drift across `reb in {4, 6, 9, 12, 18}` down to `< 5%` (`< 1.05x`) while tightening anti-whipsaw protection on high-churn 1h `H1_Fam2` (`reb=4`, previously 143x TO!) and removing false over-penalization on slow `Fam3` (`reb=9`) / 72h (`reb=18`)!",
+    "Complete `Opt-16` Colab Evaluation & Registry Hooks (`v18_colab_eval_hooks.py`): 1-call `build_v18_benchmark_variant`, sign-even OOS `compute_oos_static_bias_diagnostics`, and automated `verify_v18_acceptance_gates` matching `colab_bench_spec.json`.",
+    "Extreme Edge-Case Stress Proofs: verified ZERO NaN/Inf in values AND gradients + 0.00e+00 FP32 sign-even under simultaneous `+-95%` flash crash, `80%` dead coins (`N=10, 2 alive`), all-zero weights (zero gross), and `H=54` ultra-slow horizon!"
+  ],
+  "deliverables_round6": [
+    "v18_reward_experimental.py",
+    "v18_colab_eval_hooks.py",
+    "test_v18_reward_experimental.py",
+    "colab_bench_spec.json",
+    "ROUND_6_REPORT.json",
+    "ROUND_6_SUMMARY.md"
+  ],
+  "next_round7_targets": [
+    "Design V18 Differentiable Risk-Adjusted Regime/Drawdown-Recovery Symmetry & Smooth Downside-Sortino Rollout Shaping (comparing pure additive step utility vs smooth trajectory Sortino/Calmar ratio coupling on synthetic crash+recovery paths, verifying exact Bellman step-credit allocation & 0.00e+00 FP32 sign-even!).",
+    "Write complete `V18_AND_MODEB_V2_BLUEPRINT.md` consolidating ALL Opt-05 V18 + Mode B v2 + Opt-16 Colab hooks into a single production handoff guide."
+  ]
+}

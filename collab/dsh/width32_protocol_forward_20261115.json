@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "plan_id": "width32_forward_20261115",
+  "registered_at_local": "2026-11-15T00:35:00+08:00",
+  "registered_before_results": true,
+  "status": "registered_not_executed",
+  "authority": "adopted from Antigravity review 3938c2b1-b983-4231-bd2f-5b53995c1cdc (response sha256 e9730e084604b5991d3ff7fdd1bcfa4e5c9e4bb1b5117d82b3cdd30a7c2a6fb3), section C",
+  "purpose": "One-shot, zero-tuning forward evaluation of the frozen width32 candidate on data no prior study has used. This is the only new use of the 2026-09-01..2026-11-14 window permitted by the adopted plan.",
+  "dependency": {
+    "gate": "roles/tft_width32_20261114 formal phase must be complete (18/18 jobs) under its own unchanged protocol; do not read or summarize width32 results before this file's sha256 is recorded",
+    "existing_forward_results": "roles/forward_oos_20261114/summary.csv (baseline_16w -2.696, iter7_vhl15 -2.053, iter8_multiscale -1.973 at 1x) are known; they are the comparison set"
+  },
+  "model": {
+    "arm": "tft_rank_cost_state width32 (d_model=32, 183009 parameters, heads=4, dropout=0.2)",
+    "checkpoints": "roles/tft_width32_20261114/runs/formal_01/jobs/tft_rank_cost_state/2026-07-01/seed_{0,1,2}/state_dict.pt (frozen, CPU inference only, no retraining)",
+    "scores": "sum of the seven daily prediction paths, per-seed cross-sectional z-score, then equal-weight ensemble (identical to the width32 protocol's training.scores rule; gamma=1.0, no horizon decay)",
+    "post_processing": "baseline_16w equivalent: neural_fraction=1.0, no factor sleeve, cov_halflife=null, cov_shrink=0, vol_halflife=null, band=0.005, no score EMA"
+  },
+  "window": {
+    "start": "2026-09-01T00:00:00Z",
+    "end": "2026-11-14T00:00:00Z",
+    "decision_bars": "daily 00:00Z, execution at next 4h open (frozen engine convention)",
+    "expected_decision_days": 74,
+    "power_note": "annualized-Sharpe standard error ~2.2; this cannot confirm Sharpe 2.2 and cannot alone prove failure"
+  },
+  "metrics": ["annualized Sharpe (canonical equity_stats)", "total return", "annualized return/vol", "max drawdown", "turnover", "mean_gross", "max_abs_net", "costs 1x and 2x"],
+  "gates": {
+    "A_features": "extended features must equal the frozen cache on all overlapping rows exactly (already demonstrated for width16; rerun for the width32 pipeline and record the receipt)",
+    "B_scores": "the 2026-07-01 width32 checkpoints must reproduce their frozen scores.npy on the 62 in-design prediction rows with max abs error <= 1e-6",
+    "C_integrity": "data/ hashes unchanged; no network during inference/replay; no new training jobs; only state_dict inference"
+  },
+  "acceptance": {
+    "a_audit_gates": "the P0 audit-gate fixes are in place and their tests pass (receipts missing/error >1e-6/checkpoint hash mismatch must fail, not pass)",
+    "b_main_window": "on 2024-01-01..2026-09-01, width32 cross-seed mean net return is not below the width16 baseline, and the risk-adjusted result does not deteriorate after removing the single largest daily contribution",
+    "c_forward": "rank IC over the 74 days > 0, and net Sharpe better than the worst frozen comparator (-2.696) with no pipeline failure"
+  },
+  "failure": "If width32 does not beat the baseline on the main window, or forward IC <= 0 / quintile spread stays inverted, record the conclusion 'scaling width does not rescue the decaying cross-sectional signal' and seal the current architecture iteration; no further variants on 2024-2026.",
+  "reporting": {
+    "must_report_regardless": true,
+    "no_selective_reporting": "the result is appended to roles/forward_oos_20261114/summary.csv alongside the three existing rows whether favorable or not",
+    "label": "candidate-only; never presented as out-of-sample proof of a 2.2 target"
+  },
+  "safety": {
+    "no_parameter_changes": true,
+    "no_retraining": true,
+    "no_live_orders": true,
+    "does_not_touch": ["data/", "PID 5881 and the running width32 process", "roles/sharpe22_collaboration_20261114/", "roles/strategy_optimization_20261114/"]
+  }
+}

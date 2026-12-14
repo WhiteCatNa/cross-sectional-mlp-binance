@@ -1,0 +1,35 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 12,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v18_domain_generalization.py",
+    "colab_run_opt04_benchmarks.py",
+    "HANDOFF_V18_OPT04.md",
+    "colab_bench_spec.json",
+    "test_v18_and_r9_tiny.py",
+    "ROUND_12_SUMMARY.md"
+  ],
+  "new_capabilities": {
+    "FundingAndBasisDomainShiftGuard": "Per-episode coherent positive scaling (0.65..1.50) of raw Carry/Basis odd channels (20..23,27,28) + funding_t + f_abs (ch10) while keeping cross-sectional Carry ranks (24,25,29,42,43,45) 100% untouched; 0.00e+00 FP32 sign-odd/even & bit-exact kept identity.",
+    "colab_run_opt04_benchmarks.py": "One-command Colab L4/T4 CLI runner for Opt-16 with hard Cloud Rule V4 CPU guard + --synthetic-smoke (T=48, N=8, <1s).",
+    "HANDOFF_V18_OPT04.md": "Complete drop-in integration spec for V17.1 post-train DG-ValGate/ModelSoup + full V18 4-pillar DomainGen engine + Opt-16 Colab commands."
+  },
+  "verification": {
+    "py_compile": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 7,
+      "failed": 0,
+      "duration_sec": 1.84,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    }
+  }
+}

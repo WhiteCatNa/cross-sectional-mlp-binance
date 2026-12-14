@@ -1,0 +1,44 @@
+{
+  "agent": "Opt-16 (Colab Cloud Benchmark & Regression Harness Architect)",
+  "round": 1,
+  "status": "PREFLIGHT_VERIFIED_READY_FOR_COLAB_CPU",
+  "cloud_rule_v4_compliant": true,
+  "zero_forbidden_refs_audit": "ZERO_FORBIDDEN_REFS_OK",
+  "artifacts_created": [
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent16_colab_cpu_bench_runner/__init__.py",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent16_colab_cpu_bench_runner/colab_optlab_verify_launcher.py",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent16_colab_cpu_bench_runner/remote_optlab_suite.py",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent16_colab_cpu_bench_runner/test_launcher_preflight.py"
+  ],
+  "preflight_summary": {
+    "sentinel": "CLEAN_IMPORT_CLOSURE_OK",
+    "compiled_targets": [
+      "colab_optlab_verify_launcher.py",
+      "remote_optlab_suite.py",
+      "remote_bootstrap_include_data_False.py",
+      "remote_bootstrap_include_data_True.py"
+    ],
+    "code_tar_size_mb": 2.28,
+    "code_tar_py_count": 396,
+    "code_tar_spec_count": 16,
+    "code_tar_npz_count": 0,
+    "isolated_tmp_py_compiled": 214,
+    "discovered_agents": 18,
+    "discovered_specs": 16,
+    "discovered_test_files": 53,
+    "include_data_plan_members": 598,
+    "allowed_bundles": [
+      "u16_4h",
+      "u60_4h",
+      "u16_1h"
+    ],
+    "pytest_preflight_passed": 9,
+    "pytest_preflight_failed": 0
+  },
+  "coordinator_launch_commands": {
+    "preflight_only": "cd /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114 && PYTHONPATH=. /Users/jiangzhiwei/.venvs/rl-crypto/bin/python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent16_colab_cpu_bench_runner.colab_optlab_verify_launcher --preflight-only",
+    "full_standard_cpu_first_run": "cd /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114 && PYTHONPATH=. /Users/jiangzhiwei/.venvs/rl-crypto/bin/python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent16_colab_cpu_bench_runner.colab_optlab_verify_launcher --session quant-opt-cpu --runtime cpu --no-high-mem --chunk-mb 3 --bundles u16_4h,u60_4h,u16_1h",
+    "fast_reuse_session_code_only": "cd /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114 && PYTHONPATH=. /Users/jiangzhiwei/.venvs/rl-crypto/bin/python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent16_colab_cpu_bench_runner.colab_optlab_verify_launcher --session quant-opt-cpu --reuse-session --chunk-mb 3",
+    "keep_warm_for_iterations": "cd /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114 && PYTHONPATH=. /Users/jiangzhiwei/.venvs/rl-crypto/bin/python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent16_colab_cpu_bench_runner.colab_optlab_verify_launcher --session quant-opt-cpu --runtime cpu --no-high-mem --chunk-mb 3 --bundles u16_4h,u60_4h,u16_1h --keep-session"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "recorded_at": "2026-11-15T10:56:26.896545+08:00",
+  "status": "completed_comparison_not_promoted",
+  "goal_achieved": false,
+  "formal_jobs": 18,
+  "main_replays": 8,
+  "extension_replays": 2,
+  "final_review": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_forward_20261115_01/FINAL_REVIEW.json",
+  "final_review_sha256": "f41c2c637d24a3ae732876ff0c0d21c09bb48b4ffd928122b8c66220fd823306",
+  "comparison": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_forward_20261115_01/comparison.csv",
+  "comparison_sha256": "5a9ee49f3f7237b6917fccf101c4045a5f610d633ae2131df02b122c14ab8910",
+  "normal_cost_main": {
+    "baseline_return": 0.2605298114050718,
+    "candidate_return": 0.2127805512387011,
+    "baseline_sharpe": 1.6734357050155604,
+    "candidate_sharpe": 1.3584843802804438
+  },
+  "normal_cost_extension": {
+    "baseline_return": -0.025897374937096762,
+    "candidate_return": -0.018169550337064688
+  },
+  "antigravity_review": {
+    "recorded_at": "2026-11-15T10:56:26.896545+08:00",
+    "status": "ERROR",
+    "conversation_id": "2fefeea6-1508-40f2-bbcd-d7f5a500db36",
+    "response_sha256": "39ae658aa32b34f25ad5c34155d640ca226a691d2f41151bc00632a650fd5bd6",
+    "request_sha256": "4729095adde65013468f879767c89681f78d43ddf5c8d379438461bc62861f74",
+    "error": "Your AI credits balance is too low to continue.",
+    "substantive_review_received": false,
+    "no_automatic_quota_retry": true
+  },
+  "preserve_baseline_and_candidate": true,
+  "new_parameter_variants_started": 0
+}

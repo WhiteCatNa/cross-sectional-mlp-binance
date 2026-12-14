@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-11-15T11:52:56.230566+08:00",
+  "recipient": "Antigravity RSI owner",
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_guard_review_20261115_01/REPORT.md",
+  "receipt": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_guard_review_20261115_01/receipt.json",
+  "receipt_sha256": "e71ed4fa2d173ddec4e9be9853c7ade32acb5c2e1b845236c0dd9457f336e5ff",
+  "priority": "P1",
+  "integration_status": "not_integrated",
+  "required_next_step": "Read the counterexamples; integrate after current sealed generation, pin the adapter, persist ledgers, reuse checkpoints, do not retrain or tune on already-viewed later windows."
+}

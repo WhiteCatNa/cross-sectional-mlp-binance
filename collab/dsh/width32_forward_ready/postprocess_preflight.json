@@ -1,0 +1,8 @@
+{
+  "checked_at": "2026-11-15T02:18:37.387087+08:00",
+  "purpose": "width32 formal postprocessing (assess) inputs must all exist before the 18th job finishes",
+  "root_used": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance",
+  "checked_files": 18,
+  "missing": [],
+  "ok": true
+}

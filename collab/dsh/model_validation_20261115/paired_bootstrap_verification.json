@@ -1,0 +1,98 @@
+{
+  "verified_at": "2026-11-15T01:59:22.497887+08:00",
+  "method": "independent circular block bootstrap on saved 1x ledgers; 5000 reps, seed 20261112, blocks 14/28 days",
+  "matches_reported": true,
+  "table": {
+    "iter7_vhl15": {
+      "block_14": {
+        "reported_mean": 0.758,
+        "mine_mean": 0.758,
+        "reported_ci": [
+          0.24,
+          1.3
+        ],
+        "mine_ci": [
+          0.246,
+          1.31
+        ],
+        "mean_abs_diff": 0.0,
+        "ci_excludes_zero_both": true
+      },
+      "block_28": {
+        "reported_mean": 0.754,
+        "mine_mean": 0.754,
+        "reported_ci": [
+          0.206,
+          1.298
+        ],
+        "mine_ci": [
+          0.191,
+          1.301
+        ],
+        "mean_abs_diff": 0.0,
+        "ci_excludes_zero_both": true
+      }
+    },
+    "iter8_multiscale": {
+      "block_14": {
+        "reported_mean": 0.817,
+        "mine_mean": 0.818,
+        "reported_ci": [
+          0.281,
+          1.39
+        ],
+        "mine_ci": [
+          0.282,
+          1.394
+        ],
+        "mean_abs_diff": 0.001,
+        "ci_excludes_zero_both": true
+      },
+      "block_28": {
+        "reported_mean": 0.809,
+        "mine_mean": 0.809,
+        "reported_ci": [
+          0.236,
+          1.389
+        ],
+        "mine_ci": [
+          0.237,
+          1.389
+        ],
+        "mean_abs_diff": 0.0,
+        "ci_excludes_zero_both": true
+      }
+    },
+    "opt_frozen_risk_control": {
+      "block_14": {
+        "reported_mean": 0.494,
+        "mine_mean": 0.495,
+        "reported_ci": [
+          -0.03,
+          1.05
+        ],
+        "mine_ci": [
+          -0.03,
+          1.069
+        ],
+        "mean_abs_diff": 0.001,
+        "ci_excludes_zero_both": false
+      },
+      "block_28": {
+        "reported_mean": 0.491,
+        "mine_mean": 0.491,
+        "reported_ci": [
+          -0.06,
+          1.037
+        ],
+        "mine_ci": [
+          -0.056,
+          1.041
+        ],
+        "mean_abs_diff": 0.0,
+        "ci_excludes_zero_both": false
+      }
+    }
+  },
+  "caveat": "CI excludes 0 only conditional on the selected 2024-2026 paths; it does not remove selection bias and is not out-of-sample evidence"
+}

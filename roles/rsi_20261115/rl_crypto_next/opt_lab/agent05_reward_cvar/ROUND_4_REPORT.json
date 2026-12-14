@@ -1,0 +1,85 @@
+{
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "round": 4,
+  "status": "COMPLETED_V17_API_FROZEN_AND_V18_VERIFIED",
+  "live_v17_api_freeze_compliance": {
+    "v17_reward_loss_modified": false,
+    "v17_shac_adapter_modified": false,
+    "v17_gpu_reward_tests_status": "8/8 V17 reward/invariance/smoke/launcher tests PASSED (only unrelated failure in test_v17_gpu.py:146 is agent04 ema_start_frac 0.65 vs 0.55)",
+    "agent05_pytest_passed": "27/27 (23 V17 + 4 V18)",
+    "hygiene_forbidden_token_hits": 0
+  },
+  "mission_4a_live_v17_production_stack_audit": {
+    "speedup_vs_v15_step_loop": {
+      "v15_step_loop_ms": 131.29,
+      "v17p5_vectorized_3cost_ms": 33.31,
+      "speedup_factor": 3.94
+    },
+    "antithetic_batch_dro_pair_diff": 0.0,
+    "live_v17_4h_fam1_d48_h24": {
+      "post_train_exact_fp32_zero": true,
+      "actor_loss_start_end": [2.557, 1.473],
+      "critic_loss_start_end": [4.517, 2.640],
+      "ann_to_est_start_end": [22.4, 10.5],
+      "critic_q_crossing_rate": 0.3472
+    },
+    "live_v17_4h_fam4_d32_h36": {
+      "post_train_exact_fp32_zero": true,
+      "critic_loss_start_end": [3.585, 3.350],
+      "ann_to_est_start_end": [18.7, 11.5],
+      "critic_q_crossing_rate": 0.4444
+    },
+    "live_1h_modeb_v2_streamnorm1h": {
+      "post_train_exact_fp32_zero": true,
+      "critic_loss_start_end": [2.248, 2.057],
+      "ann_to_est_start_end": [101.7, 53.6]
+    },
+    "scaling_discoveries_for_v18": {
+      "to_quad_v17_N12_N16_N36": [0.449, 0.397, 0.272],
+      "to_quad_v18_N12_N16_N36": [0.389, 0.397, 0.408],
+      "conc_hhi_v17_N12_N16_N36": [0.049, 0.032, 0.010],
+      "conc_hhi_v18_N12_N16_N36": [0.037, 0.032, 0.022],
+      "maxdd_ulcer_v17_H24_to_H36": {"maxdd": [0.049, 0.099], "ulcer": [0.036, 0.068]},
+      "maxdd_ulcer_v18_H24_to_H36": {"maxdd": [0.049, 0.064], "ulcer": [0.036, 0.045]}
+    }
+  },
+  "mission_4b_3seed_6fold_full_proj_4h": {
+    "V15_FullProj_3S": {
+      "pos": "6/6, 6/6", "sr_1x": 1.31, "sr_2x": 1.05, "sr_3x": 0.78, "be_mult": 6.0,
+      "ann_ret_pct": 9.7, "raw_mdd_pct": -3.80, "vm_mdd_pct": -3.80,
+      "vm_calmar": 2.96, "vm_ulcer_pct": 1.77, "ann_to_x": 44.4, "ex_kurt": 18.4, "left_m4": 6.0
+    },
+    "V17p5_FullProj_3S": {
+      "pos": "5/6, 5/6", "sr_1x": 1.57, "sr_2x": 1.42, "sr_3x": 1.27, "be_mult": 11.1,
+      "ann_ret_pct": 14.4, "raw_mdd_pct": -4.19, "vm_mdd_pct": -3.99,
+      "vm_calmar": 3.49, "vm_ulcer_pct": 1.76, "ann_to_x": 28.0, "ex_kurt": 17.4, "left_m4": 5.4,
+      "fold_2024_07_cured": "jumped from -0.06 (1S) -> +1.05/+0.92 (3S)",
+      "fold_2026_07_julaug": "+2.93/+2.77 vs V15 +0.61/+0.35, vmMDD -2.86% vs -4.67%",
+      "single_soft_fold": "2026-01-01 dipped -0.14 with TO=19.8x (over-tight to_budget_ann=28.0 diagnosed & cured in V18 SoftTO!)"
+    }
+  },
+  "mission_4c_v18_experimental_4h_results": {
+    "V18_4h_Default": {
+      "lin3": {"sr_1x": 1.59, "sr_2x": 1.43, "be": 11.2, "vm_mdd": -7.29, "to": 48.0, "exk": 12.2},
+      "nl6": {"pos": "6/6, 5/6", "sr_1x": 1.78, "sr_2x": 1.60, "sr_3x": 1.42, "be": 10.7, "vm_mdd": -4.75, "vm_calmar": 3.65, "to": 37.8, "exk": 10.4, "l4": 4.3}
+    },
+    "V18_4h_HighBE": {
+      "lin3": {"sr_1x": 1.63, "sr_2x": 1.48, "be": 11.9, "vm_mdd": -7.16, "to": 46.2, "exk": 11.9},
+      "nl6": {"pos": "6/6, 6/6", "sr_1x": 1.57, "sr_2x": 1.40, "sr_3x": 1.23, "be": 10.1, "vm_mdd": -4.96, "vm_calmar": 3.16, "to": 37.7, "exk": 14.0, "l4": 4.5}
+    },
+    "V18_4h_SoftTO": {
+      "lin3": {"sr_1x": 1.55, "sr_2x": 1.38, "be": 10.1, "vm_mdd": -7.36, "to": 51.8, "exk": 13.0},
+      "nl6": {"pos": "6/6, 6/6", "sr_1x": 1.88, "sr_2x": 1.69, "sr_3x": 1.50, "be": 11.1, "vm_mdd": -4.16, "vm_calmar": 4.46, "to": 41.1, "exk": 19.8, "l4": 4.0}
+    }
+  },
+  "deliverables": [
+    "audit_r4_live_v17_stack.py",
+    "audit_r4_live_v17_stack.json",
+    "benchmark_r4_multiseed_6fold.py",
+    "benchmark_r4_multiseed_6fold.json",
+    "v18_reward_experimental.py",
+    "test_v18_reward_experimental.py",
+    "ROUND_4_REPORT.json",
+    "ROUND_4_SUMMARY.md"
+  ]
+}

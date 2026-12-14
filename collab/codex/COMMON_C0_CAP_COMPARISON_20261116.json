@@ -1,0 +1,21 @@
+{
+  "recorded_at": "2026-11-16T11:30:30.712314+08:00",
+  "status": "passed_historical_comparison_delivered",
+  "evidence_level": "historical_descriptive",
+  "verification_counts": {
+    "execution_registration.json": 299,
+    "BIND_COMPLETE.json": 3,
+    "SMOKE_COMPLETE.json": 27,
+    "COMPLETE.json": 105,
+    "sources": 20,
+    "outputs": 4
+  },
+  "formal_cases": 8,
+  "smoke_cases": 2,
+  "new_training": 0,
+  "new_neural_inference": 0,
+  "goal_achieved": false,
+  "source_report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_cap_20261116_01/FINAL_REVIEW.json",
+  "source_report_sha256": "b1e15c0296a94b3665a3fb109ee70cd782fa69f50e40d7a7cc0143a856a72b02",
+  "antigravity_record_sha256": "9aad8714fe1181ee387894bc97e46c177933ee1eb92f463644e0df2a0c2eaaa7"
+}

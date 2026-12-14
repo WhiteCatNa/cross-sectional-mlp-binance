@@ -1,0 +1,29 @@
+{
+ "note": "forward window; daily strategy returns vs majors-minus-alts spread",
+ "rows": {
+  "baseline_16w": {
+   "days": 73,
+   "beta": 0.086,
+   "corr": 0.455,
+   "style_cum_pct": -11.06,
+   "strat_cum_pct": -2.29,
+   "style_contribution_pct": -0.95
+  },
+  "iter7_vhl15": {
+   "days": 73,
+   "beta": 0.09,
+   "corr": 0.435,
+   "style_cum_pct": -11.06,
+   "strat_cum_pct": -1.99,
+   "style_contribution_pct": -1.0
+  },
+  "iter8_multiscale": {
+   "days": 73,
+   "beta": 0.093,
+   "corr": 0.456,
+   "style_cum_pct": -11.06,
+   "strat_cum_pct": -1.91,
+   "style_contribution_pct": -1.03
+  }
+ }
+}

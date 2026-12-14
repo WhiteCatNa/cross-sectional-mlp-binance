@@ -1,0 +1,40 @@
+{
+  "checked_at": "2026-11-15T02:30:20.258662+08:00",
+  "purpose": "verify the width32 candidate trainer differs from the frozen trainer by exactly the width change",
+  "frozen_file": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/tft_ablation_models.py",
+  "frozen_bytes": 10064,
+  "candidate_file": "roles/tft_width32_20261114/candidate_models.py",
+  "candidate_bytes": 10069,
+  "differing_lines": [
+    {
+      "line": 146,
+      "frozen": "model = seq_models.build('tft', F.shape[2], mask.shape[1]).to(device)",
+      "candidate": "model = seq_models.TFT(F.shape[2], d=32, n_nodes=mask.shape[1]).to(device)"
+    }
+  ],
+  "single_line_width_only": true,
+  "worktree_tft_ablation_models_bytes": 15005,
+  "note": "width32 run.py loads FROZEN/scripts/run_tft_ablation.py and FROZEN/tft_ablation_models.py; the worktree copy (15,005 B) is not used by this matrix",
+  "forward_eval_params_check": {
+    "checked_at": "2026-11-15T02:43:16.273776+08:00",
+    "script_spec": {
+      "neural_weights": {
+        "tft": 1.0
+      },
+      "factor_key": null,
+      "neural_fraction": 1.0
+    },
+    "script_band": 0.005,
+    "replay_defaults_for_unset_knobs": {
+      "cov_halflife": null,
+      "cov_shrink": 0.0,
+      "diag_shrink": 0.0,
+      "vol_halflife": null,
+      "smooth": 0.3,
+      "band": 0.005,
+      "score_ema_alphas": null
+    },
+    "matches_protocol": true,
+    "note": "forward_eval leaves every risk/EMA knob at its replay default, matching the baseline_16w post-processing in the sealed protocol"
+  }
+}

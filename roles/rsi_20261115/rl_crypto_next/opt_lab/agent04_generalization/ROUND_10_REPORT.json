@@ -1,0 +1,43 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 10,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v17_r9_post_train_dg.py",
+    "v18_domain_generalization.py",
+    "test_v18_and_r9_tiny.py",
+    "colab_bench_spec.json",
+    "ROUND_10_SUMMARY.md"
+  ],
+  "verification": {
+    "py_compile": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 4,
+      "failed": 0,
+      "duration_sec": 3.51,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    },
+    "invariants_proven": {
+      "dg_valgate_v2_sign_even_err": "<1e-12",
+      "dg_valgate_v2_coin_perm_err": "<1e-12",
+      "dg_valgate_v2_future_causality_err": 0.0,
+      "batched_rank_vs_seq_fp32_err": 0.0,
+      "missing_oi_v2_kept_identity_fp32_err": 0.0,
+      "missing_oi_v2_sign_and_perm_fp32_err": 0.0,
+      "momentum_regime_inv_sign_even_fp32_err": 0.0
+    }
+  },
+  "colab_bench_spec_ids": [
+    "OPT04_COLAB_B1_DG_VALGATE_V16_V17",
+    "OPT04_COLAB_B2_U45_TO_U15_TRANSFER_ALL6FOLDS",
+    "OPT04_COLAB_B3_BATCHED_RANK_GPU_SPEEDUP"
+  ]
+}

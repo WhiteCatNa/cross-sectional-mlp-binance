@@ -1,0 +1,26 @@
+{
+  "recorded_at": "2026-11-17T21:55:15.831110+08:00",
+  "status": "completed_fixed_rule_rsi_cycle",
+  "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_fixed_loop_20261117_01",
+  "delivery_sha256": "cdb0fe84e0019714b116004a7192da4e47533d53058b384b9a28a61d981a21dd",
+  "delivery_files": 229,
+  "verification_sha256": "6757674c8e090fcf3c30d4ed9dc513b4efdbf834f6337027f0dc87b2564b60e4",
+  "protocol_sha256": "3eac64fc87a3fba7a6aa09bf58fba3f51e7263f05267b1d8488d1ad5a2a7c171",
+  "input_pins": 134,
+  "case_counts": {
+    "smoke": 3,
+    "development": 6,
+    "validation": 4,
+    "report": 4
+  },
+  "max_cash_reconstruction_error": 2.7466739993542433e-10,
+  "max_covariance_risk_error": 2.42861286636753e-16,
+  "development_selected": "gen6_exec",
+  "research_validation_passed": false,
+  "retained_research_baseline": "baseline16",
+  "production_promotion": false,
+  "training_jobs": 0,
+  "new_model_inference_calls": 0,
+  "new_network_calls": 0,
+  "live_orders": 0
+}

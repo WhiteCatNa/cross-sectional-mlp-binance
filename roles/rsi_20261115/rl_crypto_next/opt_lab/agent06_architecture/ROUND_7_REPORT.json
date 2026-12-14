@@ -1,0 +1,389 @@
+{
+  "round": 7,
+  "agent": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "pytest_count": 45,
+  "round7_upgrades": [
+    "Learnable bounded sign-even LayerScale / ReZero residual gates (alpha_attn_init=0.12, alpha_temp_odd/even_init=0.18, bounded in (0, 0.75) via sigmoid, +3 params) in BOTH EquivariantV17Actor (4h) and EquivariantV17Actor1H (1h)",
+    "Clean sub_p (4x LR) LayerScale routing & inertial_head even_p (2.5x LR) parity between 4h & 1h actors + dead helper removal in v17_1h_adapter.py"
+  ],
+  "preset_calibration_r7": {
+    "V17_Full_d48": {
+      "actor_params": 26868,
+      "critic_params": 13178,
+      "total_params": 40046,
+      "init_mu_rms": 0.0725,
+      "init_conv_gate": 0.732,
+      "init_alpha_attn": 0.12,
+      "init_alpha_temp_odd": 0.18,
+      "init_alpha_temp_even": 0.18
+    },
+    "V17_Compact_d32": {
+      "actor_params": 15180,
+      "critic_params": 7026,
+      "total_params": 22206,
+      "init_mu_rms": 0.1031,
+      "init_conv_gate": 0.8149,
+      "init_alpha_attn": 0.12,
+      "init_alpha_temp_odd": 0.18,
+      "init_alpha_temp_even": 0.18
+    },
+    "V17_Snap_PairInert_d48": {
+      "actor_params": 22474,
+      "critic_params": 13178,
+      "total_params": 35652,
+      "init_mu_rms": 0.0934,
+      "init_conv_gate": 0.7907,
+      "init_alpha_attn": 0.12,
+      "init_alpha_temp_odd": 0.0,
+      "init_alpha_temp_even": 0.0
+    },
+    "V17_BasisOnly_Compact_d32": {
+      "actor_params": 14924,
+      "critic_params": 7026,
+      "total_params": 21950,
+      "init_mu_rms": 0.1396,
+      "init_conv_gate": 0.888,
+      "init_alpha_attn": 0.12,
+      "init_alpha_temp_odd": 0.18,
+      "init_alpha_temp_even": 0.18
+    },
+    "V17_PriceBasis_d48": {
+      "actor_params": 26484,
+      "critic_params": 13178,
+      "total_params": 39662,
+      "init_mu_rms": 0.1346,
+      "init_conv_gate": 0.8744,
+      "init_alpha_attn": 0.12,
+      "init_alpha_temp_odd": 0.18,
+      "init_alpha_temp_even": 0.18
+    }
+  },
+  "multiseed_5s_real_2021_2023_ablation_r7": {
+    "V16_Baseline_d64": {
+      "actor_params": 41814,
+      "critic_params": 23178,
+      "total_params": 64992,
+      "elapsed_5seeds_sec": 3.26,
+      "traj_rew_start5": {
+        "mean": -0.1867,
+        "std": 0.232
+      },
+      "traj_rew_end5": {
+        "mean": 0.3499,
+        "std": 0.2888
+      },
+      "traj_rew_gain": {
+        "mean": 0.5366,
+        "std": 0.4466
+      },
+      "critic_loss_end": {
+        "mean": 0.9809,
+        "std": 0.2776
+      },
+      "mean_reb_to": {
+        "mean": 0.1346,
+        "std": 0.0278
+      },
+      "hold_frac": null,
+      "attn_norm_H": null,
+      "mean_per_head_norm_H": null,
+      "alpha_attn_end": null,
+      "alpha_temp_odd_end": null,
+      "alpha_temp_even_end": null,
+      "alpha_traj_steps_0_5_10_19": null,
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Full_d48_FixedScale_R6": {
+      "actor_params": 26865,
+      "critic_params": 13178,
+      "total_params": 40043,
+      "elapsed_5seeds_sec": 3.91,
+      "traj_rew_start5": {
+        "mean": -0.1571,
+        "std": 0.2176
+      },
+      "traj_rew_end5": {
+        "mean": 0.2354,
+        "std": 0.2966
+      },
+      "traj_rew_gain": {
+        "mean": 0.3925,
+        "std": 0.4462
+      },
+      "critic_loss_end": {
+        "mean": 0.8897,
+        "std": 0.2022
+      },
+      "mean_reb_to": {
+        "mean": 0.1318,
+        "std": 0.0191
+      },
+      "hold_frac": {
+        "mean": 0.5417,
+        "std": 0.0836
+      },
+      "attn_norm_H": {
+        "mean": 0.7071,
+        "std": 0.0288
+      },
+      "mean_per_head_norm_H": [
+        0.4428,
+        0.6819,
+        0.7776,
+        0.9261
+      ],
+      "alpha_attn_end": {
+        "mean": 0.45,
+        "std": 0.0
+      },
+      "alpha_temp_odd_end": {
+        "mean": 0.35,
+        "std": 0.0
+      },
+      "alpha_temp_even_end": {
+        "mean": 0.35,
+        "std": 0.0
+      },
+      "alpha_traj_steps_0_5_10_19": {
+        "alpha_attn": [
+          0.45,
+          0.45,
+          0.45,
+          0.45
+        ],
+        "alpha_temp_odd": [
+          0.35,
+          0.35,
+          0.35,
+          0.35
+        ],
+        "alpha_temp_even": [
+          0.35,
+          0.35,
+          0.35,
+          0.35
+        ]
+      },
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Full_d48_LayerScale_R7": {
+      "actor_params": 26868,
+      "critic_params": 13178,
+      "total_params": 40046,
+      "elapsed_5seeds_sec": 3.95,
+      "traj_rew_start5": {
+        "mean": -0.2031,
+        "std": 0.2591
+      },
+      "traj_rew_end5": {
+        "mean": 0.2807,
+        "std": 0.3554
+      },
+      "traj_rew_gain": {
+        "mean": 0.4837,
+        "std": 0.4982
+      },
+      "critic_loss_end": {
+        "mean": 1.1181,
+        "std": 0.3775
+      },
+      "mean_reb_to": {
+        "mean": 0.1288,
+        "std": 0.0058
+      },
+      "hold_frac": {
+        "mean": 0.5771,
+        "std": 0.0803
+      },
+      "attn_norm_H": {
+        "mean": 0.7289,
+        "std": 0.0376
+      },
+      "mean_per_head_norm_H": [
+        0.4834,
+        0.7086,
+        0.7912,
+        0.9324
+      ],
+      "alpha_attn_end": {
+        "mean": 0.1196,
+        "std": 0.0006
+      },
+      "alpha_temp_odd_end": {
+        "mean": 0.1807,
+        "std": 0.0012
+      },
+      "alpha_temp_even_end": {
+        "mean": 0.1802,
+        "std": 0.0009
+      },
+      "alpha_traj_steps_0_5_10_19": {
+        "alpha_attn": [
+          0.12,
+          0.12,
+          0.1197,
+          0.1196
+        ],
+        "alpha_temp_odd": [
+          0.18,
+          0.1802,
+          0.1801,
+          0.1806
+        ],
+        "alpha_temp_even": [
+          0.18,
+          0.1803,
+          0.1802,
+          0.1801
+        ]
+      },
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Compact_d32_LayerScale_R7": {
+      "actor_params": 15180,
+      "critic_params": 7026,
+      "total_params": 22206,
+      "elapsed_5seeds_sec": 3.72,
+      "traj_rew_start5": {
+        "mean": -0.0644,
+        "std": 0.2142
+      },
+      "traj_rew_end5": {
+        "mean": 0.0415,
+        "std": 0.1473
+      },
+      "traj_rew_gain": {
+        "mean": 0.1059,
+        "std": 0.1599
+      },
+      "critic_loss_end": {
+        "mean": 0.8843,
+        "std": 0.337
+      },
+      "mean_reb_to": {
+        "mean": 0.1293,
+        "std": 0.02
+      },
+      "hold_frac": {
+        "mean": 0.5135,
+        "std": 0.0641
+      },
+      "attn_norm_H": {
+        "mean": 0.6984,
+        "std": 0.0361
+      },
+      "mean_per_head_norm_H": [
+        0.3948,
+        0.677,
+        0.8008,
+        0.9211
+      ],
+      "alpha_attn_end": {
+        "mean": 0.12,
+        "std": 0.0005
+      },
+      "alpha_temp_odd_end": {
+        "mean": 0.1792,
+        "std": 0.0017
+      },
+      "alpha_temp_even_end": {
+        "mean": 0.1805,
+        "std": 0.0011
+      },
+      "alpha_traj_steps_0_5_10_19": {
+        "alpha_attn": [
+          0.12,
+          0.12,
+          0.12,
+          0.12
+        ],
+        "alpha_temp_odd": [
+          0.18,
+          0.1797,
+          0.1795,
+          0.1792
+        ],
+        "alpha_temp_even": [
+          0.18,
+          0.1798,
+          0.1799,
+          0.1805
+        ]
+      },
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Snap_PairInert_d48_LayerScale_R7": {
+      "actor_params": 22474,
+      "critic_params": 13178,
+      "total_params": 35652,
+      "elapsed_5seeds_sec": 2.91,
+      "traj_rew_start5": {
+        "mean": -0.293,
+        "std": 0.3006
+      },
+      "traj_rew_end5": {
+        "mean": 0.1392,
+        "std": 0.2421
+      },
+      "traj_rew_gain": {
+        "mean": 0.4322,
+        "std": 0.2053
+      },
+      "critic_loss_end": {
+        "mean": 1.1926,
+        "std": 0.3541
+      },
+      "mean_reb_to": {
+        "mean": 0.123,
+        "std": 0.0246
+      },
+      "hold_frac": {
+        "mean": 0.5167,
+        "std": 0.073
+      },
+      "attn_norm_H": {
+        "mean": 0.724,
+        "std": 0.0481
+      },
+      "mean_per_head_norm_H": [
+        0.423,
+        0.6665,
+        0.8616,
+        0.9449
+      ],
+      "alpha_attn_end": {
+        "mean": 0.1197,
+        "std": 0.0009
+      },
+      "alpha_temp_odd_end": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "alpha_temp_even_end": {
+        "mean": 0.0,
+        "std": 0.0
+      },
+      "alpha_traj_steps_0_5_10_19": {
+        "alpha_attn": [
+          0.12,
+          0.1197,
+          0.1195,
+          0.1197
+        ],
+        "alpha_temp_odd": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "alpha_temp_even": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "post_exact_zero_count": "5/5"
+    }
+  }
+}

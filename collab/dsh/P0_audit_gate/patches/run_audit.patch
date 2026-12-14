@@ -1,0 +1,83 @@
+--- roles/code_audit_20261114/patches/run_audit.py.orig	2026-11-14 22:56:59
++++ roles/sharpe22_collaboration_20261114/candidate_audit_01/run_audit.py	2026-11-15 00:36:58
+@@ -124,6 +124,24 @@
+     return prices, events
+ 
+ 
++def classify_risk(config_id: str, risk: dict, strict_check_passed: bool) -> dict:
++    """Separate cash verification from risk-model verification (audit-gate fix 2026-11-15).
++
++    Only the two C0-sized configs can reproduce their reported ex-ante risk under the original
++    sample-covariance estimator. The structural candidates size with a 15d EWMA inverse-vol model
++    (or its dual-scale variant), so the C0 recomputation is not applicable to them; it must not be
++    reported next to ``status: passed`` as if the risk model had been verified.
++    """
++    if config_id in ('baseline_16w', 'opt_frozen_risk_control'):
++        return {'risk_estimator': 'c0_sample_covariance',
++                'risk_model_reproduced': 'passed' if strict_check_passed else 'failed'}
++    if 'vhl15' in config_id:
++        return {'risk_estimator': 'ewma_invvol_15', 'risk_model_reproduced': 'not_applicable'}
++    if 'multiscale' in config_id:
++        return {'risk_estimator': 'ewma_invvol_multiscale', 'risk_model_reproduced': 'not_applicable'}
++    return {'risk_estimator': 'unknown', 'risk_model_reproduced': 'not_applicable'}
++
++
+ def risk_under_original_c0(decisions, prices, symbols):
+     risks, errors = [], []
+     for row in decisions.itertuples(index=False):
+@@ -176,9 +194,10 @@
+     if identity_error > 1e-6 or r['max_cost_equation_error'] > 1e-7:
+         raise ValueError('cash identity failed')
+     risk = risk_under_original_c0(decisions, prices, symbols)
+-    if cfg in ('baseline_16w', 'opt_frozen_risk_control'):
+-        if risk['days_over_original_5pct_budget'] or risk['max_difference_from_reported_risk'] > 1e-10:
+-            raise ValueError('strict same-risk candidate differs from original C0 risk')
++    strict = cfg in ('baseline_16w', 'opt_frozen_risk_control')
++    if strict and (risk['days_over_original_5pct_budget'] or risk['max_difference_from_reported_risk'] > 1e-10):
++        raise ValueError('strict same-risk candidate differs from original C0 risk')
++    risk_verdict = classify_risk(cfg, risk, strict)
+     dest = out / folder.name
+     dest.mkdir(exist_ok=False)
+     output_pins = {}
+@@ -186,8 +205,14 @@
+         p = dest / f'reconstructed_{key}.csv.gz'
+         r[key].to_csv(p, index=False, compression='gzip')
+         output_pins[p.name] = sha(p)
+-    rec = {'config_id': cfg, 'span': span, 'cost_multiplier': cost, 'status': 'passed',
++    rec = {'config_id': cfg, 'span': span, 'cost_multiplier': cost,
++           'status': 'passed' if risk_verdict['risk_model_reproduced'] != 'failed' else 'failed',
+            'ledger_origin': 'independently reconstructed, not original raw execution logs',
++           'cash_reconstruction': {'status': 'passed', 'max_saved_equity_error': error,
++                                   'max_saved_weight_error': werr,
++                                   'max_cash_identity_error': identity_error,
++                                   'max_cost_equation_error': r['max_cost_equation_error']},
++           **risk_verdict,
+            'bars': len(pos), 'max_saved_equity_error': error, 'max_saved_weight_error': werr,
+            'max_cash_identity_error': identity_error,
+            'max_cost_equation_error': r['max_cost_equation_error'],
+@@ -269,14 +294,23 @@
+         print(f'{len(checks)}/{len(cases)} {folder.name} equity_error={checks[-1]["max_saved_equity_error"]:.3g}', flush=True)
+     labels = maturity_audit(symbols, out) if args.phase == 'formal' else None
+     verify()
+-    report = {'status': 'passed', 'identity': manifest['identity'], 'cases': checks,
++    unverified = sorted({f"{c['config_id']}__{c['span']}__cost{c['cost_multiplier']}"
++                         for c in checks if c['risk_model_reproduced'] != 'passed'})
++    all_cash_ok = all(c['cash_reconstruction']['status'] == 'passed' for c in checks)
++    report = {'status': 'passed' if all_cash_ok and all(c['status'] == 'passed' for c in checks) else 'failed',
++              'identity': manifest['identity'], 'cases': checks,
++              'cases_with_unverified_risk': len(unverified),
++              'unverified_risk_cases': unverified,
++              'risk_verification_scope': 'only c0_sample_covariance cases can reproduce reported ex-ante risk; '
++                                          'ewma_invvol cases are not_applicable, not passed',
+               'label_maturity_excluded_days': labels['excluded_days'] if labels else None,
+               'new_training_jobs': 0, 'new_model_inference': 0, 'new_strategy_replays': 0,
+               'accounting_reconstructions': len(cases), 'real_orders': 0,
+               'frozen_original_unchanged': True,
+               'limits': 'Reconstructed cash validates the saved weights economically; does not prove causal signal inputs or unexposed selection.'}
+     write(out / 'COMPLETE.json', report)
+-    print(json.dumps({'status': 'passed', 'cases': len(cases),
++    print(json.dumps({'status': report['status'], 'cases': len(cases),
++                      'cases_with_unverified_risk': report['cases_with_unverified_risk'],
+                       'max_equity_error': max(x['max_saved_equity_error'] for x in checks),
+                       'maturity_excluded_days': report['label_maturity_excluded_days']}), flush=True)
+ 

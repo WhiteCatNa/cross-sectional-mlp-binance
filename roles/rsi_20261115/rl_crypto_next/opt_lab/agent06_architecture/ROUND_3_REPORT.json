@@ -1,0 +1,91 @@
+{
+  "round": 3,
+  "agent": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "fixes_verified": [
+    "True weight-space differentiable inertial projection (project_weights_v17_torch: zero double-ZCA/inv-vol/EMA)",
+    "Calibrated mu_rms (~0.10-0.13) keeping conv_gate in responsive 0.65..0.90 linear regime",
+    "Zero-copy double-length shadow ring buffer + one-shot preproject_market_panel + exogenous temporal mask",
+    "Verified non-zero finite gradients on inertial_head.gate_net across both weight_space & score_space modes"
+  ],
+  "rollout_5844_bars_benchmark_v3": {
+    "rebalance_steps": 974,
+    "equivalent_4h_bars": 5844,
+    "v16_d64_ms": 599.8,
+    "v17_d48_windowed_ms": 991.3,
+    "v17_d48_zerocopy_double_buf_ms": 965.7,
+    "v17_d48_preprojected_panel_ms": 947.2,
+    "v17_d32_preprojected_panel_ms": 948.3,
+    "preproj_vs_window_speedup_x": 1.05,
+    "preproj_d48_vs_v16_ratio_x": 1.58
+  },
+  "real_2021_2023_u16_25step_shac_dynamics_v3": {
+    "V16_Baseline_d64": {
+      "total_params": 64992,
+      "elapsed_sec_25steps": 0.766,
+      "init_mu_rms": 0.1363,
+      "init_conv_gate": 0.8812,
+      "mean_conv_gate": 0.8632,
+      "traj_rew_start5_mean": 0.0984,
+      "traj_rew_end5_mean": 0.3158,
+      "traj_rew_gain": 0.2173,
+      "critic_loss_start": 1.6759,
+      "critic_loss_end": 0.7555,
+      "mean_rebalance_turnover": 0.0978,
+      "last_inertial_grad_l2": null,
+      "last_inertial_hold_frac": null,
+      "last_attn_norm_H": null,
+      "post_update_exact_fp32_zero": true
+    },
+    "V17_Snap_PairInert_d48_WS": {
+      "total_params": 35311,
+      "elapsed_sec_25steps": 0.747,
+      "init_mu_rms": 0.0473,
+      "init_conv_gate": 0.6477,
+      "mean_conv_gate": 0.7458,
+      "traj_rew_start5_mean": 0.0492,
+      "traj_rew_end5_mean": -0.061,
+      "traj_rew_gain": -0.1102,
+      "critic_loss_start": 0.5567,
+      "critic_loss_end": 0.8513,
+      "mean_rebalance_turnover": 0.1322,
+      "last_inertial_grad_l2": 0.26737,
+      "last_inertial_hold_frac": 0.5469,
+      "last_attn_norm_H": 0.9377,
+      "post_update_exact_fp32_zero": true
+    },
+    "V17_Full_d48_L16_WS": {
+      "total_params": 39703,
+      "elapsed_sec_25steps": 1.052,
+      "init_mu_rms": 0.1107,
+      "init_conv_gate": 0.8314,
+      "mean_conv_gate": 0.8847,
+      "traj_rew_start5_mean": -0.2724,
+      "traj_rew_end5_mean": 0.1967,
+      "traj_rew_gain": 0.4691,
+      "critic_loss_start": 0.999,
+      "critic_loss_end": 0.9166,
+      "mean_rebalance_turnover": 0.1811,
+      "last_inertial_grad_l2": 0.35552,
+      "last_inertial_hold_frac": 0.4648,
+      "last_attn_norm_H": 0.9289,
+      "post_update_exact_fp32_zero": true
+    },
+    "V17_Compact_d32_L16_WS": {
+      "total_params": 21975,
+      "elapsed_sec_25steps": 1.012,
+      "init_mu_rms": 0.0755,
+      "init_conv_gate": 0.743,
+      "mean_conv_gate": 0.7559,
+      "traj_rew_start5_mean": -0.5839,
+      "traj_rew_end5_mean": 0.1184,
+      "traj_rew_gain": 0.7022,
+      "critic_loss_start": 1.1277,
+      "critic_loss_end": 0.614,
+      "mean_rebalance_turnover": 0.1371,
+      "last_inertial_grad_l2": 0.28954,
+      "last_inertial_hold_frac": 0.5352,
+      "last_attn_norm_H": 0.9038,
+      "post_update_exact_fp32_zero": true
+    }
+  }
+}

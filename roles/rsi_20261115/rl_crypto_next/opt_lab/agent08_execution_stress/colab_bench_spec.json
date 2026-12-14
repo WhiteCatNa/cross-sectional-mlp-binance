@@ -1,0 +1,126 @@
+{
+  "schema_version": "opt08_colab_bench_spec_v3",
+  "spec_version": "opt08_colab_bench_spec_v3",
+  "agent": "Opt-08",
+  "author": "安徽铁建工程有限公司 蒋志伟",
+  "owner_dir": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress",
+  "execution_target": "google_colab_cpu",
+  "dispatch_agent": "Opt-16",
+  "cloud_rule_v4_compliant": true,
+  "mac_execution_prohibited": true,
+  "recommended_colab_runtime": {
+    "accelerator": "none",
+    "machine_tier": "cpu_standard",
+    "estimated_wall_sec": 150,
+    "peak_ram_gb": 4.0,
+    "python_version": "3.11",
+    "required_packages": ["numpy", "pandas", "scipy", "torch", "pytest"]
+  },
+  "data_firewall": {
+    "allowed_dataset_scope": "frozen_le_2026_09_01_only",
+    "allowed_bundles": [
+      "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+    ],
+    "optional_bundles_if_present": [
+      "checkpoints/rl_crypto_next/bundles/u44_binance_4h_bundle.npz"
+    ],
+    "quote_vol_fallback_policy": "uses real_binance_4h_csv if data/ is present, else strictly causal sign-EVEN bundle_X_even_qv_rk_qv_z_proxy"
+  },
+  "entrypoint": {
+    "smoke_command_mac_safe": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/run_v18_colab_bench.py --synthetic-smoke",
+    "tiny_unit_tests_mac_safe": "PYTHONPATH=. python3 -m pytest -q roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/test_v18_adaptive_exec.py roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/test_v18_torch_exec_loss.py",
+    "colab_cpu_command": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/run_v18_colab_bench.py --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/colab_bench_spec.json --output roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/V18_COLAB_BENCH_REPORT.json",
+    "expected_outputs": [
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/V18_COLAB_BENCH_REPORT.json"
+    ]
+  },
+  "evaluation_window": {
+    "start": "2024-01-01",
+    "end": "2026-09-01"
+  },
+  "locked_v18_config": {
+    "use_delisting_winddown": true,
+    "delist_collapse_ratio": 0.15,
+    "delist_distress_4h_usd": 250000.0,
+    "delist_med_window_4h": 540,
+    "tau": 0.35,
+    "gamma": 0.85,
+    "firm_ratio": 2.0,
+    "base_scale_u16": 0.02,
+    "vol_band_power": 0.35,
+    "derisk_band_mult": 0.30,
+    "sign_flip_bypass": true,
+    "gross_cut_bypass": 0.90,
+    "soft_part_frac": 0.20,
+    "rel_liq_power": 0.50,
+    "midcap_step_floor_frac": 0.60,
+    "max_part_hard_4h": 1.00,
+    "max_part_hard_1h": 1.00,
+    "use_prefund_deferral": true,
+    "prefund_defer_thresh": 0.20,
+    "use_adaptive_twap": true,
+    "twap_use_notional_weighted_part": true,
+    "twap_part_k2": 0.025,
+    "twap_part_k4": 0.060,
+    "emergency_gross_ratio": 0.90,
+    "max_coin": 0.18,
+    "max_gross": 2.0,
+    "max_net": 0.05
+  },
+  "acceptance_assertions": [
+    "report['version'] == 'v18_adaptive_exec'",
+    "all('sr_1x_4h_equiv' in st['w1_stage4_twap_pov'] and 'vr_4h_over_4x1h' in st['w1_stage4_twap_pov'] for m in report['job1_u16_dual_clock_matrix'].values() if isinstance(m, dict) for cfg in m.values() if isinstance(cfg, dict) and 'stage_attribution' in cfg for st in [cfg['stage_attribution']])",
+    "all(cfg['capacity_split_ac']['aum_curve']['$100M']['max_1h_part_pct'] <= 100.05 for m in report['job1_u16_dual_clock_matrix'].values() if isinstance(m, dict) for k, cfg in m.items() if k.endswith('__aum100M'))",
+    "report['job2_u44_u60_scale_adaptive_audit']['benchmarks']['u44_liq2m_from_u60__v18_adaptive_5M']['sr_1x'] >= report['job2_u44_u60_scale_adaptive_audit']['benchmarks']['u44_liq2m_from_u60__legacy_hardcoded25m']['sr_1x']",
+    "len(report['job3_plateau_and_stress']['u44_3x3_scale_adaptive_plateau']) == 9",
+    "report['job4_live_operational_and_opt10_cert']['opt10_live_callable_cert']['stage4h_odd_diff'] == 0.0 and report['job4_live_operational_and_opt10_cert']['opt10_live_callable_cert']['stage1h_odd_diff'] == 0.0",
+    "report['job4_live_operational_and_opt10_cert']['opt10_live_callable_cert']['stage1h_perm_diff'] == 0.0 and report['job4_live_operational_and_opt10_cert']['opt10_live_callable_cert']['stage4h_prefix_causality_diff'] == 0.0"
+  ],
+  "jobs": {
+    "u16_dual_clock_matrix": {
+      "description": "Apples-to-apples UTC 4h-compounded vs 1h native dual-clock audit separating pure Opt-08 V18 execution from Opt-02 v2.2 risk brake across target AUM tiers.",
+      "target_aum_usd_m": [25, 100],
+      "models": [
+        {
+          "name": "Opt09_R13_V17_PlateauAvg6_Bal8p5",
+          "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_PlateauAvg6_StrictC0_Bal8p5_oos.npz",
+          "target_aum_usd_m": [5, 25, 100]
+        },
+        {
+          "name": "Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown",
+          "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown_C0_oos.npz",
+          "target_aum_usd_m": [5, 25, 100]
+        },
+        {
+          "name": "Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt",
+          "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R2_PreReg40F_EqSeed_StrongDD_Bal_LowKurt_C0_oos.npz"
+        },
+        {
+          "name": "Opt07_R3_PreReg40F_RP50_Bal_LowKurt",
+          "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R3_PreReg40F_RP50_Bal_LowKurt_C0_oos.npz"
+        },
+        {
+          "name": "V16_Hier2L_Balanced_8p5",
+          "rel_path": "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_oos.npz"
+        }
+      ]
+    },
+    "u44_u60_scale_adaptive_audit": {
+      "description": "Cross-universe midcap non-crushing proof: Legacy hardcoded $25M 10% cap vs V18 Scale-Adaptive Relative Liquidity Budget + 16/N_alive deadband scaling across u44 ($2M causal floor + dedicated bundle if present) & full u60.",
+      "target_aum_usd_m": [5, 25, 100],
+      "universes": ["u60_all60", "u44_liq2m_from_u60", "u44_dedicated"],
+      "aum_capacity_grid_usd_m": [1, 5, 10, 25, 50, 100]
+    },
+    "v18_plateau_and_dual_clock_stress": {
+      "description": "3x3 Scale-Adaptive plateau grid on u44 + dual-clock extreme microstructure stress (funding shock, vol-regime spread widening, sub-hour tick latency, 3x crash liquidity drought).",
+      "soft_part_frac_grid": [0.12, 0.20, 0.30],
+      "midcap_step_floor_frac_grid": [0.40, 0.60, 0.80],
+      "stress_model_rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_PlateauAvg6_StrictC0_Bal8p5_oos.npz"
+    },
+    "v18_live_operational_and_opt10_cert": {
+      "description": "Binance VIP0-VIP3 fee ladder + crash API outage blackouts + 85% partial fill & $20 min-notional audit + real-data Opt-10 v2.0 live-callable certification (0.00e+00 odd/perm/causal)."
+    }
+  }
+}

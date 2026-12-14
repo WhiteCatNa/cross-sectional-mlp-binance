@@ -1,0 +1,15 @@
+{
+ "verified_at": "2026-11-15T02:09:07.188841+08:00",
+ "source": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/runs/legacy__cost1__tft_rank_cost_state/equity.csv",
+ "recomputed": {
+  "total_return": 0.2605298114050718,
+  "annual_return": 0.090640475658188,
+  "volatility": 0.05267541377732576,
+  "sharpe_ratio": 1.6734357050155604,
+  "max_drawdown": -0.042721845039688566,
+  "final_equity": 12605.298114050718,
+  "equity_points": 5844.0,
+  "longest_underwater_days": 250.16666666666666,
+  "max_dd_recovered": 1.0
+ }
+}

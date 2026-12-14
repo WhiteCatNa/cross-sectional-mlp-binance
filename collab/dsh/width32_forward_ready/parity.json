@@ -1,0 +1,28 @@
+{
+  "refit": "2024-01-01",
+  "seeds": {
+    "0": {
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "checkpoint_sha256": "2cd60053831f6dfed70178aa6386731fb1bebbd99b274f03a73e27e196956226",
+      "scores_sha256": "e9ed86bd1421a6fe39a7a073ef14723501c9f4b7913b5a8a39a8c19a0a156105"
+    },
+    "1": {
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "checkpoint_sha256": "8f26a59b93298a35a653805160013ce69a0369b68434005395595be47625cd09",
+      "scores_sha256": "5c6d5baaf022493013496aa5329dc256ef2475a135cbaecf080d476ed937cdd3"
+    },
+    "2": {
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "checkpoint_sha256": "412b6369c1f088d9018745bc98cd4c60bc07282f810014fea7e53b4524a26c38",
+      "scores_sha256": "b4e1598e4811cca55b058a29fab90a4bac2d830088a7add86f366c276ab3ce49"
+    }
+  },
+  "max_abs_error": 0.0,
+  "finite_mask_equal": true,
+  "parameter_count": 183009,
+  "device": "cpu",
+  "note": "parity only; no results read"
+}

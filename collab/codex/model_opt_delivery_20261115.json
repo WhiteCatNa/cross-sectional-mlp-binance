@@ -1,0 +1,16 @@
+{
+  "updated_at": "2026-11-15T09:06:00.574603+08:00",
+  "status": "failed_causality_gate",
+  "candidate_acceptance": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_delivery_20261115_01/ACCEPTANCE.json",
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_delivery_20261115_01/REPORT.md",
+  "report_sha256": "60faf3d117a345181e633bbbac1f38b59a49dfbb6b6c43fd743dd1d125ec9210",
+  "isolated_repair": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_delivery_20261115_01/causal_price_market.py",
+  "closed_bar_checks": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_delivery_20261115_01/closed_bar_prefix_verification.json",
+  "existing_jobs": 11,
+  "new_training": 0,
+  "new_replays": 0,
+  "goal_sharpe_22_met": false,
+  "existing_training_process_stopped": true,
+  "existing_jobs_preserved": 12,
+  "stop_addendum": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_delivery_20261115_01/STOP_ADDENDUM.md"
+}

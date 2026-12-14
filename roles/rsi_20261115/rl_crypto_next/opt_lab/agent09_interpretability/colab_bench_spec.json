@@ -1,0 +1,197 @@
+{
+  "spec_version": "v18.6",
+  "owner": "Opt-09",
+  "owner_agent": "Opt-09: Mechanistic Interpretability & Economic-Law Discovery Auditor",
+  "agent": "agent09_interpretability",
+  "executor_agent": "Opt-16 (Colab CPU Runner)",
+  "execution_target": "colab_cpu",
+  "compute_target": "colab_cpu",
+  "cloud_rule_v4_compliant": true,
+  "requires_gpu": false,
+  "estimated_colab_cpu_minutes": 0.5,
+  "module_path": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+  "entrypoint_cmd": "PYTHONPATH=. python3 -W error::RuntimeWarning -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/colab_bench_spec.json --out-dir roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/colab_outputs",
+  "repo_root": ".",
+  "bundle_rel_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+  "u60_transfer_bundle_rel_path": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+  "transfer_horizons_bars": [1, 6, 42],
+  "oos_start": "2024-01-01",
+  "oos_end": "2026-09-01",
+  "pre_oos_seed_audit_hard_cutoff": "2024-01-01",
+  "output_json_name": "COLAB_V18_DIAGNOSTICS_REPORT.json",
+  "output_md_name": "COLAB_V18_DIAGNOSTICS_SUMMARY.md",
+  "benchmarks": [
+    {
+      "id": "opt09_v18_5pillar_factor_crash_and_transfer_audit",
+      "description": "Vectorized O(T) 5-pillar mechanistic audit (Dynamic vs Static Coin Bias, 4-Law Loadings + IdioMom Overload + Drawdown Attribution, FiLM Crash Gating + Causal 4-Law Budget Guard, 8-Gate Scorecard, and Pre-2024 U44->U16 Transfer Stability) across 15 frozen <=2026-09-01 flagships.",
+      "gpu_tier": "cpu",
+      "requires_gpu": false,
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+      "entrypoint": "run_colab_spec",
+      "variants": [
+        {
+          "name": "Pillar1_DynamicVsStatic",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "diagnose_dynamic_vs_static_coin_bias"
+        },
+        {
+          "name": "Pillar2_FourLawCrashRadar",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "diagnose_4law_loadings_and_crash_risk"
+        },
+        {
+          "name": "Pillar3_Pre2024SeedBagging",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "diagnose_seed_selection_vs_bagging"
+        },
+        {
+          "name": "Pillar4_FiLMAndBudgetGuard",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "apply_causal_4law_budget_guard"
+        },
+        {
+          "name": "Pillar5_TransferAndGates",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "evaluate_v18_mechanistic_gates"
+        },
+        {
+          "name": "Pillar6_HorizonDecayAndOI",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "diagnose_horizon_decay_and_oi_fragility"
+        },
+        {
+          "name": "Opt11_Pre2024SeedAdapter",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "audit_v18_trainer_pre2024_val_weights"
+        },
+        {
+          "name": "V18_DeltaComparator",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent09_interpretability.v18_factor_crash_diagnostics",
+          "adapter": "compare_v18_vs_v16_mechanistic_delta"
+        }
+      ]
+    }
+  ],
+  "static_drift_config": {
+    "estimator": "ewma",
+    "ewma_span": 180,
+    "min_obs_for_bias": 30,
+    "static_var_alert_pct": 30.0,
+    "static_pnl_share_alert_pct": 35.0,
+    "single_coin_bias_alert": 0.65,
+    "net_drift_alert_abs": 0.025
+  },
+  "four_law_config": {
+    "rolling_window": 180,
+    "idiomom_share_warn": 0.55,
+    "idiomom_share_critical": 0.65,
+    "rev24h_t_warn": 2.0,
+    "btc_beta_warn": 0.05,
+    "lowvol_beta_warn": 0.08,
+    "crash_tail_quantile": 0.10
+  },
+  "budget_guard_config": {
+    "ewma_span": 36,
+    "min_obs": 6,
+    "max_idiomom_share": 0.55,
+    "max_trim_frac": 0.75,
+    "ridge_reg": 0.0001,
+    "max_coin": 0.18,
+    "max_gross": 2.0,
+    "max_net": 0.05
+  },
+  "pre2024_seed_jobs": [],
+  "candidates": [
+    {
+      "name": "BASE_Hier2L_Bal8p5",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_Hier2L_Unscaled",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_Unscaled_UltraLowMDD_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_PreReg_40F",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V7toV16_PreReg_AllInclusive_40F_GatedInvCorrDD_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_V16_Fam1_Core",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V16_Fam1_GrandApex_StreamNorm_W4Laws_S36_24h_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_V16_Fam2_BasisOnly",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V16_Fam2_GrandApex_u16_BasisOnly_24h_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_V16_Fam3_PriceBasis",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V16_Fam3_GrandApex_u16_PriceBasis_Slow36h_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "BASE_V16_Fam4_BetaNeut",
+      "agent": "V16_Base",
+      "rel_path": "checkpoints/rl_crypto_next/v16/V16_Fam4_GrandApex_S36_BetaNeut_LowTO_24h_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt09_Single_L50_A25_Bal8p5",
+      "agent": "Opt-09",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_HeavySideC0_Shrink50_EMA25_NoClone_Bal8p5_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt09_PlateauAvg6_Bal8p5",
+      "agent": "Opt-09",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_PlateauAvg6_StrictC0_Bal8p5_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt09_PlateauAvg6_ZeroNet",
+      "agent": "Opt-09",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_PlateauAvg6_ExactZeroNet_Bal8p5_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt07_R4_PreReg40F_TripleCrown",
+      "agent": "Opt-07",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown_C0_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt07_R4_PreReg40F_Calmar66",
+      "agent": "Opt-07",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_Calmar66_C0_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt07_R4_PreReg40F_ExactZC0",
+      "agent": "Opt-07",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_ExactZC_0000_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt07_R4_Hier2L_LowK12",
+      "agent": "Opt-07",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_Hier2L_RP75_CvxGARCH_LowK12_C0_oos.npz",
+      "key": "weights_4h"
+    },
+    {
+      "name": "Opt08_OrthoMeta50_50_4h",
+      "agent": "Opt-08+07+09",
+      "rel_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r7_final/OrthoMeta_50_50_Opt09P6_Plus_Opt07R3PreReg__Opt08_R7_Uniform4h.npz",
+      "key": "weights_4h"
+    }
+  ],
+  "pre2024_seed_diagnostics_note": "Strictly execute Pillar 3 (`diagnose_seed_selection_vs_bagging`) ONLY on pre-2024 walk-forward train/val splits (`max_ts < 2024-01-01`). Hard cutoff guard enforces ValueError on any timestamp >= 2024-01-01."
+}

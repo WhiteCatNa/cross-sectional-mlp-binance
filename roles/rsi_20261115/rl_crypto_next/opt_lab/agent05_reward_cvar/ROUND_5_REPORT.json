@@ -1,0 +1,43 @@
+{
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "round": 5,
+  "sprint": "30-Minute Continuous Optimization Sprint (Cloud Rule V4 Enforced)",
+  "status": "COMPLETED_ALL_GATES_PASSED",
+  "governance_compliance": {
+    "cloud_rule_v4_zero_heavy_mac_compute": true,
+    "live_v17_modules_untouched_frozen": [
+      "v17_reward_loss.py",
+      "v17_shac_adapter.py",
+      "v17_val_gating.py"
+    ],
+    "pytest_passed": "32/32 (23 V17 + 9 V18/ModeBv2 lightweight synthetic)",
+    "hygiene_forbidden_token_hits": 0
+  },
+  "deliverables_round5": [
+    "v18_reward_experimental.py (upgraded with Dual Scale-Free Antithetic-Invariant Static-Coin-Bias Penalty + sum-normalized margin-separated monotone critic loss)",
+    "v18_shac_adapter.py (unified V18 adapter with sorted bootstrap targets + monotone critic loss + pre-clip grad telemetry)",
+    "v18_modeb_adapter.py (complete 1h Mode B v2 drop-in: V18 l2_cs_tan + BrakeV2 1.72/1.85 + monotone critic + hard-locked BARS_PER_YEAR_1H=8760 MRAR val-gating)",
+    "test_v18_reward_experimental.py (9/9 <2s synthetic mathematical-invariance proofs, zero bundle loads)",
+    "colab_bench_spec.json (machine-readable Colab GPU benchmark spec for Opt-16 covering 4h V18_SoftTO/HighBE/StaticBias + 1h Mode B v2 ALL-6-fold + u60/H36 ablations)"
+  ],
+  "verified_mathematical_properties": {
+    "static_coin_bias_4h_dynamic_grad_ratio": 0.0,
+    "static_coin_bias_4h_signed70_grad_ratio": 0.1852,
+    "static_coin_bias_4h_abs_hhi2p94_grad_ratio": 0.7525,
+    "static_coin_bias_1h_dynamic_grad_ratio": 0.0,
+    "static_coin_bias_1h_signed70_grad_ratio": 0.1479,
+    "static_coin_bias_1h_abs_hhi2p94_grad_ratio": 0.5641,
+    "static_coin_bias_sign_even_err": 0.0,
+    "static_coin_bias_antithetic_pair_err": "< 1e-6 (zero cancellation under (+X,-X)!)",
+    "static_coin_bias_conv_gate_euler_radial_grad": "< 1e-5",
+    "static_coin_bias_dead_coin_corruption_err": 0.0,
+    "v18_monotone_critic_crossing_rate": "< 0.02 standalone & < 0.05 in Mode B v2 SHAC loop (vs 0.35-0.44 in V17!)",
+    "modeb_v2_brake_sign_odd_err": 0.0,
+    "modeb_v2_val_gating_1h_years_eff_fix": "0.25 yr on L=2190 1h bars (fixes 4x BARS_PER_YEAR=2190 bug!)",
+    "strict_tail4_single_all_v18_4h_presets": "> 1.0 (unrelaxed)"
+  },
+  "next_round6_targets": [
+    "Design V18 Regime-Aware Dynamic-Timing Bonus / Carry-vs-Price Decomposition Audit (ensuring funding-only static carry never dominates price-timing gradient under extreme funding regimes) + Horizon/Rebalance-Cadence Invariance Proof for ultra-slow 72h (H=54, reb=18) & 1h 4h/6h/12h cadences.",
+    "Add automated Colab-ready benchmark runner helper stub (`v18_colab_eval_hooks.py`) matching `colab_bench_spec.json` so Opt-16 can invoke B1/B2/B3 with 1 call, plus synthetic stress tests (`+-95%` flash crash, 80% dead coins, variable N=4..32)!"
+  ]
+}

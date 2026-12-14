@@ -1,0 +1,29 @@
+{
+ "note": "beta vs equal-weight 16-coin market, trailing 60d (shifted), forward window",
+ "rows": [
+  {
+   "config": "baseline_16w",
+   "days": 74,
+   "mean_beta_exposure": 0.008,
+   "share_positive": 0.649,
+   "p10": -0.015,
+   "p90": 0.032
+  },
+  {
+   "config": "iter7_vhl15",
+   "days": 74,
+   "mean_beta_exposure": 0.002,
+   "share_positive": 0.608,
+   "p10": -0.022,
+   "p90": 0.025
+  },
+  {
+   "config": "iter8_multiscale",
+   "days": 74,
+   "mean_beta_exposure": 0.001,
+   "share_positive": 0.514,
+   "p10": -0.019,
+   "p90": 0.018
+  }
+ ]
+}

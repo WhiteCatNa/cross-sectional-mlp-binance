@@ -1,0 +1,10 @@
+You are the skeptical reviewer doing a final overstatement check. Read-only, no tools. Reply in Chinese <=320 characters: list any claim below that is overstated or unsupported, and the corrected wording. If none, say so.
+
+Claims from our one-page report:
+1. "Historical 2.504/2.547 are candidate-only; the 2024 sub-window is a subset of continuous (same bars), so 'all sub-windows >=2.20' is one dataset cut three ways."
+2. "The forward window 2026-09-01..11-14 (74 decisions) is the only window not used to design the model."
+3. "Forward net Sharpe -2.70/-2.05/-1.97 (canonical 4h); rank IC +0.0129 (t=0.40); 68-day block bootstrap CI on the 16-coin blended score: IC [-0.082,0.276], spread [-1.84%,2.14%]."
+4. "74 days cannot confirm or refute Sharpe 2.2; ~467 forward days are needed for 80% power."
+5. "All key numbers (baseline 1.673, champions 2.504/2.547, forward six rows, paired bootstrap deltas, 55% control 1.939, width32 score parity 13/13) have been independently recomputed."
+6. "The remaining uncertainty is selection bias and sample size; more recomputation cannot resolve it."
+7. "Recommendation: stop generating new variants on 2024-2026; paper-track existing candidates."

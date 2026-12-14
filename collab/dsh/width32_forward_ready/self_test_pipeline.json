@@ -1,0 +1,8 @@
+{
+  "expected": -2.6963,
+  "reproduced": -2.6963,
+  "abs_diff": 1.6e-05,
+  "passes": true,
+  "decision_days": 74,
+  "note": "width16 frozen checkpoints through the width32 forward path"
+}

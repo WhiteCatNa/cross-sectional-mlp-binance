@@ -1,0 +1,185 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 3,
+  "version": "Mode B v2.2 (Derived 1h Macro Physics + Per-Family Stream/Micro Specialization)",
+  "status": "READY_FOR_COLAB_L4_PILOT",
+  "anti_overfit_compliance": {
+    "strictly_pre2024_only": true,
+    "train_feature_audit_window": "2021-04-01 .. 2023-12-31",
+    "fold0_purged_val_window": "2023-06-25 .. 2023-12-24",
+    "train2022_init_window": "2022-01-01 .. 2022-03-31",
+    "oos_2024_2026_touched_for_selection": false,
+    "bundle_sha_modified": false
+  },
+  "derived_1h_macro_physics": {
+    "module": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent01_1h_lowto/derived_physics_1h.py",
+    "full_1h_compute_sec": 3.239,
+    "pruned_on_pre2024_train": [
+      {
+        "name": "p_rk_jump_asym336h",
+        "reason": "Negative standalone 24h-rebalanced net 1x Sharpe (-0.128) on strictly pre-2024 u16 train; mechanically pruned before final integration."
+      }
+    ],
+    "retained_odd_laws_8": [
+      {"name": "p_rk_id1_ewm2016h", "ac_24h": 0.9762, "train_sr0_signed": 1.372, "train_sr1_best_sign": 1.239, "train_sr2_best_sign": 1.106, "train_to_24h_x": 24.07},
+      {"name": "p_rk_fip_jump672h", "ac_24h": 0.9062, "train_sr0_signed": 1.544, "train_sr1_best_sign": 1.211, "train_sr2_best_sign": 0.877, "train_to_24h_x": 50.15},
+      {"name": "p_rk_maxmin_672e72h", "ac_24h": 0.9753, "train_sr0_signed": 0.465, "train_sr1_best_sign": 0.331, "train_sr2_best_sign": 0.197, "train_to_24h_x": 21.30},
+      {"name": "p_rk_wyckoff_qv1344h", "ac_24h": 0.9475, "train_sr0_signed": -0.506, "train_sr1_best_sign": 0.283, "train_sr2_best_sign": 0.060, "train_to_24h_x": 37.73},
+      {"name": "p_rk_donch1344h_lv", "ac_24h": 0.9255, "train_sr0_signed": 0.891, "train_sr1_best_sign": 0.639, "train_sr2_best_sign": 0.387, "train_to_24h_x": 46.89},
+      {"name": "p_rk_smooth_minus_jump336h", "ac_24h": 0.8175, "train_sr0_signed": 1.707, "train_sr1_best_sign": 1.203, "train_sr2_best_sign": 0.698, "train_to_24h_x": 72.62},
+      {"name": "c_basis_fip672h", "ac_24h": 0.9875, "train_sr0_signed": -0.862, "train_sr1_best_sign": 0.758, "train_sr2_best_sign": 0.654, "train_to_24h_x": 17.05},
+      {"name": "k_rk_ls_glob_e168h", "ac_24h": 0.9818, "train_sr0_signed": 1.214, "train_sr1_best_sign": 1.099, "train_sr2_best_sign": 0.984, "train_to_24h_x": 14.38}
+    ],
+    "retained_even_gates_4": [
+      "e_id_vr12_e336h",
+      "e_bf_disloc_raw",
+      "e_mkt_pc1_absorb_168h",
+      "e_oi_liq_stress_168h"
+    ],
+    "invariants_verified": {
+      "causal_168bar_future_poison_max_err": 0.0,
+      "fp32_sign_odd_even_max_err": 0.0,
+      "perm_equivariance_lt_1e6": true,
+      "dead_coin_exact_zero": true,
+      "macro_anchor_regex_routing_100pct": true
+    }
+  },
+  "train2022_init_and_equivariance_audit": {
+    "H1V2_Fam1_Macro24h_ProxL1_12hReb": {
+      "use_derived_physics": true,
+      "hard_mask_micro": false,
+      "micro_residual_cap": 0.14,
+      "odd_dim": 44,
+      "even_dim": 19,
+      "init_to_ann": 11.99,
+      "off_reb_brake_frac": 0.00606,
+      "exact_fp32_zero": true,
+      "perm_max_err": 8.94e-08
+    },
+    "H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO": {
+      "use_derived_physics": true,
+      "hard_mask_micro": true,
+      "odd_dim": 44,
+      "even_dim": 19,
+      "init_to_ann": 6.58,
+      "off_reb_brake_frac": 0.00290,
+      "exact_fp32_zero": true,
+      "perm_max_err": 8.94e-08
+    },
+    "H1V2_Fam3_PureBasis_FundWin24h_ProxL1": {
+      "use_derived_physics": false,
+      "hard_mask_micro": true,
+      "odd_dim": 36,
+      "even_dim": 15,
+      "init_to_ann": 5.96,
+      "off_reb_brake_frac": 0.00628,
+      "exact_fp32_zero": true,
+      "perm_max_err": 4.38e-08
+    },
+    "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1": {
+      "use_derived_physics": false,
+      "hard_mask_micro": true,
+      "odd_dim": 36,
+      "even_dim": 15,
+      "init_to_ann": 9.57,
+      "off_reb_brake_frac": 0.00290,
+      "exact_fp32_zero": true,
+      "perm_max_err": 5.96e-08
+    }
+  },
+  "fold0_strictly_pre2024_val_20it_3seeds": {
+    "H1V2_Fam1_Macro24h_ProxL1_12hReb": {
+      "val_sr0": 2.3105,
+      "val_sr1": 2.1303,
+      "val_sr2": 1.9501,
+      "val_mdd2_pct": -1.57,
+      "val_to_x": 17.14,
+      "seed_sr1": [2.831, 2.148, -0.704],
+      "pos_seeds": 2,
+      "seed_cos": 0.2512,
+      "off_reb_brake_frac": 0.00757,
+      "micro_ablation_note": "Outperforms Fam1 hard_mask_micro=True (1x=+2.052, 2x=+1.871, mdd2=-1.72%) on every metric, validating bounded 0.14 1h micro residual on 12h cadence."
+    },
+    "H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO": {
+      "val_sr0": 3.9909,
+      "val_sr1": 3.8865,
+      "val_sr2": 3.7820,
+      "val_mdd2_pct": -1.63,
+      "val_to_x": 11.00,
+      "seed_sr1": [3.802, 2.811, 2.093],
+      "pos_seeds": 3,
+      "seed_cos": 0.2802,
+      "off_reb_brake_frac": 0.00621,
+      "gain_vs_v21_10it": "+2.502 val 1x SR (+1.385 -> +3.887), +2.577 val 2x SR, TO 14.4x -> 11.0x, mdd2 -2.93% -> -1.63%"
+    },
+    "H1V2_Fam3_PureBasis_FundWin24h_ProxL1": {
+      "val_sr0": 1.0404,
+      "val_sr1": 0.8237,
+      "val_sr2": 0.6071,
+      "val_mdd2_pct": -0.96,
+      "val_to_x": 9.84,
+      "seed_sr1": [1.035, -0.296, -0.059],
+      "pos_seeds": 1,
+      "seed_cos": -0.2797,
+      "off_reb_brake_frac": 0.00653,
+      "orthogonality_note": "Near-zero correlation with Fam1 (-0.041) and Fam2 (-0.012); sealing hard_mask_micro=True eliminated 20-iter fast-basis overfit."
+    },
+    "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1": {
+      "val_sr0": 2.7819,
+      "val_sr1": 2.5494,
+      "val_sr2": 2.3163,
+      "val_mdd2_pct": -2.67,
+      "val_to_x": 23.72,
+      "seed_sr1": [1.998, 3.200, 1.921],
+      "pos_seeds": 3,
+      "seed_cos": 0.7906,
+      "off_reb_brake_frac": 0.00574
+    },
+    "ModeB_v22_Eq4_Ensemble": {
+      "val_sr0": 3.7844,
+      "val_sr1": 3.5838,
+      "val_sr2": 3.3830,
+      "val_mdd2_pct": -0.84,
+      "val_to_x": 13.09,
+      "gross": 0.1879,
+      "vs_ModeB_v1_H1_Fam1": "val 1x +2.107 -> +3.584 (+1.477), val 2x +1.142 -> +3.383 (+2.241), TO 100.7x -> 13.1x (-87.0%), mdd2 -4.07% -> -0.84% (4.8x shallower)"
+    }
+  },
+  "fold0_pre2024_inter_family_gross_corr": {
+    "Fam1_vs_Fam2": 0.891,
+    "Fam1_vs_Fam3": -0.041,
+    "Fam1_vs_Fam4": 0.229,
+    "Fam2_vs_Fam3": -0.012,
+    "Fam2_vs_Fam4": 0.449,
+    "Fam3_vs_Fam4": 0.197
+  },
+  "rejected_hypotheses_pre2024": [
+    "p_rk_jump_asym336h: negative standalone net 1x (-0.128) on pre-2024 u16 train -> mechanically pruned.",
+    "use_derived_physics=True on single-stream Fam3/Fam4: hurt Fold-0 val and collapsed Fam4 seed_cos (0.82 -> -0.25) due to mixing mean-reverting ranks with pure momentum -> kept use_derived_physics=True exclusively on 3-stream Fam1 & Fam2.",
+    "actor_lr=0.00055: caused subhead_lr_mult=3.5 -> 0.00193 overshoot on single-stream families -> locked actor_lr=0.00040."
+  ],
+  "colab_l4_drop_in_commands": {
+    "single_family_pilot_recommended_first": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --only-family 1",
+    "all_4_families_parallel_or_sequential": [
+      "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --only-family 0",
+      "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --only-family 1",
+      "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --only-family 2",
+      "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --only-family 3",
+      "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --assemble-from-ckpts"
+    ]
+  },
+  "files_in_agent01_workspace": [
+    "derived_physics_1h.py",
+    "test_derived_physics_1h.py",
+    "mode_b_v2_module.py",
+    "train_1h_v2_gpu.py",
+    "mode_b_v2_colab_spec.json",
+    "test_mode_b_v2.py",
+    "test_train_1h_v2_smoke.py",
+    "bench_round3_physics_and_coherence.py",
+    "round3_physics_and_coherence.json",
+    "round3_final_verification.json",
+    "ROUND_3_REPORT.json",
+    "ROUND_3_SUMMARY.md"
+  ]
+}

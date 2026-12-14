@@ -1,0 +1,33 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 14,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v18_domain_generalization.py",
+    "HANDOFF_V18_OPT04.md",
+    "test_v18_and_r9_tiny.py",
+    "ROUND_14_SUMMARY.md"
+  ],
+  "new_capabilities": {
+    "V18AdaptiveRegBudget": "Smooth 15% warmup + detached magnitude-ratio cap (`L_aux_eff <= 0.25 * primary_scale`) preventing auxiliary regularizers from overwhelming low-LR (`4.5e-4`) primary CVaR-SHAC gradients; zero extra backward passes, `0.00e+00` sign-even.",
+    "apply_to_temporal_seq": "Coherently masks temporal history `[B, L_seq, N, D]` on `MissingOIStructuredModalityDropoutV2` so `EquivariantV17GrandActor` temporal attention never peeks at pre-outage LSR/OI after `h_step >= outage_cut_step`.",
+    "live_v17_grand_actor_compatibility": "Proven bit-exact `0.00e+00` FP32 sign-odd/even parity + finite actor grads across live 67-odd/42-even `EquivariantV17GrandActor` (`use_temporal=True`) on tiny synthetic `(B=4, N=8, L_seq=6)`."
+  },
+  "verification": {
+    "py_compile": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 10,
+      "failed": 0,
+      "duration_sec": 5.40,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    }
+  }
+}

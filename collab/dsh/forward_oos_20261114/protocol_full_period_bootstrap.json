@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "plan_id": "paired_bootstrap_full_period_20261114",
+  "registered_at_local": "2026-11-14T22:52:00+08:00",
+  "registered_before_results": true,
+  "status": "registered_not_executed",
+  "depends_on": "roles/forward_oos_20261114 pipeline (extended frozen-model scores for 2026-09-01..2026-11-14) must first pass its own parity gate",
+  "purpose": "One-shot statistical comparison of frozen candidate configurations against the frozen baseline over the full available period 2024-01-01..2026-11-14, using paired block bootstrap on daily net returns. No tuning, no retraining, single look.",
+  "rationale": "Historical point estimates (2.504 / 2.547 vs baseline 1.673) come from iterative selection on 2024-2026 and are therefore descriptive. A single pre-registered paired comparison of the same daily return series quantifies how much of the difference is distinguishable from noise, without adding new degrees of freedom.",
+  "comparands": {
+    "baseline": "baseline_16w (frozen width16 TFT, sample covariance, band 0.005)",
+    "candidates": ["iter7_vhl15", "iter8_multiscale"],
+    "note": "All three use identical frozen scores; only pre-2024-motivated post-processing differs for iter7. iter8 is included as a candidate only (its EMA alphas were selected on the 2024-2026 window)."
+  },
+  "span": {
+    "start": "2024-01-01T00:00:00Z",
+    "end": "2026-11-14T00:00:00Z",
+    "scores": "frozen width16 seed paths (2024-01-01..2026-09-01) concatenated with pipeline-extended paths from the unchanged 2026-07-01 refit (2026-09-01..2026-11-14)",
+    "market": "data_live (history copied from frozen data/, extended by update_data.py); signals computed causally"
+  },
+  "metric": {
+    "primary": "annualized Sharpe of daily net portfolio returns (1x costs; canonical equity_stats convention)",
+    "differences": "candidate minus baseline, paired by decision day",
+    "secondary": ["2x-cost variant", "annualized return difference", "max drawdown difference"]
+  },
+  "bootstrap": {
+    "method": "calendar-time block bootstrap with replacement over decision days, preserving cross-series pairing",
+    "block_days": [14, 28],
+    "replicates": 5000,
+    "seed": 20261112,
+    "reported": ["mean difference", "95% percentile interval", "share of replicates with positive difference"],
+    "invalid_replicate_policy": "replicates producing non-finite statistics are counted and excluded; report the count"
+  },
+  "decision_rule": {
+    "promotion": "none. This analysis cannot promote a configuration to production; it can only downgrade claims.",
+    "interpretation": "If the paired interval for the Sharpe difference includes zero, the candidate advantage is not distinguishable from noise and must be reported as such, regardless of its point estimate.",
+    "no_gate": "No arbitrary Sharpe or drawdown threshold is introduced; the frozen risk frame is unchanged."
+  },
+  "safety": {
+    "no_new_training_jobs": true,
+    "no_parameter_changes": true,
+    "no_live_orders": true,
+    "does_not_touch": ["data/", "roles/tft_width32_20261114/", "roles/sharpe22_collaboration_20261114/", "roles/strategy_optimization_20261114/"]
+  }
+}

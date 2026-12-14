@@ -1,0 +1,137 @@
+{
+  "Opt07_R2_Hier2L_PostHS_GARCH_Bal_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_Hier2L_PostHS_GARCH_Bal_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "0d8a37e6a78bf4e5b7c0b33e35fc275fc7441398beba9c98234223f8daf05a34",
+    "max_coin_abs": 0.11826,
+    "max_gross": 0.868712,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_Hier2L_PostHS_GARCH_LowKurt_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_Hier2L_PostHS_GARCH_LowKurt_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "fa04ca4f67d74b6bdb36857b80d40bf0f49490ab2fa6a5a6fb2ad0f827af823f",
+    "max_coin_abs": 0.120258,
+    "max_gross": 0.893193,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_Hier2L_PostHS_GARCH_LowKurt_C0__Opt08_R5_Triple1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_Hier2L_PostHS_GARCH_LowKurt_C0__Opt08_R5_Triple1h.npz",
+    "sha256": "f08c4fce304ca489e4600078e16c5ca33253716ae92afbcfc76dd2717bccd16d",
+    "max_coin_abs": 0.120258,
+    "max_gross": 0.893193,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_Canon_StrongDD_Bal_LowKurt_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_Canon_StrongDD_Bal_LowKurt_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "3402601ec6c4e05cb3799022420f05cbb93d68d67cc051eb09e7590fb1d9031a",
+    "max_coin_abs": 0.123242,
+    "max_gross": 0.914183,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_Canon_StrongDD_Bal_LowKurt_C0__Opt08_R5_Triple1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_Canon_StrongDD_Bal_LowKurt_C0__Opt08_R5_Triple1h.npz",
+    "sha256": "a072967195f9ae836c289440810a958ab60efbe863de6370a3f22a34cec395ee",
+    "max_coin_abs": 0.123242,
+    "max_gross": 0.914183,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_Bal_LowKurt_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_Bal_LowKurt_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "f944a71fdd1f697caf925774eec0ec84355231995e5f1d3fd55bf85e441886fc",
+    "max_coin_abs": 0.125035,
+    "max_gross": 0.926716,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_Bal_LowKurt_C0__Opt08_R5_Triple1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_Bal_LowKurt_C0__Opt08_R5_Triple1h.npz",
+    "sha256": "5fe9e7d80727d241df5370b358c81f106cdb0a824279258cc57613b78eb75557",
+    "max_coin_abs": 0.125035,
+    "max_gross": 0.926716,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "7033733dff0798e77d3ee4a42212d2201307b196adddc4cbe6302cd52de308d9",
+    "max_coin_abs": 0.115454,
+    "max_gross": 0.870858,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_Triple1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_Triple1h.npz",
+    "sha256": "b9f54ac5a59238076a55e9053a3bd9647198d6e82480887334fdb0982bb518ae",
+    "max_coin_abs": 0.115454,
+    "max_gross": 0.870858,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_UltraLowKurt_C0__Opt08_R5_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_UltraLowKurt_C0__Opt08_R5_Uniform4h.npz",
+    "sha256": "d95a8056e812fa6691f47b811e8983d9efef80e1001dd94beac2238c55d71152",
+    "max_coin_abs": 0.124943,
+    "max_gross": 0.94226,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_UltraLowKurt_C0__Opt08_R5_Triple1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_UltraLowKurt_C0__Opt08_R5_Triple1h.npz",
+    "sha256": "95020d441149890368552af37038236d6f99ee98407b538cbc8e4775839cedf8",
+    "max_coin_abs": 0.124943,
+    "max_gross": 0.94226,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_1hBrakePreFund_NoDT": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_StrongDD_LowTO_Apex_C0__Opt08_R5_1hBrakePreFund_NoDT.npz",
+    "sha256": "cd9c514c228074dc948c1b9b50a94ef58cc17d9ba122fa7ab76711c09c8ccf8f",
+    "max_coin_abs": 0.135248,
+    "max_gross": 1.081678,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__Tri1h__AdaptiveTWAP_Port50M": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__Tri1h__AdaptiveTWAP_Port50M.npz",
+    "sha256": "40cf4c4b168062cbec50724f34f7ad6a79aa9d285c0c404d4065e224c61fe203",
+    "max_coin_abs": 0.125035,
+    "max_gross": 0.926716,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_LowTO_Apex__1hNoDT__AdaptiveTWAP_Port50M": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R2_PreReg40F_EqSeed_LowTO_Apex__1hNoDT__AdaptiveTWAP_Port50M.npz",
+    "sha256": "ff91d8d27986afdd70d8280515883c5a4e53057570bddf34ab215277668a9001",
+    "max_coin_abs": 0.135248,
+    "max_gross": 1.081678,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R1_Hier2L_UltraLowKurt_Bal__Tri1h__AdaptiveTWAP_Port50M": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r5_opt07r2/Opt07_R1_Hier2L_UltraLowKurt_Bal__Tri1h__AdaptiveTWAP_Port50M.npz",
+    "sha256": "69b516d37b88b88083c249d8840f6b5f9e9304e3d9fbedb906ec87edcb4b9b8e",
+    "max_coin_abs": 0.120642,
+    "max_gross": 0.885146,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  }
+}

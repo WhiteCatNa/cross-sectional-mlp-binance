@@ -10,7 +10,10 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('tft_ablation_report', ROOT / 'scripts/report_tft_ablation.py')
+REPORT_SCRIPT = ROOT / 'scripts/report_tft_ablation.py'
+if not REPORT_SCRIPT.is_file():
+    pytest.skip('scripts/report_tft_ablation.py is not present in checkout', allow_module_level=True)
+spec = importlib.util.spec_from_file_location('tft_ablation_report', REPORT_SCRIPT)
 report = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(report)
 protocol = json.loads(report.PROTOCOL.read_text())

@@ -1,0 +1,26 @@
+{
+ "tft": {
+  "days": 68,
+  "mean_ic": 0.07571129850541615,
+  "t_stat": 1.478727493850117,
+  "share_positive": 0.6470588235294118
+ },
+ "struct": {
+  "days": 68,
+  "mean_ic": -0.0009650168159870777,
+  "t_stat": -0.03051357619697085,
+  "share_positive": 0.4852941176470588
+ },
+ "combined_60_40": {
+  "days": 68,
+  "mean_ic": 0.11881697734836637,
+  "t_stat": 2.40868406834416,
+  "share_positive": 0.6323529411764706
+ },
+ "score_correlation": 0.3765855175993268,
+ "window": [
+  "2026-09-01T00:00:00",
+  "2026-11-14T00:00:00"
+ ],
+ "note": "descriptive; scores are frozen, labels used only for diagnosis"
+}

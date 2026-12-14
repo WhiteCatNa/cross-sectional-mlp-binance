@@ -1,0 +1,134 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 4,
+  "version": "Mode B v2.3 Opt-In Upgrades (Signature-Safe Alongside Live v2.2 Colab Run)",
+  "status": "LIVE_V22_ON_L4_WINNING_AND_V23_READY",
+  "live_colab_l4_oos_milestones_reported_by_coordinator": {
+    "note": "Read-only Coordinator telemetry; ZERO tuning/selection performed on 2024-2026 OOS!",
+    "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1": {
+      "sharpe_0x": 0.951,
+      "sharpe_1x": 0.764,
+      "sharpe_2x": 0.577,
+      "sharpe_3x": 0.391,
+      "break_even_x": 5.10,
+      "ann_turnover_x": 10.3,
+      "mdd_pct": -3.81,
+      "off_reb_brake_frac": 0.00596,
+      "bear_sr_1x": 1.217,
+      "delta_vs_v1_H1_Fam3": {"1x": "+1.044", "2x": "+1.747", "3x": "+2.451", "TO_cut_pct": -86.7, "MDD_cut_pct": -60.0}
+    },
+    "H1V2_Fam1_Macro24h_ProxL1_12hReb": {
+      "sharpe_0x": 1.465,
+      "sharpe_1x": 1.325,
+      "sharpe_2x": 1.185,
+      "sharpe_3x": 1.045,
+      "break_even_x": 10.48,
+      "ann_turnover_x": 10.1,
+      "mdd_pct": -2.28,
+      "off_reb_brake_frac": 0.00746,
+      "bear_sr_1x": 0.636,
+      "delta_vs_v1_H1_Fam1": {"1x": "+1.783", "2x": "+2.588", "3x": "+3.390", "BE_mult": "20.2x", "TO_cut_pct": -86.2, "MDD_cut_pct": -63.3}
+    },
+    "currently_training_on_rl_gpu_1": ["H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO", "H1V2_Fam3_PureBasis_FundWin24h_ProxL1"]
+  },
+  "anti_overfit_and_charter_compliance": {
+    "all_ablation_windows_strictly_pre2024": true,
+    "regime_A_bear_crash": "train 2021-03-01..2022-05-01 | purge 168h | val 2022-05-08..2022-11-07 (LUNA/3AC/FTX)",
+    "regime_B_bull_rot": "train 2021-02-12..2023-06-18 | purge 168h | val 2023-06-25..2023-12-24 (Fold-0)",
+    "oos_2024_2026_touched_for_selection": false,
+    "v22_checkpoint_signature_backward_compatible": true,
+    "supervisor2_r30_cpu_rule_acknowledged": "All local CPU checks strictly <=60s (full 14/14 pytest runs in ~10s); multi-arm sweeps moved to Colab L4 GPU."
+  },
+  "pre2024_two_regime_1_at_a_time_ablation": {
+    "R0_Base_v22": {
+      "mean_fam_sr1": 2.037,
+      "mean_fam_sr2": 1.864,
+      "mean_fam_mdd2": -1.39,
+      "mean_min_seed_sr1": -0.026,
+      "mean_seed_cos": 0.205,
+      "eq4_mean_sr1": 3.062,
+      "eq4_mean_sr2": 2.861,
+      "eq4_2022H2_bear_sr2": 2.251,
+      "eq4_2023H2_bull_sr2": 3.472,
+      "eq4_mean_mdd2": -0.67,
+      "eq4_mean_to": 10.4
+    },
+    "R1_Bellman_AttDD": {
+      "mean_fam_sr1": 2.029,
+      "mean_fam_sr2": 1.856,
+      "mean_fam_mdd2": -1.38,
+      "mean_min_seed_sr1": -0.026,
+      "mean_seed_cos": 0.205,
+      "eq4_mean_sr1": 3.051,
+      "eq4_mean_sr2": 2.851,
+      "eq4_2022H2_bear_sr2": 2.229,
+      "eq4_2023H2_bull_sr2": 3.472,
+      "eq4_mean_mdd2": -0.68,
+      "eq4_mean_to": 10.4,
+      "note": "Exact <1e-5 Bellman identity + attached terminal DD; neutral at 16 CPU iters, removes critic target bias for 32-iter GPU training."
+    },
+    "R2_Antithetic": {
+      "mean_fam_sr1": 2.206,
+      "mean_fam_sr2": 2.011,
+      "mean_fam_mdd2": -1.28,
+      "mean_min_seed_sr1": -0.178,
+      "mean_seed_cos": 0.149,
+      "eq4_mean_sr1": 3.246,
+      "eq4_mean_sr2": 3.042,
+      "eq4_2022H2_bear_sr2": 2.891,
+      "eq4_2023H2_bull_sr2": 3.193,
+      "eq4_mean_mdd2": -0.67,
+      "eq4_mean_to": 10.2,
+      "note": "+0.640 Bear 2x SR lift (2.251 -> 2.891), Bear MDD2 -0.53% -> -0.41%, Fam1 +1.218 Bear & +0.741 Bull; on GPU B=24 gives 12 unique twin windows."
+    },
+    "R3_Opt05_CrashGuard": {
+      "mean_fam_sr1": 2.192,
+      "mean_fam_sr2": 2.021,
+      "mean_fam_mdd2": -1.31,
+      "mean_min_seed_sr1": 0.106,
+      "mean_seed_cos": 0.192,
+      "eq4_mean_sr1": 3.171,
+      "eq4_mean_sr2": 2.973,
+      "eq4_2022H2_bear_sr2": 2.339,
+      "eq4_2023H2_bull_sr2": 3.607,
+      "eq4_mean_mdd2": -0.63,
+      "eq4_mean_to": 10.2,
+      "verdict": "UNANIMOUS_STRICT_DOMINANCE across BOTH 2022H2 Bear and 2023H2 Bull on 1x, 2x, MDD2, worst-seed floor, AND lower TO with zero extra compute!"
+    },
+    "R4_Opt04_VRExCoin": {
+      "mean_fam_sr1": 1.960,
+      "mean_fam_sr2": 1.766,
+      "mean_fam_mdd2": -1.40,
+      "mean_min_seed_sr1": 0.251,
+      "mean_seed_cos": 0.196,
+      "eq4_mean_sr1": 3.120,
+      "eq4_mean_sr2": 2.906,
+      "eq4_2022H2_bear_sr2": 2.437,
+      "eq4_2023H2_bull_sr2": 3.376,
+      "eq4_mean_mdd2": -0.62,
+      "eq4_mean_to": 10.9,
+      "note": "Highest worst-seed floor (+0.251 vs -0.026) & lowest Eq4 MDD2 (-0.62%); boosted Fam1 2023H2 1x +2.237->+3.232 & cos +0.271->+0.444; excluded on tiny-gross Fam3 PureBasis."
+    }
+  },
+  "fam3_purebasis_diagnostic_findings": {
+    "drop_carry_p_0_hurt_both_regimes": "2022H2 +1.414 -> -0.475; 2023H2 +1.442 -> +0.743 -> MUST KEEP drop_carry_p=0.15 as essential 2-channel regularization!",
+    "derived_c_basis_fip672h_hurt_fam3": "2022H2 -> -1.784; 2023H2 -> -0.130 -> MUST KEEP Fam3 on clean 36o/15e native channels!"
+  },
+  "mode_b_v23_opt_in_design": {
+    "cli_flag": "--v23-preset (default OFF = bit-exact v2.2 signature for live rl-gpu-1 assembly!)",
+    "default_isolated_outputs": {
+      "ckpt_dir": "checkpoints/rl_crypto_next/hourly_1h_v23/",
+      "out_json": "roles/rsi_20261115/runs/rl_crypto_1h_mode_b_v23_results.json"
+    },
+    "components": [
+      "Opt-05 CrashGuard: to_sq_exempt=0.75 (exempts artificial dw_quad ONLY on vol-spike de-risk; real 1x/2x/3x fees 100% paid!), use_risk_share_hhi=True, w_idio_tail4=0.020 (tau=1.40)",
+      "Antithetic Paired Envs: use_antithetic_envs=True (+eps/-eps twin trajectories + pair-mean DRO)",
+      "Bellman Alignment: use_bellman_step_credit=True (<1e-5 discounted step-credit identity) + attach_terminal_dd=True",
+      "Opt-04 Cross-Coin V-REx: w_vrex_coin=0.015, w_vrex_worst=0.010, K=4 on Fam1/Fam2/Fam4 (0.0 on tiny-gross PureBasis Fam3)"
+    ]
+  },
+  "colab_l4_v23_commands": [
+    "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v23-preset --only-family 1",
+    "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v23-preset --only-family 0"
+  ]
+}

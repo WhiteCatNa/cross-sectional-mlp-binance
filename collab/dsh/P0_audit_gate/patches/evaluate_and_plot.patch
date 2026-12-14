@@ -1,0 +1,67 @@
+--- roles/code_audit_20261114/patches/evaluate_and_plot.py.orig	2026-11-14 21:49:28
++++ roles/strategy_optimization_20261114/evaluate_and_plot.py	2026-11-15 00:34:41
+@@ -95,30 +95,46 @@
+             summed = seed_paths[seed, pred_rows].astype(float).sum(axis=-1)
+             if not np.array_equal(np.isfinite(orig_scores), np.isfinite(summed)):
+                 raise ValueError(f'Finite mask mismatch on {refit} seed={seed}')
+-            err = float(np.nanmax(np.abs(orig_scores - summed)))
+-            if err > 1e-6:
+-                raise ValueError(f'Sum parity error {err} exceeds 1e-6 on {refit} seed={seed}')
++            delta = np.abs(orig_scores - summed)
++            err = float(np.nanmax(delta)) if np.any(np.isfinite(delta)) else float('nan')
++            if not np.isfinite(err) or err > 1e-6:
++                raise ValueError(f'Sum parity error {err} exceeds 1e-6 (or is non-finite) on {refit} seed={seed}')
+             max_sum_err = max(max_sum_err, err)
+             parity_rows.append({'refit': refit, 'seed': seed, 'max_sum_abs_error': err})
+ 
+-    # Also check per-horizon (H=1..7) CPU sample verification receipts from horizon_ic_01/shared
++    # Also check per-horizon (H=1..7) CPU sample verification receipts from horizon_ic_01/shared.
++    # Audit-gate fix (2026-11-15): every receipt is mandatory, its error is compared against the
++    # same 1e-6 threshold as the sum parity, and its checkpoint hash must match the frozen job.
+     horizon_receipts = []
+     max_horizon_err = 0.0
++    expected_receipts = [(refit, seed) for refit in protocol['refits'] for seed in protocol['seeds']]
+     shared_dir = ROOT / 'roles/sharpe22_collaboration_20261114/horizon_ic_01/shared'
+-    if shared_dir.exists():
+-        for refit in protocol['refits']:
+-            for seed in protocol['seeds']:
+-                r_path = shared_dir / refit / f'seed_{seed}/receipt.json'
+-                if r_path.exists():
+-                    rec = json.loads(r_path.read_text(encoding='utf-8'))
+-                    herr = float(rec['sample_max_abs_error'])
+-                    max_horizon_err = max(max_horizon_err, herr)
+-                    horizon_receipts.append({
+-                        'refit': refit,
+-                        'seed': seed,
+-                        'sample_max_abs_error': herr,
+-                        'checkpoint_sha256': rec['plan']['checkpoint_sha256'],
+-                    })
++    if not shared_dir.is_dir():
++        raise ValueError(f'per-horizon receipt directory missing: {shared_dir}')
++    for refit, seed in expected_receipts:
++        r_path = shared_dir / refit / f'seed_{seed}/receipt.json'
++        if not r_path.is_file():
++            raise ValueError(f'per-horizon receipt missing: {r_path}')
++        rec = json.loads(r_path.read_text(encoding='utf-8'))
++        herr = float(rec['sample_max_abs_error'])
++        if not np.isfinite(herr) or herr > 1e-6:
++            raise ValueError(f'per-horizon sample error {herr} exceeds 1e-6 on {refit} seed={seed}')
++        job_meta = json.loads(
++            (FROZEN_ABLATION / 'jobs/tft_rank_cost_state' / refit / f'seed_{seed}/job.json')
++            .read_text(encoding='utf-8'))
++        if rec['plan']['checkpoint_sha256'] != job_meta['files']['state_dict.pt']:
++            raise ValueError(f'per-horizon receipt checkpoint hash mismatch on {refit} seed={seed}')
++        if rec['plan']['refit'] != refit or int(rec['plan']['seed']) != seed:
++            raise ValueError(f'per-horizon receipt plan mismatch on {refit} seed={seed}')
++        max_horizon_err = max(max_horizon_err, herr)
++        horizon_receipts.append({
++            'refit': refit,
++            'seed': seed,
++            'sample_max_abs_error': herr,
++            'checkpoint_sha256': rec['plan']['checkpoint_sha256'],
++        })
++    if len(horizon_receipts) != len(expected_receipts):
++        raise ValueError('not all per-horizon receipts were verified')
+ 
+     return {
+         'status': 'passed',

@@ -1,0 +1,11 @@
+{
+  "recorded_at": "2026-11-16T10:45:10.204781+08:00",
+  "status": "partial_stored_lineage_exact_cpu_numeric_gate_failed",
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_prediction_provenance_20261116_01/TECHNICAL_REVIEW.json",
+  "sha256": "f434cdeac04b924726e1779be7a030f26dd61ffe910c25a31eca1a719ec76971",
+  "original_failure_retained": true,
+  "saved_score_lineage_exact": true,
+  "checkpoint_score_gate_passed": false,
+  "no_rank_changes": true,
+  "causal_checks_passed": 36
+}

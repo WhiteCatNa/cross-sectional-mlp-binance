@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0",
+  "spec_version": "2.5",
+  "owner": "Opt-02",
+  "agent_id": "agent02_mode_a_v2",
+  "agent_role": "Opt-02: 4h->1h Mode A v2 Execution & Tail-Brake Optimizer",
+  "target_executor": "Opt-16",
+  "compute_tier": "colab_cpu",
+  "requires_gpu": false,
+  "data_ceiling": "<= 2026-09-01",
+  "cloud_rule_v4_compliant": true,
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+  "runner_module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.colab_bench_mode_a_v25",
+  "local_mac_verified": {
+    "py_compile": true,
+    "synthetic_pytest_file": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/test_mode_a_v2_synthetic.py",
+    "synthetic_tensor_bounds": "T <= 64, N <= 8 (zero disk bundle I/O)",
+    "synthetic_tests_passed": "14/14"
+  },
+  "jobs": [
+    {
+      "job_id": "mode_a_v25_utc4h_and_lag2_benchmark",
+      "priority": 1,
+      "description": "Full 6-champion frozen OOS (2024-01-01..2026-09-01) benchmark of Mode A v2.4-hr6 timing fix and Mode A v2.5 scale-down-only sparse pre-2024 tail brake on canonical UTC 4h-compounded clock (sqrt(2190)), dual funding_lag=1/2 parity, event concentration audit, 12,870-split 4h CSCV/PBO, +1h latency stress, 6 half-year regimes, 3-champion ensemble, and strict-C0 candidate NPZ export.",
+      "entrypoint_script": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/colab_bench_mode_a_v25.py",
+      "python_module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.colab_bench_mode_a_v25",
+      "command": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/colab_bench_mode_a_v25.py",
+      "compute_tier": "colab_cpu",
+      "estimated_runtime_sec": 30,
+      "estimated_ram_gb": 2.5,
+      "requires_gpu": false,
+      "data_ceiling": "<= 2026-09-01",
+      "allowed_inputs_only": [
+        "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+        "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+        "checkpoints/rl_crypto_next/v16/V16_Fam1_GrandApex_StreamNorm_W4Laws_S36_24h_oos.npz",
+        "checkpoints/rl_crypto_next/v15/V15_Fam1_StreamNorm_W4Laws_ValFiLM_24h_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_Unscaled_UltraLowMDD_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Growth_12p0_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Stag12_DVolCorr_Grow_12p2_oos.npz"
+      ],
+      "outputs": [
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/ROUND_6_COLAB_REPORT.json",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/candidates_v25/MANIFEST.json",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/candidates_v25/*_mode_a_v25_strict_c0_1h_oos.npz"
+      ],
+      "variants_benchmarked": [
+        "v23_legacy",
+        "v24_hr6_fixed",
+        "v24_hr6_locked",
+        "v25_sparse_p95",
+        "v25_sparse_pre2024",
+        "v25_sparse_p99",
+        "v25_sparse_causal_q",
+        "v25_sparse_hr6_fund",
+        "v25_sparse_low_to"
+      ],
+      "pass_gates": {
+        "causality_max_abs_err": 0.0,
+        "hr7_funding_poison_err": 0.0,
+        "sign_odd_max_abs_err": 0.0,
+        "perm_equiv_max_abs_err": 0.0,
+        "hard_c0_max_coin": 0.18,
+        "hard_c0_max_gross": 2.0,
+        "hard_c0_max_abs_net": 0.05,
+        "dead_coin_max_abs": 0.0,
+        "pre_oos_max_abs": 0.0,
+        "scale_down_excess_gross_v25": 0.0,
+        "primary_eval_clock": "utc_4h_compounded_lag2",
+        "pk4h_vs_base": "<= base on 6/6 and <= 35.0 on Hier2L",
+        "event_concentration_check": "verify positive ex_top3_pos_delta_bars_delta_sr_4h and ex_oct10_delta_sr_4h"
+      }
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "mode_a_v25_symbol_registry",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+      "entrypoint": "apply_1h_mode_a_v2",
+      "variants": [
+        {
+          "name": "v24_hr6_fixed",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v24_hr6_fixed_config"
+        },
+        {
+          "name": "v25_sparse_p95",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v25_sparse_continuous_p95_config"
+        },
+        {
+          "name": "v25_sparse_pre2024",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v25_sparse_pre2024_config"
+        },
+        {
+          "name": "v25_sparse_causal_q",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v25_sparse_causal_q_config"
+        },
+        {
+          "name": "v25_sparse_hr6_fund",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v25_sparse_hr6_fund_config"
+        },
+        {
+          "name": "v25_sparse_low_to",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.mode_a_v2",
+          "config_factory": "make_v25_sparse_low_to_config"
+        }
+      ]
+    },
+    {
+      "id": "eval_4h_clock_registry",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.eval_4h_clock",
+      "entrypoint": "eval_1h_as_utc_4h_compounded",
+      "variants": [
+        {
+          "name": "funding_lag_1_vs_2_parity_audit",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.eval_4h_clock",
+          "adapter": "compare_funding_lag_1_vs_2"
+        },
+        {
+          "name": "dsr_4h_clock",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.eval_4h_clock",
+          "adapter": "deflated_sharpe_ratio_4h"
+        },
+        {
+          "name": "paired_block_bootstrap_4h",
+          "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent02_mode_a_v2.eval_4h_clock",
+          "adapter": "paired_block_bootstrap_delta_sr_4h"
+        }
+      ]
+    }
+  ]
+}

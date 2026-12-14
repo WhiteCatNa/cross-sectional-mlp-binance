@@ -1,0 +1,530 @@
+终端动作在你的plan会话被拒绝。无需申请权限，也不要调用工具。以下是Codex已用只读命令提取的当前文件证据，请直接完成原请求的研究审查与单一候选建议；不要只回复将要做什么。基于提供的证据作推断，明确未独立运行终端。禁止声称已经验证缺少的账本或达到2.2。答复控制在1800中文字左右。
+
+
+FILE /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/institutional_execution.py
+1: """Protocol-specific, next-open replay using Backtester's accounting ledger."""
+2: from dataclasses import dataclass
+3: import numpy as np
+4: import pandas as pd
+5: from backtest import Backtester, BacktestResult
+6: from accounting import funding_buckets
+7: from universe import align_funding
+8: 
+9: D = 6
+10: 
+11: 
+12: def const_corr_shrink(cov, shrink=0.0, diag_shrink=0.0):
+13:     """Shrink sample/EWMA covariance toward constant-correlation target (Ledoit-Wolf 2004).
+14: 
+15:     Unlike pure diagonal shrinkage, constant-correlation shrinkage preserves the average
+16:     cross-asset market correlation so long-short beta hedging is not artificially penalized.
+17:     """
+18:     cov = np.atleast_2d(np.asarray(cov, dtype=float))
+19:     n = cov.shape[0]
+20:     if n <= 1 or (shrink <= 0 and diag_shrink <= 0):
+21:         return cov
+22:     std = np.sqrt(np.maximum(np.diag(cov), 1e-12))
+23:     outer = np.outer(std, std)
+24:     corr = np.clip(cov / outer, -1.0, 1.0)
+25:     avg_corr = (corr.sum() - n) / max(n * (n - 1), 1)
+26:     cc_target = avg_corr * outer
+27:     np.fill_diagonal(cc_target, np.diag(cov))
+28:     diag_target = np.diag(np.diag(cov))
+29:     return (1.0 - shrink - diag_shrink) * cov + shrink * cc_target + diag_shrink * diag_target
+30: 
+31: 
+32: def horizon_weighted_scores(path, gamma=0.80, weights=None):
+33:     """Aggregate H-step predicted path [..., N, H] with geometric decay gamma**(h-1)."""
+34:     p = np.asarray(path, dtype=float)
+35:     H = p.shape[-1]
+36:     w = np.asarray([gamma ** h for h in range(H)] if weights is None else weights, dtype=float)
+37:     if w.shape != (H,):
+38:         raise ValueError(f'horizon weights must have length {H}')
+39:     valid = np.isfinite(p).all(axis=-1)
+40:     clean = np.where(valid[..., None], p, 0.0)
+41:     s = np.tensordot(clean, w, axes=([-1], [0]))
+42:     return np.where(valid, s, np.nan)
+43: 
+44: 
+45: def context(market, scores, t, min_dqv=50e6, *, cov_halflife=None, cov_shrink=0.0,
+46:             diag_shrink=0.0, vol_halflife=None):
+47:     """One common eligibility mask and strictly historical covariance for every arm."""
+48:     n = len(market.symbols)
+49:     e = np.asarray(market.eligible(t), dtype=bool).copy()
+50:     e &= np.asarray(market.daily_quote_volume(t)) >= min_dqv
+51:     for arr in scores.values():
+52:         if np.shape(arr) != (len(market.index), n):
+53:             raise ValueError('score shape does not match market')
+54:         e &= np.isfinite(arr[t])
+55:     if t < 60 * D:
+56:         e[:] = False
+57:         return {'E': e, 'idx': np.flatnonzero(e), 'cov': np.empty((0, 0)), 'vol30': np.empty(0)}
+58:     prices = np.asarray(market.close)[t - 60 * D:t + 1:D]
+59:     with np.errstate(divide='ignore', invalid='ignore'):
+60:         daily = np.diff(np.log(prices), axis=0)
+61:     e &= np.isfinite(daily).all(axis=0) & np.isfinite(prices[-1])
+62:     idx = np.flatnonzero(e)
+63:     d = daily[:, idx]
+64:     if vol_halflife is None or len(idx) == 0:
+65:         vol = np.maximum(np.std(d[-30:], axis=0) * np.sqrt(365), .05)
+66:     else:
+67:         lam_v = np.exp(-np.log(2.0) / float(vol_halflife))
+68:         d30 = d[-30:]
+69:         wv = lam_v ** np.arange(len(d30) - 1, -1, -1)
+70:         wv /= wv.sum()
+71:         mv = (wv[:, None] * d30).sum(axis=0)
+72:         vv = (wv[:, None] * (d30 - mv) ** 2).sum(axis=0) / max(1.0 - (wv ** 2).sum(), 1e-12)
+73:         vol = np.maximum(np.sqrt(vv * 365.0), .05)
+74:     if len(idx) <= 1:
+75:         cov = np.eye(len(idx)) * 1e-4
+76:     else:
+77:         if cov_halflife is None:
+78:             cov = np.atleast_2d(np.cov(d, rowvar=False)) * 365
+79:         else:
+80:             lam_c = np.exp(-np.log(2.0) / float(cov_halflife))
+81:             wc = lam_c ** np.arange(len(d) - 1, -1, -1)
+82:             wc /= wc.sum()
+83:             mc = (wc[:, None] * d).sum(axis=0)
+84:             dc = np.asarray(d - mc, dtype=np.float64)
+85:             cov = np.einsum('ti,t,tj->ij', dc, wc, dc) / max(1.0 - (wc ** 2).sum(), 1e-12) * 365.0
+86:         if cov_shrink > 0 or diag_shrink > 0:
+87:             cov = const_corr_shrink(cov, shrink=cov_shrink, diag_shrink=diag_shrink)
+88:     return {'E': e, 'idx': idx, 'cov': cov, 'vol30': vol}
+89: 
+90: 
+91: def scale(w, cov, target, max_gross=10.):
+92:     w = np.asarray(w, dtype=float)
+93:     if not np.any(w):
+94:         return w.copy()
+95:     v = np.sqrt(max(float(w @ cov @ w), 1e-12))
+96:     x = w * target / v
+97:     return x * min(1., max_gross / max(np.abs(x).sum(), 1e-30))
+98: 
+99: 
+100: def rank_portfolio(score, c, frac=.2):
+101:     idx = c['idx']
+102:     n = len(idx)
+103:     w = np.zeros(n)
+104:     k = max(1, int(round(frac * n)))
+105:     if n >= 2 * k:
+106:         order = np.argsort(np.asarray(score)[idx], kind='stable')
+107:         w[order[:k]], w[order[-k:]] = -1., 1.
+108:         w /= c['vol30']
+109:     return w
+110: 
+111: 
+112: def target_weights(t, c, scores, spec, n, unit_vol=.1, target_vol=.05):
+113:     """Normalize each model, then neural blend, then mix factor and neural sleeves."""
+114:     idx = c['idx']
+115:     out = np.zeros(n)
+116:     if len(idx) < 2:
+117:         return out
+118:     cov = c['cov']
+119:     weights = spec['neural_weights']
+120:     neural = np.zeros(len(idx))
+121:     for name, weight in weights.items():
+122:         neural += float(weight) * scale(rank_portfolio(scores[name][t], c), cov, unit_vol)
+123:     if weights:
+124:         neural = scale(neural / sum(weights.values()), cov, unit_vol)
+125:     factor = np.zeros(len(idx))
+126:     if spec['factor_key'] is not None:
+127:         factor = scale(rank_portfolio(scores[spec['factor_key']][t], c), cov, unit_vol)
+128:     fraction = float(spec['neural_fraction'])
+129:     combined = fraction * neural + (1 - fraction) * factor
+130:     out[idx] = scale(combined, cov, target_vol, max_gross=3.)
+131:     return out
+132: 
+133: 
+134: def constrain(w, c, max_coin=.2, max_gross=3., max_net=.5, target_vol=.05):
+135:     """Only reduce exposures; a final global scale preserves all earlier caps."""
+136:     w = np.clip(np.asarray(w, dtype=float), -max_coin, max_coin)
+137:     w[~c['E']] = 0.
+138:     gross, net = np.abs(w).sum(), abs(w.sum())
+139:     risk = np.sqrt(max(float(w[c['idx']] @ c['cov'] @ w[c['idx']]), 0.)) if len(c['idx']) else 0.
+140:     ratio = min(1., max_gross / gross if gross else 1., max_net / net if net else 1.,
+141:                 target_vol / risk if risk else 1.)
+142:     return w * ratio
+143: 
+144: 
+145: def decide(target, previous, current, c, smooth=.3, band=.005):
+146:     """Smooth targets; band never blocks exits, reversals or later cap reductions."""
+147:     w = target.copy() if previous is None else smooth * target + (1 - smooth) * previous
+148:     keep = (np.abs(w-current) < band) & (w * current > 0) & (target * current > 0)
+149:     w[keep] = current[keep]
+150:     w[(target == 0) | ~c['E']] = 0.
+151:     return constrain(w, c)
+152: 
+153: 
+154: def batch_rebalance(bt, symbols, target, prices, timestamp):
+155:     """Solve post-cost equity jointly; use existing ledger trades at fixed notionals."""
+156:     equity = bt.capital
+157:     if equity <= 0:
+158:         raise ValueError('non-positive equity before rebalance')
+159:     current = np.array([bt.units.get(s, 0.) * prices[s] for s in symbols])
+160:     rate = bt.trading_fee + bt.slippage
+161:     target = np.asarray(target, dtype=float)
+162:     lo, hi = 0., equity
+163:     for _ in range(80):
+164:         mid = (lo + hi) / 2
+165:         residual = mid + rate * np.abs(target * mid - current).sum() - equity
+166:         if residual > 0:
+167:             hi = mid
+168:         else:
+169:             lo = mid
+170:     post = (lo + hi) / 2
+171:     if post <= 0 or abs(post + rate * np.abs(target * post - current).sum() - equity) > 1e-7 * equity:
+172:         raise ValueError('transaction costs exhaust equity')
+173:     # Execute reductions before increases; all notionals reference the same post-cost equity.
+174:     desired = target * post
+175:     order = np.argsort(np.abs(desired) - np.abs(current), kind='stable')
+176:     bt.MIN_TRADE_FRACTION = 0.
+177:     for j in order:
+178:         s = symbols[j]
+179:         if abs(desired[j] - current[j]) <= 1e-12:
+180:             continue
+181:         bt.execute_trade(s, desired[j] / bt.capital if desired[j] else 0., prices[s], timestamp)
+182:     actual = np.array([bt.units.get(s, 0.) * prices[s] / bt.capital for s in symbols])
+183:     if not np.allclose(actual, target, atol=1e-10, rtol=1e-10):
+184:         raise AssertionError('post-cost actual weights differ from intended weights')
+185:     return actual
+186: 
+187: 
+188: @dataclass
+189: class ReplayResult:
+190:     result: BacktestResult
+191:     decisions: pd.DataFrame
+192: 
+193: 
+194: def replay(market, data, scores, spec, start, end, cost_multiplier=1, initial_capital=10000., *,
+195:            cov_halflife=None, cov_shrink=0.0, diag_shrink=0.0, vol_halflife=None,
+196:            smooth=.3, band=.005):
+197:     """Run one independent window. [start,end) contains execution bars, UTC naive."""
+198:     index = market.index
+199:     symbols = list(market.symbols)
+200:     if not index.is_unique or not index.is_monotonic_increasing or index.tz is not None:
+201:         raise ValueError('market index must be unique, ordered and UTC naive')
+202:     a, b = index.searchsorted(pd.Timestamp(start)), index.searchsorted(pd.Timestamp(end))
+203:     if (a < 1 or b <= a or a >= len(index) or index[a] != pd.Timestamp(start)
+204:             or (b < len(index) and index[b] != pd.Timestamp(end))
+205:             or (b == len(index) and index[-1] + pd.Timedelta(hours=4) != pd.Timestamp(end))):
+206:         raise ValueError('evaluation boundaries or preceding candle missing')
+207:     subindex = index[a:b]
+208:     if len(subindex) and ((index[a-1:b+1].to_series().diff().dropna() != pd.Timedelta(hours=4)).any()):
+209:         raise ValueError('evaluation contains missing candle')
+210:     opens = np.column_stack([data[s]['open'].reindex(subindex).to_numpy(float) for s in symbols])
+211:     closes = np.column_stack([data[s]['close'].reindex(subindex).to_numpy(float) for s in symbols])
+212:     if not np.isfinite(opens).all() or not np.isfinite(closes).all() or (opens <= 0).any() or (closes <= 0).any():
+213:         raise ValueError('evaluation candle missing or invalid')
+214:     if a < 60 * D or not np.isfinite(market.funding[a - 60 * D:b]).all():
+215:         raise ValueError('lookback or evaluation funding missing')
+216:     # Independently check event-derived coverage: a finite market array alone is
+217:     # insufficient if a synthetic or inconsistent input invents zero funding.
+218:     for s in symbols:
+219:         events = data[s].attrs.get('funding_events')
+220:         if not events:
+221:             raise ValueError(f'{s}: raw funding events missing')
+222:         times = np.array([int(t) for t, _ in events], dtype=np.int64)
+223:         rates = np.array([float(r) for _, r in events])
+224:         if len(np.unique(times)) != len(times) or not np.isfinite(rates).all():
+225:             raise ValueError(f'{s}: duplicate or invalid funding events')
+226:         coverage = align_funding(funding_buckets(times, rates), index[a - 60 * D:b])
+227:         if not np.isfinite(coverage).all():
+228:             raise ValueError(f'{s}: raw funding coverage missing in lookback or evaluation')
+229:     boundary, inside = Backtester._funding_arrays(data, symbols, subindex)
+230:     bt = Backtester(initial_capital=initial_capital, trading_fee=.0004*cost_multiplier, slippage=.0005*cost_multiplier)
+231:     previous = None
+232:     decisions = []
+233:     for p, ts in enumerate(subindex):
+234:         i = a + p
+235:         op = dict(zip(symbols, opens[p]))
+236:         cl = dict(zip(symbols, closes[p]))
+237:         bt.mark_to_market(op)
+238:         bt._settle_funding(ts, symbols, boundary[p], op)
+239:         if bt.capital <= 0:
+240:             bt._liquidate(ts, op)
+241:             bt._record(ts)
+242:             break
+243:         j = i - 1
+244:         # No signals from before the start of this independent window.
+245:         if index[j].hour == 0 and index[j] >= pd.Timestamp(start):
+246:             c = context(market, scores, j, cov_halflife=cov_halflife, cov_shrink=cov_shrink,
+247:                         diag_shrink=diag_shrink, vol_halflife=vol_halflife)
+248:             current = np.array([bt.units.get(s, 0.) * op[s] / bt.capital for s in symbols])
+249:             target = target_weights(j, c, scores, spec, len(symbols))
+250:             w = decide(target, previous, current, c, smooth=smooth, band=band)
+251:             actual = batch_rebalance(bt, symbols, w, op, ts)
+252:             previous = actual.copy()
+253:             row = {'signal_time': index[j], 'execution_time': ts, 'eligible_count': int(c['E'].sum()),
+254:                    'gross': float(np.abs(actual).sum()), 'net': float(actual.sum()),
+255:                    'ex_ante_vol': float(np.sqrt(max(actual[c['idx']] @ c['cov'] @ actual[c['idx']], 0.)))}
+256:             row.update({f'w_{s}': actual[k] for k, s in enumerate(symbols)})
+257:             row.update({f'E_{s}': bool(c['E'][k]) for k, s in enumerate(symbols)})
+258:             decisions.append(row)
+259:         bt._settle_funding(ts, symbols, inside[p], op)
+260:         bt.mark_to_market(cl)
+261:         if bt.capital <= 0:
+262:             bt._liquidate(ts + pd.Timedelta(hours=4), cl)
+263:         elif p == len(subindex) - 1:
+264:             for s, units in list(bt.units.items()):
+265:                 if units:
+266:                     bt.execute_trade(s, 0., cl[s], ts + pd.Timedelta(hours=4), reason='fold_end')
+267:         bt._record(ts + pd.Timedelta(hours=4))
+268:         if bt.bankrupt_at is not None:
+269:             break
+270:     eq = pd.Series([v for _, v in bt.equity_curve], index=pd.DatetimeIndex([t for t, _ in bt.equity_curve]), name='equity')
+271:     if not np.isclose(bt.capital, initial_capital + bt.price_pnl + bt.funding_pnl - bt.trading_cost, atol=1e-7, rtol=1e-10):
+272:         raise AssertionError('ledger identity failed')
+273:     result = BacktestResult(eq, pd.DataFrame(bt.positions_history), bt.trades, bt.calculate_metrics(eq), bt.bankrupt_at, pd.DataFrame(bt.funding_history))
+274:     return ReplayResult(result, pd.DataFrame(decisions))
+
+FILE /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/strategy_optimization_20261114/evaluate_and_plot.py
+46:     cols = [training_symbols.index(s) for s in exec_market.symbols]
+47:     offsets = exec_market.index.get_indexer(panel_timestamps)
+48:     out = np.full((len(exec_market.index), len(cols)), np.nan, dtype=float)
+49:     out[offsets] = panel_score_2d[:, cols]
+50:     return out
+51: 
+52: 
+53: def main():
+54:     OUT_DIR.mkdir(parents=True, exist_ok=True)
+55:     protocol = json.loads((ROOT / 'docs/tft_ablation_20261108/protocol.json').read_text(encoding='utf-8'))
+56:     training_symbols = protocol['training_symbols']
+57: 
+58:     t0 = time.perf_counter()
+59:     train_market = DynamicMarket(training_symbols, data_dir=ROOT / 'data', extras=True, extras_lag_days=2, end='2026-09-01')
+60:     panel = xsf.build_panel(train_market)
+61:     exec_market, exec_data = load_execution_market(protocol)
+62:     t_load = time.perf_counter() - t0
+63: 
+64:     # Load cached 7-step path predictions from the 18 frozen 16-width checkpoints
+65:     npz = np.load(OUT_DIR / 'width16_seed_paths.npz')
+66:     seed_paths = npz['seed_paths']  # (3, 2068, 60, 7)
+67: 
+68:     # Equal-weighted 7d horizon vs geometric horizon decay (gamma=0.80)
+69:     seed_scores_eq = [ie.horizon_weighted_scores(seed_paths[s], gamma=1.0) for s in range(3)]
+70:     seed_scores_g080 = [ie.horizon_weighted_scores(seed_paths[s], gamma=0.80) for s in range(3)]
+71: 
+72:     ens_eq = ensemble_scores(seed_scores_eq)
+73:     ens_g080 = ensemble_scores(seed_scores_g080)
+74: 
+75:     exec_scores_eq = map_panel_to_exec(panel.timestamps, training_symbols, exec_market, ens_eq)
+76:     exec_scores_g080 = map_panel_to_exec(panel.timestamps, training_symbols, exec_market, ens_g080)
+77: 
+78:     configs = [
+79:         {
+80:             'id': 'baseline_16w',
+81:             'label': 'Baseline (16w Equal-7d + 60d Sample Cov + Band 0.5%)',
+82:             'scores': exec_scores_eq,
+83:             'cov_halflife': None,
+84:             'cov_shrink': 0.0,
+85:             'band': 0.005,
+86:         },
+87:         {
+88:             'id': 'opt_horizon_only',
+89:             'label': '+ Horizon Decay (gamma=0.80)',
+90:             'scores': exec_scores_g080,
+91:             'cov_halflife': None,
+92:             'cov_shrink': 0.0,
+93:             'band': 0.005,
+94:         },
+95:         {
+96:             'id': 'opt_high_return',
+97:             'label': 'Optimized High-Return (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.5%)',
+98:             'scores': exec_scores_g080,
+99:             'cov_halflife': 30,
+100:             'cov_shrink': 0.25,
+101:             'band': 0.005,
+102:         },
+103:         {
+104:             'id': 'opt_low_turnover',
+105:             'label': 'Optimized Low-Turnover (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.8%)',
+106:             'scores': exec_scores_g080,
+107:             'cov_halflife': 30,
+108:             'cov_shrink': 0.25,
+109:             'band': 0.008,
+110:         },
+111:     ]
+112: 
+113:     rows = []
+114:     equity_curves_1x = {}
+115:     equity_curves_2x = {}
+116: 
+117:     for cfg in configs:
+118:         spec = {'neural_weights': {'tft': 1.0}, 'factor_key': None, 'neural_fraction': 1.0}
+119:         sc_map = {'tft': cfg['scores']}
+120:         for span_name, start, end in SPANS:
+121:             for cost_mult in (1, 2):
+122:                 rep = ie.replay(
+123:                     exec_market, exec_data, sc_map, spec, start, end,
+124:                     cost_multiplier=cost_mult,
+125:                     cov_halflife=cfg['cov_halflife'],
+126:                     cov_shrink=cfg['cov_shrink'],
+127:                     band=cfg['band'],
+128:                 )
+129:                 m = rep.result.metrics
+130:                 turnover = sum(t['value'] for t in rep.result.trades) / 10000.0
+131:                 rows.append({
+132:                     'config_id': cfg['id'],
+133:                     'config_label': cfg['label'],
+134:                     'span': span_name,
+135:                     'cost_mult': cost_mult,
+136:                     'total_return_pct': round(float(m['total_return']) * 100.0, 2),
+137:                     'annual_return_pct': round(float(m['annual_return']) * 100.0, 2),
+138:                     'volatility_pct': round(float(m['volatility']) * 100.0, 2),
+139:                     'sharpe': round(float(m['sharpe_ratio']), 3),
+140:                     'calmar': round(float(m['calmar_ratio']), 3),
+141:                     'max_dd_pct': round(float(m['max_drawdown']) * 100.0, 2),
+142:                     'turnover': round(float(turnover), 2),
+143:                     'price_pnl': round(float(m['price_pnl']), 2),
+144:                     'funding_pnl': round(float(m['funding_pnl']), 2),
+145:                     'trading_cost': round(float(m['trading_cost']), 2),
+146:                     'final_equity': round(float(m['final_equity']), 2),
+147:                 })
+148:                 if span_name == 'continuous':
+149:                     if cost_mult == 1:
+150:                         equity_curves_1x[cfg['id']] = (cfg['label'], rep.result.equity_curve)
+151:                     else:
+152:                         equity_curves_2x[cfg['id']] = (cfg['label'], rep.result.equity_curve)
+153: 
+154:     df = pd.DataFrame(rows)
+155:     df.to_csv(OUT_DIR / 'comparison_metrics.csv', index=False)
+156: 
+157:     # Plot continuous equity curves & drawdown comparison (1x and 2x cost)
+158:     fig, axes = plt.subplots(2, 2, figsize=(15, 9), sharex=True)
+159:     colors = {
+160:         'baseline_16w': '#4b5563',
+161:         'opt_horizon_only': '#2563eb',
+162:         'opt_high_return': '#dc2626',
+163:         'opt_low_turnover': '#059669',
+164:     }
+165:     styles = {
+166:         'baseline_16w': '--',
+167:         'opt_horizon_only': '-.',
+168:         'opt_high_return': '-',
+169:         'opt_low_turnover': '-',
+170:     }
+171:     for cid, (label, eq) in equity_curves_1x.items():
+172:         norm_eq = eq / float(eq.iloc[0])
+173:         dd = norm_eq / norm_eq.cummax() - 1.0
+174:         axes[0, 0].plot(norm_eq.index, (norm_eq - 1.0) * 100.0, label=label, color=colors[cid], linestyle=styles[cid], linewidth=1.8)
+
+FILE /Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/source_final/metrics.py
+1: """Initial-capital-aware, continuous-equity statistics and calendar months."""
+2: import numpy as np
+3: import pandas as pd
+4: 
+5: 
+6: def with_initial(equity, start, initial=10000.):
+7:     if not equity.index.is_unique or not equity.index.is_monotonic_increasing:
+8:         raise ValueError('equity timestamps must be unique and ordered')
+9:     if len(equity) == 0 or not np.isfinite(equity).all() or (equity <= 0).any():
+10:         raise ValueError('equity must be finite, positive and nonempty')
+11:     start = pd.Timestamp(start)
+12:     if equity.index[0] <= start:
+13:         raise ValueError('recorded equity must start after initial capital timestamp')
+14:     return pd.concat([pd.Series([initial], index=[start]), equity])
+15: 
+16: 
+17: def equity_stats(equity, start, initial=10000.):
+18:     full = with_initial(equity, start, initial)
+19:     dt = full.index.to_series().diff().dropna()
+20:     if not (dt == pd.Timedelta(hours=4)).all():
+21:         raise ValueError('expected uninterrupted 4h equity grid')
+22:     returns = full.pct_change().iloc[1:]
+23:     std = float(returns.std())
+24:     years = (full.index[-1] - full.index[0]).total_seconds() / (365 * 86400)
+25:     episodes, peak_i, trough_i = [], 0, None
+26:     vals = full.to_numpy(float)
+27:     for i in range(1, len(vals)):
+28:         if vals[i] >= vals[peak_i]:
+29:             if trough_i is not None:
+30:                 episodes.append((peak_i, trough_i, i))
+31:             peak_i, trough_i = i, None
+32:         elif trough_i is None or vals[i] < vals[trough_i]:
+33:             trough_i = i
+34:     if trough_i is not None:
+35:         episodes.append((peak_i, trough_i, None))
+36:     detail = []
+37:     for p, t, recovery in episodes:
+38:         until = len(vals)-1 if recovery is None else recovery
+39:         detail.append({'peak': str(full.index[p]), 'trough': str(full.index[t]),
+40:                        'recovery': str(full.index[recovery]) if recovery is not None else None,
+41:                        'depth': float(vals[t] / vals[p] - 1),
+42:                        'underwater_days': (full.index[until] - full.index[p]).total_seconds()/86400,
+43:                        'recovered': recovery is not None})
+44:     worst = min(detail, key=lambda x: x['depth']) if detail else None
+45:     return {'total_return': float(vals[-1]/initial-1),
+46:             'annual_return': float((vals[-1]/initial)**(1/years)-1),
+47:             'volatility': std*np.sqrt(365*6),
+48:             'sharpe_ratio': float(returns.mean()/std*np.sqrt(365*6)) if std else 0.,
+49:             'max_drawdown': float((vals/np.maximum.accumulate(vals)-1).min()),
+50:             'final_equity': float(vals[-1]), 'equity_points': len(equity),
+51:             'longest_underwater_days': max((x['underwater_days'] for x in detail), default=0.),
+52:             'max_dd_peak': worst['peak'] if worst else None,
+53:             'max_dd_trough': worst['trough'] if worst else None,
+54:             'max_dd_recovery': worst['recovery'] if worst else None,
+
+CODEX_VERIFIED_CACHE_PARITY {"sha256": "1a25174520e04e4ba5e9c0a91e851cbadc0f0c46b9e85588039c2a895bb36b85", "shape": [3, 2068, 60, 7], "checks": 18, "all_passed": true, "maximum_absolute_sum_error": 1.9371509552001953e-07, "scope": "equal-horizon sum parity against all 18 saved frozen score arrays; not proof of individual horizon provenance or cache generation code; no new inference"}
+
+CODEX_VERIFIED_BASELINE {
+  "verified_at_local": "2026-11-14T20:08:52.750257+08:00",
+  "status": "passed",
+  "primary_target_sharpe": 2.2,
+  "primary_normal_cost_gap": 0.5265642949844398,
+  "method": "saved frozen equity only; same initial-capital-aware 4h Sharpe; no new prediction, training or replay",
+  "rows": [
+    {
+      "width": 16,
+      "cost_multiplier": 1,
+      "window": "continuous",
+      "start": "2024-01-01",
+      "end_exclusive": "2026-09-01",
+      "metrics": {
+        "total_return": 0.2605298114050718,
+        "sharpe_ratio": 1.6734357050155604,
+        "max_drawdown": -0.042721845039688566,
+        "final_equity": 12605.298114050718
+      },
+      "difference_from_saved": {
+        "total_return": 0.0,
+        "sharpe_ratio": 0.0,
+        "max_drawdown": 1.1102230246251565e-16,
+        "final_equity": 0.0
+      },
+      "source_sha256": {
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/source_final/metrics.py": "9170fb4352887c6422cf020cf19d629619dabfd52eebc6559dfbff5e1e6f9cad",
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/runs/legacy__cost1__tft_rank_cost_state/equity.csv": "7840debaff7dc1a4d546be49ea9feb533c917bc5d73ce36c39e166498991f2fa",
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/runs/legacy__cost1__tft_rank_cost_state/metrics.json": "d70cd88819b12adb3c493959b8694586131629107bec62b2cf0e1e64e5677c78"
+      }
+    },
+    {
+      "width": 16,
+      "cost_multiplier": 2,
+      "window": "continuous",
+      "start": "2024-01-01",
+      "end_exclusive": "2026-09-01",
+      "metrics": {
+        "total_return": 0.23768612622685037,
+        "sharpe_ratio": 1.542793897678399,
+        "max_drawdown": -0.04348281446996327,
+        "final_equity": 12376.861262268503
+      },
+      "difference_from_saved": {
+        "total_return": 0.0,
+        "sharpe_ratio": 3.552713678800501e-14,
+        "max_drawdown": 3.3306690738754696e-16,
+        "final_equity": 0.0
+      },
+      "source_sha256": {
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/source_final/metrics.py": "9170fb4352887c6422cf020cf19d629619dabfd52eebc6559dfbff5e1e6f9cad",
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/runs/legacy__cost2__tft_rank_cost_state/equity.csv": "bf410c12c8a77b69cecc6c60dad79f83fd973157b1a71aca187b21e5cd24d9de",
+        "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/roles/continuous_account_20261109/run_02/runs/legacy__cost2__tft_rank_cost_state/metrics.json": "17104c68b557caa9e0d3e2aec8d0f122ffa0540d843d2eb1135ff8ce4afbcc76"
+      }
+    }
+  ]
+}
+
+
+EXISTING_RESULT_ROWS [{"config_id": "baseline_16w", "config_label": "Baseline (16w Equal-7d + 60d Sample Cov + Band 0.5%)", "span": "continuous", "cost_mult": 1, "total_return_pct": 26.05, "annual_return_pct": 9.06, "volatility_pct": 5.27, "sharpe": 1.673, "calmar": 2.122, "max_dd_pct": -4.27, "turnover": 23.05, "price_pnl": 2722.98, "funding_pnl": 89.78, "trading_cost": 207.47, "final_equity": 12605.3}, {"config_id": "baseline_16w", "config_label": "Baseline (16w Equal-7d + 60d Sample Cov + Band 0.5%)", "span": "continuous", "cost_mult": 2, "total_return_pct": 23.77, "annual_return_pct": 8.32, "volatility_pct": 5.27, "sharpe": 1.543, "calmar": 1.913, "max_dd_pct": -4.35, "turnover": 22.84, "price_pnl": 2699.1, "funding_pnl": 88.84, "trading_cost": 411.07, "final_equity": 12376.86}, {"config_id": "opt_horizon_only", "config_label": "+ Horizon Decay (gamma=0.80)", "span": "continuous", "cost_mult": 1, "total_return_pct": 27.86, "annual_return_pct": 9.65, "volatility_pct": 5.24, "sharpe": 1.784, "calmar": 2.216, "max_dd_pct": -4.35, "turnover": 22.88, "price_pnl": 2903.49, "funding_pnl": 88.62, "trading_cost": 205.96, "final_equity": 12786.15}, {"config_id": "opt_horizon_only", "config_label": "+ Horizon Decay (gamma=0.80)", "span": "continuous", "cost_mult": 2, "total_return_pct": 25.59, "annual_return_pct": 8.91, "volatility_pct": 5.24, "sharpe": 1.655, "calmar": 2.013, "max_dd_pct": -4.43, "turnover": 22.67, "price_pnl": 2879.08, "funding_pnl": 87.71, "trading_cost": 408.15, "final_equity": 12558.64}, {"config_id": "opt_high_return", "config_label": "Optimized High-Return (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.5%)", "span": "continuous", "cost_mult": 1, "total_return_pct": 29.47, "annual_return_pct": 10.16, "volatility_pct": 5.26, "sharpe": 1.865, "calmar": 2.322, "max_dd_pct": -4.38, "turnover": 23.8, "price_pnl": 3069.51, "funding_pnl": 91.94, "trading_cost": 214.21, "final_equity": 12947.25}, {"config_id": "opt_high_return", "config_label": "Optimized High-Return (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.5%)", "span": "continuous", "cost_mult": 2, "total_return_pct": 27.09, "annual_return_pct": 9.4, "volatility_pct": 5.27, "sharpe": 1.732, "calmar": 2.113, "max_dd_pct": -4.45, "turnover": 23.58, "price_pnl": 3042.37, "funding_pnl": 90.94, "trading_cost": 424.36, "final_equity": 12708.95}, {"config_id": "opt_high_return", "config_label": "Optimized High-Return (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.5%)", "span": "2025_JanAug", "cost_mult": 1, "total_return_pct": 7.84, "annual_return_pct": 12.01, "volatility_pct": 4.52, "sharpe": 2.532, "calmar": 5.309, "max_dd_pct": -2.26, "turnover": 4.87, "price_pnl": 822.38, "funding_pnl": 5.54, "trading_cost": 43.86, "final_equity": 10784.06}, {"config_id": "opt_high_return", "config_label": "Optimized High-Return (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.5%)", "span": "2025_JanAug", "cost_mult": 2, "total_return_pct": 7.38, "annual_return_pct": 11.29, "volatility_pct": 4.52, "sharpe": 2.389, "calmar": 4.884, "max_dd_pct": -2.31, "turnover": 4.86, "price_pnl": 820.4, "funding_pnl": 5.55, "trading_cost": 87.54, "final_equity": 10738.41}, {"config_id": "opt_low_turnover", "config_label": "Optimized Low-Turnover (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.8%)", "span": "continuous", "cost_mult": 1, "total_return_pct": 27.9, "annual_return_pct": 9.66, "volatility_pct": 5.07, "sharpe": 1.842, "calmar": 2.261, "max_dd_pct": -4.27, "turnover": 19.65, "price_pnl": 2895.45, "funding_pnl": 70.95, "trading_cost": 176.88, "final_equity": 12789.52}, {"config_id": "opt_low_turnover", "config_label": "Optimized Low-Turnover (gamma=0.80 + EWMA30 CC-Shrink 0.25 + Band 0.8%)", "span": "continuous", "cost_mult": 2, "total_return_pct": 25.95, "annual_return_pct": 9.03, "volatility_pct": 5.08, "sharpe": 1.728, "calmar": 2.086, "max_dd_pct": -4.33, "turnover": 19.5, "price_pnl": 2875.39, "funding_pnl": 70.27, "trading_cost": 351.01, "final_equity": 12594.65}]
+
+已有目录文件仅6个：OPTIMIZATION_REPORT.md、optimization_summary.json、comparison_metrics.csv、evaluate_and_plot.py、width16_seed_paths.npz、optimization_equity_curves.png；未找到优化候选的逐bar账本、输入hash manifest、逐case配置回执、缓存生成脚本。不可把缺少证据视为不存在问题。MD与JSON不一致如上轮描述。原16/32实验另行冻结中，不能触碰。对于模型“严重过拟合”，只看到最早2024H1小样，并不足以确认；应区分参数量增加与已证实泛化退化。

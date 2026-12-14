@@ -1,0 +1,686 @@
+{
+  "round": 9,
+  "agent": "Opt-09: Mechanistic Interpretability & Economic-Law Discovery Auditor",
+  "oos_window": {
+    "start": "2024-01-01",
+    "end_exclusive": "2026-09-01"
+  },
+  "bundle_4h_sha256": "d093020e3e169a80f8c671652eedced0218dffe7190da713df7df583954734e5",
+  "models": {
+    "V16_Fam1": {
+      "policy_4part_partition": {
+        "r2_stage1_lin7_core": 0.3709,
+        "r2_stage2_plus_film_interactions": 0.4401,
+        "delta_r2_film_interactions": 0.0692,
+        "r2_stage3_all40_plus_film": 0.5999,
+        "r2_stage4_plus_mdp_memory": 0.9949,
+        "delta_r2_mdp_memory": 0.395,
+        "unexplained_deep_residual_share_pct": 0.51,
+        "linear_core_betas_std": {
+          "S_CARRY": 0.1473,
+          "S_CARRY28D": 0.196,
+          "S_BASIS": 0.1595,
+          "S_CROWD": 0.1862,
+          "S_IDIOMOM": 0.1654,
+          "S_MOM21D": 0.1982,
+          "S_REV24H": 0.0456
+        },
+        "surrogate_stage1_lin7_sr": {
+          "sr_0x": 2.248,
+          "sr_1x": 1.289
+        },
+        "surrogate_stage2_film_bilin_sr": {
+          "sr_0x": 2.476,
+          "sr_1x": 1.119
+        },
+        "even_conditioning_importance_l2": {
+          "E_LIQ_RANK": 0.1809,
+          "E_FUND_ABS": 0.1496,
+          "E_DISP_MOM": 0.1214,
+          "E_VOL_ABS": 0.0971,
+          "E_VOL_RATIO": 0.0801,
+          "E_MKT_TURB": 0.0465,
+          "E_OI_CHG7D": 0.0442
+        },
+        "top_12_film_interactions_std": {
+          "S_BASIS__x__E_LIQ_RANK": 0.1187,
+          "S_CROWD__x__E_FUND_ABS": -0.1145,
+          "S_CROWD__x__E_DISP_MOM": 0.0971,
+          "S_MOM21D__x__E_LIQ_RANK": 0.0883,
+          "S_CARRY28D__x__E_LIQ_RANK": -0.0707,
+          "S_BASIS__x__E_VOL_ABS": -0.065,
+          "S_CARRY__x__E_FUND_ABS": 0.0612,
+          "S_CARRY__x__E_LIQ_RANK": -0.0568,
+          "S_CARRY__x__E_VOL_RATIO": -0.0536,
+          "S_CARRY28D__x__E_VOL_RATIO": 0.0498,
+          "S_BASIS__x__E_FUND_ABS": -0.049,
+          "S_CARRY__x__E_DISP_MOM": -0.0465
+        },
+        "mdp_memory_lag1_beta": 0.9735,
+        "mdp_memory_lag6_beta": 0.0168
+      },
+      "conditional_splits": {
+        "liquidity_tier_split": {
+          "MegaCap_6": {
+            "n_coins": 6,
+            "sharpe_4h_1x": 1.452,
+            "net_pnl_pct": 15.09,
+            "gross_share_pct": 40.9,
+            "corr_carry": 0.334,
+            "corr_basis": 0.25,
+            "corr_crowd": 0.301,
+            "corr_idiomom": 0.254,
+            "corr_rev24h": -0.068
+          },
+          "MidCap_10": {
+            "n_coins": 10,
+            "sharpe_4h_1x": 0.943,
+            "net_pnl_pct": 11.15,
+            "gross_share_pct": 59.1,
+            "corr_carry": 0.486,
+            "corr_basis": 0.261,
+            "corr_crowd": 0.493,
+            "corr_idiomom": 0.222,
+            "corr_rev24h": -0.047
+          }
+        },
+        "vol_regime_split": {
+          "HighVol_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.31,
+            "span9f_r2": 0.4577,
+            "alpha_ann_pct": 4.28,
+            "alpha_t_nw": 1.798,
+            "beta_carry": 0.0367,
+            "beta_basis": 0.0245,
+            "beta_crowd": 0.0299,
+            "beta_mom21d": 0.0542,
+            "beta_idio": 0.0684,
+            "beta_rev24h": 0.0141
+          },
+          "LowVol_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.4,
+            "span9f_r2": 0.6063,
+            "alpha_ann_pct": 0.22,
+            "alpha_t_nw": 0.091,
+            "beta_carry": 0.0797,
+            "beta_basis": 0.0573,
+            "beta_crowd": 0.1179,
+            "beta_mom21d": 0.0965,
+            "beta_idio": 0.0274,
+            "beta_rev24h": 0.0354
+          }
+        },
+        "funding_regime_split": {
+          "HighFunding_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.57,
+            "span9f_r2": 0.5155,
+            "alpha_ann_pct": 3.93,
+            "alpha_t_nw": 1.439,
+            "beta_carry": 0.0659,
+            "beta_basis": 0.0279,
+            "beta_crowd": 0.0339,
+            "beta_mom21d": 0.045,
+            "beta_idio": 0.084,
+            "beta_rev24h": 0.0254
+          },
+          "CalmFunding_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.14,
+            "span9f_r2": 0.5165,
+            "alpha_ann_pct": 3.25,
+            "alpha_t_nw": 1.303,
+            "beta_carry": 0.0389,
+            "beta_basis": 0.047,
+            "beta_crowd": 0.11,
+            "beta_mom21d": 0.1106,
+            "beta_idio": 0.0083,
+            "beta_rev24h": 0.0245
+          }
+        }
+      }
+    },
+    "V16_Fam2_BasisOnly": {
+      "policy_4part_partition": {
+        "r2_stage1_lin7_core": 0.187,
+        "r2_stage2_plus_film_interactions": 0.2617,
+        "delta_r2_film_interactions": 0.0747,
+        "r2_stage3_all40_plus_film": 0.4776,
+        "r2_stage4_plus_mdp_memory": 0.9877,
+        "delta_r2_mdp_memory": 0.51,
+        "unexplained_deep_residual_share_pct": 1.23,
+        "linear_core_betas_std": {
+          "S_CARRY": 0.1265,
+          "S_CARRY28D": 0.0705,
+          "S_BASIS": 0.3332,
+          "S_CROWD": 0.0001,
+          "S_IDIOMOM": 0.0838,
+          "S_MOM21D": -0.0248,
+          "S_REV24H": 0.0016
+        },
+        "surrogate_stage1_lin7_sr": {
+          "sr_0x": 1.917,
+          "sr_1x": -0.247
+        },
+        "surrogate_stage2_film_bilin_sr": {
+          "sr_0x": 1.606,
+          "sr_1x": -0.532
+        },
+        "even_conditioning_importance_l2": {
+          "E_LIQ_RANK": 0.2427,
+          "E_VOL_ABS": 0.1528,
+          "E_FUND_ABS": 0.0958,
+          "E_VOL_RATIO": 0.0627,
+          "E_DISP_MOM": 0.0395,
+          "E_MKT_TURB": 0.0305,
+          "E_OI_CHG7D": 0.0275
+        },
+        "top_12_film_interactions_std": {
+          "S_CARRY__x__E_LIQ_RANK": -0.1475,
+          "S_BASIS__x__E_LIQ_RANK": 0.1454,
+          "S_CARRY__x__E_VOL_ABS": 0.1134,
+          "S_CARRY28D__x__E_LIQ_RANK": -0.1071,
+          "S_BASIS__x__E_FUND_ABS": -0.0739,
+          "S_CARRY28D__x__E_VOL_ABS": 0.0654,
+          "S_BASIS__x__E_VOL_ABS": -0.0634,
+          "S_CARRY__x__E_FUND_ABS": 0.0526,
+          "S_CROWD__x__E_LIQ_RANK": 0.0481,
+          "S_MOM21D__x__E_VOL_ABS": -0.0449,
+          "S_MOM21D__x__E_LIQ_RANK": 0.0444,
+          "S_IDIOMOM__x__E_VOL_RATIO": 0.0411
+        },
+        "mdp_memory_lag1_beta": 0.9581,
+        "mdp_memory_lag6_beta": 0.0241
+      },
+      "conditional_splits": {
+        "liquidity_tier_split": {
+          "MegaCap_6": {
+            "n_coins": 6,
+            "sharpe_4h_1x": -0.273,
+            "net_pnl_pct": -2.97,
+            "gross_share_pct": 40.3,
+            "corr_carry": 0.114,
+            "corr_basis": 0.448,
+            "corr_crowd": 0.077,
+            "corr_idiomom": 0.014,
+            "corr_rev24h": -0.019
+          },
+          "MidCap_10": {
+            "n_coins": 10,
+            "sharpe_4h_1x": 1.528,
+            "net_pnl_pct": 19.95,
+            "gross_share_pct": 59.7,
+            "corr_carry": 0.488,
+            "corr_basis": 0.367,
+            "corr_crowd": 0.245,
+            "corr_idiomom": 0.015,
+            "corr_rev24h": -0.023
+          }
+        },
+        "vol_regime_split": {
+          "HighVol_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 1.74,
+            "span9f_r2": 0.348,
+            "alpha_ann_pct": 3.13,
+            "alpha_t_nw": 1.33,
+            "beta_carry": 0.019,
+            "beta_basis": 0.0553,
+            "beta_crowd": 0.0354,
+            "beta_mom21d": -0.0106,
+            "beta_idio": 0.0867,
+            "beta_rev24h": 0.0013
+          },
+          "LowVol_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 1.69,
+            "span9f_r2": 0.3262,
+            "alpha_ann_pct": -1.32,
+            "alpha_t_nw": -0.494,
+            "beta_carry": 0.0314,
+            "beta_basis": 0.0902,
+            "beta_crowd": 0.036,
+            "beta_mom21d": 0.007,
+            "beta_idio": -0.0207,
+            "beta_rev24h": -0.0035
+          }
+        },
+        "funding_regime_split": {
+          "HighFunding_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 1.56,
+            "span9f_r2": 0.3442,
+            "alpha_ann_pct": 0.99,
+            "alpha_t_nw": 0.344,
+            "beta_carry": 0.0237,
+            "beta_basis": 0.0593,
+            "beta_crowd": 0.0462,
+            "beta_mom21d": -0.0071,
+            "beta_idio": 0.081,
+            "beta_rev24h": 0.0042
+          },
+          "CalmFunding_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 1.91,
+            "span9f_r2": 0.3387,
+            "alpha_ann_pct": 1.61,
+            "alpha_t_nw": 0.64,
+            "beta_carry": 0.0337,
+            "beta_basis": 0.0751,
+            "beta_crowd": 0.033,
+            "beta_mom21d": 0.0028,
+            "beta_idio": 0.0054,
+            "beta_rev24h": -0.0081
+          }
+        }
+      }
+    },
+    "V15_Fam1": {
+      "policy_4part_partition": {
+        "r2_stage1_lin7_core": 0.3654,
+        "r2_stage2_plus_film_interactions": 0.4318,
+        "delta_r2_film_interactions": 0.0665,
+        "r2_stage3_all40_plus_film": 0.5582,
+        "r2_stage4_plus_mdp_memory": 0.9926,
+        "delta_r2_mdp_memory": 0.4344,
+        "unexplained_deep_residual_share_pct": 0.74,
+        "linear_core_betas_std": {
+          "S_CARRY": 0.1613,
+          "S_CARRY28D": 0.2364,
+          "S_BASIS": 0.1822,
+          "S_CROWD": 0.1435,
+          "S_IDIOMOM": 0.0788,
+          "S_MOM21D": 0.1918,
+          "S_REV24H": 0.03
+        },
+        "surrogate_stage1_lin7_sr": {
+          "sr_0x": 2.204,
+          "sr_1x": 1.241
+        },
+        "surrogate_stage2_film_bilin_sr": {
+          "sr_0x": 2.305,
+          "sr_1x": 0.967
+        },
+        "even_conditioning_importance_l2": {
+          "E_LIQ_RANK": 0.2035,
+          "E_FUND_ABS": 0.132,
+          "E_VOL_ABS": 0.1013,
+          "E_DISP_MOM": 0.0671,
+          "E_VOL_RATIO": 0.0583,
+          "E_OI_CHG7D": 0.0438,
+          "E_MKT_TURB": 0.0385
+        },
+        "top_12_film_interactions_std": {
+          "S_BASIS__x__E_LIQ_RANK": 0.1113,
+          "S_MOM21D__x__E_LIQ_RANK": 0.1001,
+          "S_CARRY28D__x__E_LIQ_RANK": -0.0969,
+          "S_CROWD__x__E_FUND_ABS": -0.0863,
+          "S_BASIS__x__E_FUND_ABS": -0.0751,
+          "S_BASIS__x__E_VOL_ABS": -0.0721,
+          "S_CROWD__x__E_LIQ_RANK": 0.0717,
+          "S_CARRY__x__E_LIQ_RANK": -0.0653,
+          "S_MOM21D__x__E_DISP_MOM": 0.0529,
+          "S_CARRY28D__x__E_VOL_ABS": 0.0483,
+          "S_CARRY__x__E_VOL_ABS": 0.0476,
+          "S_CARRY__x__E_FUND_ABS": 0.0405
+        },
+        "mdp_memory_lag1_beta": 0.9687,
+        "mdp_memory_lag6_beta": 0.0192
+      },
+      "conditional_splits": {
+        "liquidity_tier_split": {
+          "MegaCap_6": {
+            "n_coins": 6,
+            "sharpe_4h_1x": 0.761,
+            "net_pnl_pct": 8.59,
+            "gross_share_pct": 40.4,
+            "corr_carry": 0.373,
+            "corr_basis": 0.297,
+            "corr_crowd": 0.332,
+            "corr_idiomom": 0.152,
+            "corr_rev24h": -0.054
+          },
+          "MidCap_10": {
+            "n_coins": 10,
+            "sharpe_4h_1x": 1.329,
+            "net_pnl_pct": 17.23,
+            "gross_share_pct": 59.6,
+            "corr_carry": 0.555,
+            "corr_basis": 0.313,
+            "corr_crowd": 0.458,
+            "corr_idiomom": 0.119,
+            "corr_rev24h": -0.035
+          }
+        },
+        "vol_regime_split": {
+          "HighVol_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.46,
+            "span9f_r2": 0.4612,
+            "alpha_ann_pct": 5.12,
+            "alpha_t_nw": 2.238,
+            "beta_carry": 0.0506,
+            "beta_basis": 0.0193,
+            "beta_crowd": 0.0458,
+            "beta_mom21d": 0.0397,
+            "beta_idio": 0.0784,
+            "beta_rev24h": 0.0107
+          },
+          "LowVol_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.04,
+            "span9f_r2": 0.5896,
+            "alpha_ann_pct": -2.25,
+            "alpha_t_nw": -0.906,
+            "beta_carry": 0.0915,
+            "beta_basis": 0.0584,
+            "beta_crowd": 0.1063,
+            "beta_mom21d": 0.0685,
+            "beta_idio": 0.03,
+            "beta_rev24h": 0.0305
+          }
+        },
+        "funding_regime_split": {
+          "HighFunding_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.44,
+            "span9f_r2": 0.4591,
+            "alpha_ann_pct": 4.46,
+            "alpha_t_nw": 1.536,
+            "beta_carry": 0.0472,
+            "beta_basis": 0.0233,
+            "beta_crowd": 0.0596,
+            "beta_mom21d": 0.0458,
+            "beta_idio": 0.0946,
+            "beta_rev24h": 0.0238
+          },
+          "CalmFunding_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.04,
+            "span9f_r2": 0.5837,
+            "alpha_ann_pct": 0.71,
+            "alpha_t_nw": 0.291,
+            "beta_carry": 0.0982,
+            "beta_basis": 0.0485,
+            "beta_crowd": 0.093,
+            "beta_mom21d": 0.0681,
+            "beta_idio": 0.0359,
+            "beta_rev24h": 0.0113
+          }
+        }
+      }
+    },
+    "Hier2L_Bal8p5_ORIG": {
+      "policy_4part_partition": {
+        "r2_stage1_lin7_core": 0.5004,
+        "r2_stage2_plus_film_interactions": 0.5764,
+        "delta_r2_film_interactions": 0.076,
+        "r2_stage3_all40_plus_film": 0.7119,
+        "r2_stage4_plus_mdp_memory": 0.9948,
+        "delta_r2_mdp_memory": 0.2829,
+        "unexplained_deep_residual_share_pct": 0.52,
+        "linear_core_betas_std": {
+          "S_CARRY": 0.1724,
+          "S_CARRY28D": 0.3531,
+          "S_BASIS": 0.1677,
+          "S_CROWD": 0.1353,
+          "S_IDIOMOM": 0.1311,
+          "S_MOM21D": 0.1781,
+          "S_REV24H": 0.0426
+        },
+        "surrogate_stage1_lin7_sr": {
+          "sr_0x": 2.212,
+          "sr_1x": 1.369
+        },
+        "surrogate_stage2_film_bilin_sr": {
+          "sr_0x": 2.381,
+          "sr_1x": 1.02
+        },
+        "even_conditioning_importance_l2": {
+          "E_LIQ_RANK": 0.1756,
+          "E_FUND_ABS": 0.121,
+          "E_VOL_ABS": 0.1097,
+          "E_DISP_MOM": 0.0986,
+          "E_MKT_TURB": 0.0565,
+          "E_VOL_RATIO": 0.0556,
+          "E_OI_CHG7D": 0.048
+        },
+        "top_12_film_interactions_std": {
+          "S_BASIS__x__E_LIQ_RANK": 0.1212,
+          "S_CROWD__x__E_FUND_ABS": -0.0873,
+          "S_BASIS__x__E_VOL_ABS": -0.0842,
+          "S_MOM21D__x__E_LIQ_RANK": 0.0784,
+          "S_CROWD__x__E_DISP_MOM": 0.0764,
+          "S_CARRY__x__E_LIQ_RANK": -0.0727,
+          "S_CARRY28D__x__E_VOL_ABS": 0.0633,
+          "S_BASIS__x__E_FUND_ABS": -0.0595,
+          "S_CARRY28D__x__E_LIQ_RANK": -0.0549,
+          "S_MOM21D__x__E_DISP_MOM": 0.0517,
+          "S_CARRY__x__E_VOL_RATIO": -0.0483,
+          "S_MOM21D__x__E_FUND_ABS": -0.038
+        },
+        "mdp_memory_lag1_beta": 0.9752,
+        "mdp_memory_lag6_beta": 0.0078
+      },
+      "conditional_splits": {
+        "liquidity_tier_split": {
+          "MegaCap_6": {
+            "n_coins": 6,
+            "sharpe_4h_1x": 1.508,
+            "net_pnl_pct": 16.99,
+            "gross_share_pct": 37.3,
+            "corr_carry": 0.486,
+            "corr_basis": 0.327,
+            "corr_crowd": 0.41,
+            "corr_idiomom": 0.193,
+            "corr_rev24h": -0.057
+          },
+          "MidCap_10": {
+            "n_coins": 10,
+            "sharpe_4h_1x": 1.565,
+            "net_pnl_pct": 22.4,
+            "gross_share_pct": 62.7,
+            "corr_carry": 0.629,
+            "corr_basis": 0.328,
+            "corr_crowd": 0.55,
+            "corr_idiomom": 0.173,
+            "corr_rev24h": -0.032
+          }
+        },
+        "vol_regime_split": {
+          "HighVol_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.63,
+            "span9f_r2": 0.3959,
+            "alpha_ann_pct": 7.72,
+            "alpha_t_nw": 2.417,
+            "beta_carry": 0.0724,
+            "beta_basis": 0.0137,
+            "beta_crowd": 0.0433,
+            "beta_mom21d": 0.0367,
+            "beta_idio": 0.0768,
+            "beta_rev24h": 0.0199
+          },
+          "LowVol_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.51,
+            "span9f_r2": 0.5829,
+            "alpha_ann_pct": 1.45,
+            "alpha_t_nw": 0.41,
+            "beta_carry": 0.1549,
+            "beta_basis": 0.0665,
+            "beta_crowd": 0.1084,
+            "beta_mom21d": 0.0874,
+            "beta_idio": 0.0283,
+            "beta_rev24h": 0.0136
+          }
+        },
+        "funding_regime_split": {
+          "HighFunding_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.73,
+            "span9f_r2": 0.3999,
+            "alpha_ann_pct": 8.08,
+            "alpha_t_nw": 1.99,
+            "beta_carry": 0.0955,
+            "beta_basis": 0.0151,
+            "beta_crowd": 0.0588,
+            "beta_mom21d": 0.0285,
+            "beta_idio": 0.0899,
+            "beta_rev24h": 0.0308
+          },
+          "CalmFunding_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.4,
+            "span9f_r2": 0.5509,
+            "alpha_ann_pct": 3.97,
+            "alpha_t_nw": 1.149,
+            "beta_carry": 0.1231,
+            "beta_basis": 0.0517,
+            "beta_crowd": 0.0929,
+            "beta_mom21d": 0.102,
+            "beta_idio": 0.0392,
+            "beta_rev24h": 0.0095
+          }
+        }
+      }
+    },
+    "V17_Champ_StrictC0_Bal8p5": {
+      "policy_4part_partition": {
+        "r2_stage1_lin7_core": 0.5004,
+        "r2_stage2_plus_film_interactions": 0.5736,
+        "delta_r2_film_interactions": 0.0732,
+        "r2_stage3_all40_plus_film": 0.7111,
+        "r2_stage4_plus_mdp_memory": 0.9949,
+        "delta_r2_mdp_memory": 0.2838,
+        "unexplained_deep_residual_share_pct": 0.51,
+        "linear_core_betas_std": {
+          "S_CARRY": 0.1718,
+          "S_CARRY28D": 0.3539,
+          "S_BASIS": 0.1693,
+          "S_CROWD": 0.1302,
+          "S_IDIOMOM": 0.1368,
+          "S_MOM21D": 0.1812,
+          "S_REV24H": 0.0437
+        },
+        "surrogate_stage1_lin7_sr": {
+          "sr_0x": 2.218,
+          "sr_1x": 1.366
+        },
+        "surrogate_stage2_film_bilin_sr": {
+          "sr_0x": 2.358,
+          "sr_1x": 1.015
+        },
+        "even_conditioning_importance_l2": {
+          "E_LIQ_RANK": 0.1735,
+          "E_VOL_ABS": 0.1216,
+          "E_FUND_ABS": 0.1181,
+          "E_DISP_MOM": 0.0958,
+          "E_MKT_TURB": 0.0547,
+          "E_VOL_RATIO": 0.0488,
+          "E_OI_CHG7D": 0.0474
+        },
+        "top_12_film_interactions_std": {
+          "S_BASIS__x__E_LIQ_RANK": 0.1228,
+          "S_BASIS__x__E_VOL_ABS": -0.0872,
+          "S_CROWD__x__E_FUND_ABS": -0.0792,
+          "S_CARRY28D__x__E_VOL_ABS": 0.0777,
+          "S_MOM21D__x__E_LIQ_RANK": 0.075,
+          "S_CARRY__x__E_LIQ_RANK": -0.0722,
+          "S_CROWD__x__E_DISP_MOM": 0.0697,
+          "S_BASIS__x__E_FUND_ABS": -0.0591,
+          "S_MOM21D__x__E_DISP_MOM": 0.0574,
+          "S_CARRY28D__x__E_LIQ_RANK": -0.0525,
+          "S_CARRY28D__x__E_FUND_ABS": -0.0433,
+          "S_CARRY__x__E_VOL_RATIO": -0.0424
+        },
+        "mdp_memory_lag1_beta": 0.9763,
+        "mdp_memory_lag6_beta": 0.0071
+      },
+      "conditional_splits": {
+        "liquidity_tier_split": {
+          "MegaCap_6": {
+            "n_coins": 6,
+            "sharpe_4h_1x": 1.638,
+            "net_pnl_pct": 18.25,
+            "gross_share_pct": 37.3,
+            "corr_carry": 0.485,
+            "corr_basis": 0.331,
+            "corr_crowd": 0.401,
+            "corr_idiomom": 0.199,
+            "corr_rev24h": -0.055
+          },
+          "MidCap_10": {
+            "n_coins": 10,
+            "sharpe_4h_1x": 1.505,
+            "net_pnl_pct": 21.08,
+            "gross_share_pct": 62.7,
+            "corr_carry": 0.626,
+            "corr_basis": 0.325,
+            "corr_crowd": 0.548,
+            "corr_idiomom": 0.181,
+            "corr_rev24h": -0.034
+          }
+        },
+        "vol_regime_split": {
+          "HighVol_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.47,
+            "span9f_r2": 0.4284,
+            "alpha_ann_pct": 6.23,
+            "alpha_t_nw": 1.995,
+            "beta_carry": 0.0729,
+            "beta_basis": 0.0203,
+            "beta_crowd": 0.0399,
+            "beta_mom21d": 0.0386,
+            "beta_idio": 0.0601,
+            "beta_rev24h": 0.0193
+          },
+          "LowVol_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.84,
+            "span9f_r2": 0.5957,
+            "alpha_ann_pct": 2.75,
+            "alpha_t_nw": 0.851,
+            "beta_carry": 0.1452,
+            "beta_basis": 0.0711,
+            "beta_crowd": 0.116,
+            "beta_mom21d": 0.0887,
+            "beta_idio": 0.0295,
+            "beta_rev24h": 0.0152
+          }
+        },
+        "funding_regime_split": {
+          "HighFunding_Top50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.62,
+            "span9f_r2": 0.4271,
+            "alpha_ann_pct": 6.58,
+            "alpha_t_nw": 1.734,
+            "beta_carry": 0.0859,
+            "beta_basis": 0.0271,
+            "beta_crowd": 0.0553,
+            "beta_mom21d": 0.0369,
+            "beta_idio": 0.0813,
+            "beta_rev24h": 0.0312
+          },
+          "CalmFunding_Bot50pct": {
+            "n_days": 487,
+            "sr_1d_1x": 2.7,
+            "span9f_r2": 0.5666,
+            "alpha_ann_pct": 5.28,
+            "alpha_t_nw": 1.619,
+            "beta_carry": 0.1259,
+            "beta_basis": 0.0512,
+            "beta_crowd": 0.0972,
+            "beta_mom21d": 0.0964,
+            "beta_idio": 0.0254,
+            "beta_rev24h": 0.01
+          }
+        }
+      }
+    }
+  }
+}

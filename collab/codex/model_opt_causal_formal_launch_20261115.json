@@ -1,0 +1,10 @@
+{
+  "status": "launched",
+  "time": "2026-11-15T09:27:44.687637+08:00",
+  "pid": 74981,
+  "formal_launch": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/model_opt_causal_20261115_01/formal_launch.json",
+  "formal_launch_sha256": "67ed8ff409ac86378339781a403e539a815a6faa851e47b6fe984ac013eea98b",
+  "smoke_audit_status": "passed",
+  "registration_identity": "4875282adf750402d2747906a270ca8961abc06653257b42b5f2a41310db8e86",
+  "learning_parameters_unchanged": true
+}

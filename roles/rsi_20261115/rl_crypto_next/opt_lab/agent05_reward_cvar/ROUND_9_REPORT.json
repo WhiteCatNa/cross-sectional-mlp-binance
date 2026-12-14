@@ -1,0 +1,51 @@
+{
+  "round": 9,
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "status": "COMPLETED",
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_frozen": true,
+  "objective": "Deliver fail-closed <2s Colab GPU/CPU Pre-Flight Autograd, Invariance & SHA-256 Certificate CLI (`v18_preflight_certificate.py`) + sync `colab_bench_spec.json` (`opt05_r9_colab_v18_modeb_v2`) so Opt-16 verifies all 10 mathematical gates and exact module hashes before burning GPU minutes.",
+  "deliverables": [
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_preflight_certificate.py",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_preflight_cert.json",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/test_v18_reward_experimental.py",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/colab_bench_spec.json",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/ROUND_9_REPORT.json",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/ROUND_9_SUMMARY.md"
+  ],
+  "preflight_certificate_cpu": {
+    "certified": true,
+    "gates_passed": "10/10",
+    "measurements": {
+      "fp32_sign_even_err_4h": 0.0,
+      "fp32_sign_even_err_1h": 0.0,
+      "bellman_rel_err_4h": 1.14e-07,
+      "bellman_rel_err_1h": 9.9e-08,
+      "tail4_single_4h": 3.0038,
+      "static_bias_dyn_grad_ratio": 0.0,
+      "static_bias_stat70_grad_ratio": 0.1938,
+      "static_bias_euler_radial_dc": 1e-09,
+      "carry_bubble_grad_ratio": 0.0013,
+      "cadence_spread_reb4_to_18": 1.0179,
+      "sortino_neg_mu_smooth_vs_choppy_delta": 0.231,
+      "brake_v2_odd_err": 0.0
+    },
+    "frozen_v17_sha256": {
+      "v17_reward_loss.py": "d328f32d75881b139fcd0eaff1e4c2716337d6d7b6d822dd7f7dfad997156f98",
+      "v17_shac_adapter.py": "c70a2f48a49a8ec8907333e47c9c306f999392b75f6f2af076beeddfd48dbc5b",
+      "v17_val_gating.py": "d19144e91e851d828f6c2b937aeaffd418d4dfee0072066e5301f0fc836511fc"
+    }
+  },
+  "spec_sync_fixes": [
+    "Updated `colab_bench_spec.json` (`opt05_r9_colab_v18_modeb_v2`): fixed stale `critic_w_mono: 0.50` -> `2.5` + `critic_mono_margin: 0.02` to match `v18_colab_eval_hooks.py` & `v18_shac_adapter.py`.",
+    "Added explicit `fund_pos_cap_z: 0.25` and `w_traj_sortino: 0.08` overrides to B1 variants.",
+    "Added `mandatory_preflight_gpu_gate` (`10/10` fail-closed GPU certificate before training) and `online_training_health_monitor` (`v18_reward_health_monitor.py`, 7 tripwires)."
+  ],
+  "verification": {
+    "py_compile": "PASS",
+    "test_v18_reward_experimental": "16/16 PASSED",
+    "test_v17_reward_loss_frozen": "23/23 PASSED",
+    "combined_pytest": "39/39 PASSED",
+    "hygiene_forbidden_token_hits": 0
+  }
+}

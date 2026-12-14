@@ -1,0 +1,13 @@
+{
+  "review": "20261114_2011_evidence_followup",
+  "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/sharpe22_collaboration_20261114",
+  "files": {
+    "request.txt": "0792644ec42542e0414b5257a5bb7cf7f00b3aeef47e7a38a264887a961d6938",
+    "response.raw.json": "45d1ff8adcedd0c760210660d7b927d82c3bce80d770ef0a6248f780ea8f80bf",
+    "response.md": "b460fd2f7300ccc18ec87ac6318ef3ed14d8d9618d598b5b935fd63188eb1e7e"
+  },
+  "conversation_id": "4b557ad3-7f55-4007-adf7-2cc7da034ac6",
+  "status": "SUCCESS",
+  "duration_seconds": 432.79584,
+  "response_chars": 11223
+}

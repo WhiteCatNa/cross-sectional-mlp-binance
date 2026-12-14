@@ -1,0 +1,789 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": "7B",
+  "fold": "2026-01-01",
+  "test_bars": 1086,
+  "elapsed_sec_total": 82.33,
+  "arms": {
+    "P0_V16_Native_ProdLR": {
+      "elapsed_sec": 13.78,
+      "exact_fp32_zero_all": true,
+      "train_1x_mean": -0.4603,
+      "val_1x_mean": 0.5542,
+      "max_sigma1_mean": 1.5346,
+      "mean_stable_rank": 10.952,
+      "u30_unseen_4S_1x": 1.0852,
+      "u30_unseen_4S_2x": 0.768,
+      "pairwise_cos": {
+        "u16": 0.0311,
+        "u16_noOI": 0.0469,
+        "u44_A15": 0.104,
+        "u44_B15": 0.1263
+      },
+      "seed_stats": {
+        "u16": {
+          "mean": 2.112,
+          "min": -1.794,
+          "neg": 1
+        },
+        "u16_noOI": {
+          "mean": 1.373,
+          "min": -3.189,
+          "neg": 1
+        },
+        "u44_A15": {
+          "mean": 0.404,
+          "min": -0.336,
+          "neg": 2
+        },
+        "u44_B15": {
+          "mean": 0.631,
+          "min": -1.053,
+          "neg": 1
+        }
+      },
+      "ensemble_4s": {
+        "u16": {
+          "sr_0x": 4.8253,
+          "sr_1x": 4.3643,
+          "sr_2x": 3.9023,
+          "sr_3x": 3.4398,
+          "be_x": 10.47,
+          "ann_ret_pct": 18.9,
+          "mdd_pct": -1.39,
+          "calmar": 13.615,
+          "ann_to_x": 42.65,
+          "ex_top1_1x": 3.6477,
+          "ex_trx_1x": 4.2236,
+          "trx_gross_share_pct": 7.91,
+          "xrp_net_pnl_pct": -0.77,
+          "max_gross_share_pct": 9.15,
+          "eff_n_gross": 15.244,
+          "pos_coins": 13,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.105044,
+            "max_gross": 0.773161,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 1.8739,
+          "cbb95_hi_1x": 6.9191,
+          "sr_1x_26Q1": 3.1031,
+          "sr_1x_26Q2": 5.2857
+        },
+        "u16_noOI": {
+          "sr_0x": 3.6435,
+          "sr_1x": 3.1371,
+          "sr_2x": 2.6303,
+          "sr_3x": 2.124,
+          "be_x": 7.19,
+          "ann_ret_pct": 11.51,
+          "mdd_pct": -1.36,
+          "calmar": 8.492,
+          "ann_to_x": 40.98,
+          "ex_top1_1x": 2.2953,
+          "ex_trx_1x": 3.1402,
+          "trx_gross_share_pct": 6.96,
+          "xrp_net_pnl_pct": -1.2,
+          "max_gross_share_pct": 10.98,
+          "eff_n_gross": 15.146,
+          "pos_coins": 10,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.107589,
+            "max_gross": 0.703147,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 0.5843,
+          "cbb95_hi_1x": 5.6026,
+          "sr_1x_26Q1": 0.7016,
+          "sr_1x_26Q2": 4.9128
+        },
+        "u44_A15": {
+          "sr_0x": 1.016,
+          "sr_1x": 0.7368,
+          "sr_2x": 0.4578,
+          "sr_3x": 0.1792,
+          "be_x": 3.64,
+          "ann_ret_pct": 3.29,
+          "mdd_pct": -2.65,
+          "calmar": 1.241,
+          "ann_to_x": 29.26,
+          "ex_top1_1x": -0.8627,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 11.58,
+          "eff_n_gross": 14.142,
+          "pos_coins": 7,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.049914,
+            "max_gross": 0.350385,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -1.8272,
+          "cbb95_hi_1x": 3.3739,
+          "sr_1x_26Q1": 1.7013,
+          "sr_1x_26Q2": -0.2226
+        },
+        "u44_B15": {
+          "sr_0x": 1.7888,
+          "sr_1x": 1.4335,
+          "sr_2x": 1.0782,
+          "sr_3x": 0.7231,
+          "be_x": 5.04,
+          "ann_ret_pct": 5.58,
+          "mdd_pct": -2.34,
+          "calmar": 2.38,
+          "ann_to_x": 31.41,
+          "ex_top1_1x": 0.3477,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 9.59,
+          "eff_n_gross": 14.249,
+          "pos_coins": 10,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.058469,
+            "max_gross": 0.393375,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -1.3502,
+          "cbb95_hi_1x": 4.0243,
+          "sr_1x_26Q1": 2.1673,
+          "sr_1x_26Q2": 0.8833
+        }
+      }
+    },
+    "P1_CoreTriad_Calib": {
+      "elapsed_sec": 14.12,
+      "exact_fp32_zero_all": true,
+      "train_1x_mean": 0.0467,
+      "val_1x_mean": 0.2414,
+      "max_sigma1_mean": 1.5264,
+      "mean_stable_rank": 10.955,
+      "u30_unseen_4S_1x": 0.4584,
+      "u30_unseen_4S_2x": 0.224,
+      "pairwise_cos": {
+        "u16": 0.3056,
+        "u16_noOI": 0.3656,
+        "u44_A15": 0.2258,
+        "u44_B15": 0.2404
+      },
+      "seed_stats": {
+        "u16": {
+          "mean": 1.488,
+          "min": -3.214,
+          "neg": 1
+        },
+        "u16_noOI": {
+          "mean": 2.16,
+          "min": -3.259,
+          "neg": 1
+        },
+        "u44_A15": {
+          "mean": 0.246,
+          "min": -0.324,
+          "neg": 2
+        },
+        "u44_B15": {
+          "mean": 0.232,
+          "min": -1.74,
+          "neg": 1
+        }
+      },
+      "ensemble_4s": {
+        "u16": {
+          "sr_0x": 3.0421,
+          "sr_1x": 2.6573,
+          "sr_2x": 2.2719,
+          "sr_3x": 1.8863,
+          "be_x": 7.91,
+          "ann_ret_pct": 11.24,
+          "mdd_pct": -1.61,
+          "calmar": 6.999,
+          "ann_to_x": 36.56,
+          "ex_top1_1x": 1.6218,
+          "ex_trx_1x": 2.409,
+          "trx_gross_share_pct": 6.57,
+          "xrp_net_pnl_pct": -1.95,
+          "max_gross_share_pct": 10.81,
+          "eff_n_gross": 15.067,
+          "pos_coins": 11,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.103133,
+            "max_gross": 0.794326,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -0.2529,
+          "cbb95_hi_1x": 5.4566,
+          "sr_1x_26Q1": 2.3316,
+          "sr_1x_26Q2": 2.7457
+        },
+        "u16_noOI": {
+          "sr_0x": 3.926,
+          "sr_1x": 3.6102,
+          "sr_2x": 3.294,
+          "sr_3x": 2.9774,
+          "be_x": 12.44,
+          "ann_ret_pct": 21.63,
+          "mdd_pct": -2.21,
+          "calmar": 9.781,
+          "ann_to_x": 40.22,
+          "ex_top1_1x": 2.3354,
+          "ex_trx_1x": 3.3497,
+          "trx_gross_share_pct": 6.9,
+          "xrp_net_pnl_pct": -2.79,
+          "max_gross_share_pct": 10.72,
+          "eff_n_gross": 15.025,
+          "pos_coins": 10,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.119599,
+            "max_gross": 0.990875,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 0.7947,
+          "cbb95_hi_1x": 6.272,
+          "sr_1x_26Q1": 2.9419,
+          "sr_1x_26Q2": 4.0457
+        },
+        "u44_A15": {
+          "sr_0x": 0.7262,
+          "sr_1x": 0.5116,
+          "sr_2x": 0.2972,
+          "sr_3x": 0.0831,
+          "be_x": 3.38,
+          "ann_ret_pct": 2.29,
+          "mdd_pct": -2.23,
+          "calmar": 1.025,
+          "ann_to_x": 23.16,
+          "ex_top1_1x": -0.3029,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 10.75,
+          "eff_n_gross": 14.044,
+          "pos_coins": 7,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.053982,
+            "max_gross": 0.391962,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.1971,
+          "cbb95_hi_1x": 2.9631,
+          "sr_1x_26Q1": -0.1534,
+          "sr_1x_26Q2": 1.1439
+        },
+        "u44_B15": {
+          "sr_0x": 0.6596,
+          "sr_1x": 0.4051,
+          "sr_2x": 0.1508,
+          "sr_3x": -0.1033,
+          "be_x": 2.59,
+          "ann_ret_pct": 1.67,
+          "mdd_pct": -3.91,
+          "calmar": 0.426,
+          "ann_to_x": 25.48,
+          "ex_top1_1x": -0.4998,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 8.98,
+          "eff_n_gross": 14.477,
+          "pos_coins": 7,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.055176,
+            "max_gross": 0.39682,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.47,
+          "cbb95_hi_1x": 3.1983,
+          "sr_1x_26Q1": -0.0217,
+          "sr_1x_26Q2": 0.8924
+        }
+      }
+    },
+    "P2_CoreTriad_NoStaleBag": {
+      "elapsed_sec": 14.08,
+      "exact_fp32_zero_all": true,
+      "train_1x_mean": -0.6246,
+      "val_1x_mean": -0.3072,
+      "max_sigma1_mean": 1.5256,
+      "mean_stable_rank": 10.95,
+      "u30_unseen_4S_1x": 0.1983,
+      "u30_unseen_4S_2x": -0.0722,
+      "pairwise_cos": {
+        "u16": 0.112,
+        "u16_noOI": 0.3572,
+        "u44_A15": 0.0986,
+        "u44_B15": 0.0798
+      },
+      "seed_stats": {
+        "u16": {
+          "mean": 0.779,
+          "min": -3.055,
+          "neg": 1
+        },
+        "u16_noOI": {
+          "mean": 1.548,
+          "min": -2.909,
+          "neg": 1
+        },
+        "u44_A15": {
+          "mean": 0.305,
+          "min": -0.336,
+          "neg": 2
+        },
+        "u44_B15": {
+          "mean": -0.176,
+          "min": -2.373,
+          "neg": 2
+        }
+      },
+      "ensemble_4s": {
+        "u16": {
+          "sr_0x": 2.2256,
+          "sr_1x": 1.7945,
+          "sr_2x": 1.3636,
+          "sr_3x": 0.9334,
+          "be_x": 5.16,
+          "ann_ret_pct": 6.16,
+          "mdd_pct": -1.5,
+          "calmar": 4.098,
+          "ann_to_x": 34.04,
+          "ex_top1_1x": 0.8633,
+          "ex_trx_1x": 1.6481,
+          "trx_gross_share_pct": 5.45,
+          "xrp_net_pnl_pct": -1.95,
+          "max_gross_share_pct": 10.07,
+          "eff_n_gross": 15.096,
+          "pos_coins": 11,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.075961,
+            "max_gross": 0.534826,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -0.7545,
+          "cbb95_hi_1x": 4.3,
+          "sr_1x_26Q1": 0.7481,
+          "sr_1x_26Q2": 2.5204
+        },
+        "u16_noOI": {
+          "sr_0x": 2.9535,
+          "sr_1x": 2.5981,
+          "sr_2x": 2.2424,
+          "sr_3x": 1.8866,
+          "be_x": 8.31,
+          "ann_ret_pct": 12.84,
+          "mdd_pct": -2.1,
+          "calmar": 6.113,
+          "ann_to_x": 38.93,
+          "ex_top1_1x": 1.3938,
+          "ex_trx_1x": 2.363,
+          "trx_gross_share_pct": 6.5,
+          "xrp_net_pnl_pct": -3.19,
+          "max_gross_share_pct": 9.75,
+          "eff_n_gross": 15.259,
+          "pos_coins": 9,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.11766,
+            "max_gross": 0.952907,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 0.014,
+          "cbb95_hi_1x": 5.1775,
+          "sr_1x_26Q1": 0.6642,
+          "sr_1x_26Q2": 4.0313
+        },
+        "u44_A15": {
+          "sr_0x": 0.8886,
+          "sr_1x": 0.651,
+          "sr_2x": 0.4135,
+          "sr_3x": 0.1765,
+          "be_x": 3.74,
+          "ann_ret_pct": 2.6,
+          "mdd_pct": -2.03,
+          "calmar": 1.28,
+          "ann_to_x": 22.54,
+          "ex_top1_1x": -0.7124,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 10.3,
+          "eff_n_gross": 14.302,
+          "pos_coins": 6,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.053476,
+            "max_gross": 0.300376,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.0742,
+          "cbb95_hi_1x": 2.9879,
+          "sr_1x_26Q1": 0.0867,
+          "sr_1x_26Q2": 1.1972
+        },
+        "u44_B15": {
+          "sr_0x": 0.0496,
+          "sr_1x": -0.2543,
+          "sr_2x": -0.5579,
+          "sr_3x": -0.861,
+          "be_x": 0.16,
+          "ann_ret_pct": -0.9,
+          "mdd_pct": -3.03,
+          "calmar": -0.299,
+          "ann_to_x": 23.78,
+          "ex_top1_1x": -1.4671,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 9.95,
+          "eff_n_gross": 14.386,
+          "pos_coins": 8,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.050755,
+            "max_gross": 0.313838,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -3.1109,
+          "cbb95_hi_1x": 2.6429,
+          "sr_1x_26Q1": -0.3005,
+          "sr_1x_26Q2": -0.0744
+        }
+      }
+    },
+    "P3_SubUnivDyn_CoreTriad": {
+      "elapsed_sec": 16.71,
+      "exact_fp32_zero_all": true,
+      "train_1x_mean": -0.6441,
+      "val_1x_mean": -0.3818,
+      "max_sigma1_mean": 1.528,
+      "mean_stable_rank": 10.909,
+      "u30_unseen_4S_1x": 0.155,
+      "u30_unseen_4S_2x": -0.1126,
+      "pairwise_cos": {
+        "u16": 0.0947,
+        "u16_noOI": 0.1366,
+        "u44_A15": 0.0514,
+        "u44_B15": 0.0392
+      },
+      "seed_stats": {
+        "u16": {
+          "mean": 1.069,
+          "min": -3.335,
+          "neg": 1
+        },
+        "u16_noOI": {
+          "mean": 0.745,
+          "min": -4.286,
+          "neg": 1
+        },
+        "u44_A15": {
+          "mean": -0.037,
+          "min": -1.019,
+          "neg": 2
+        },
+        "u44_B15": {
+          "mean": -0.137,
+          "min": -2.514,
+          "neg": 2
+        }
+      },
+      "ensemble_4s": {
+        "u16": {
+          "sr_0x": 2.7944,
+          "sr_1x": 2.3882,
+          "sr_2x": 1.9826,
+          "sr_3x": 1.5779,
+          "be_x": 6.88,
+          "ann_ret_pct": 8.91,
+          "mdd_pct": -1.52,
+          "calmar": 5.852,
+          "ann_to_x": 34.12,
+          "ex_top1_1x": 1.2286,
+          "ex_trx_1x": 2.2134,
+          "trx_gross_share_pct": 8.42,
+          "xrp_net_pnl_pct": -1.17,
+          "max_gross_share_pct": 9.74,
+          "eff_n_gross": 15.258,
+          "pos_coins": 10,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.096452,
+            "max_gross": 0.613425,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -0.625,
+          "cbb95_hi_1x": 5.0723,
+          "sr_1x_26Q1": -0.1738,
+          "sr_1x_26Q2": 3.9363
+        },
+        "u16_noOI": {
+          "sr_0x": 2.5082,
+          "sr_1x": 2.1557,
+          "sr_2x": 1.8033,
+          "sr_3x": 1.4512,
+          "be_x": 7.12,
+          "ann_ret_pct": 9.56,
+          "mdd_pct": -2.15,
+          "calmar": 4.455,
+          "ann_to_x": 35.23,
+          "ex_top1_1x": 1.0464,
+          "ex_trx_1x": 1.931,
+          "trx_gross_share_pct": 7.86,
+          "xrp_net_pnl_pct": -2.7,
+          "max_gross_share_pct": 10.0,
+          "eff_n_gross": 15.151,
+          "pos_coins": 8,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.094365,
+            "max_gross": 0.694416,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -0.6269,
+          "cbb95_hi_1x": 4.7049,
+          "sr_1x_26Q1": 0.9459,
+          "sr_1x_26Q2": 2.9056
+        },
+        "u44_A15": {
+          "sr_0x": 0.4442,
+          "sr_1x": 0.1944,
+          "sr_2x": -0.0552,
+          "sr_3x": -0.3047,
+          "be_x": 1.78,
+          "ann_ret_pct": 0.69,
+          "mdd_pct": -2.84,
+          "calmar": 0.241,
+          "ann_to_x": 22.74,
+          "ex_top1_1x": -0.6528,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 8.93,
+          "eff_n_gross": 14.571,
+          "pos_coins": 5,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.040627,
+            "max_gross": 0.276551,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.768,
+          "cbb95_hi_1x": 3.0169,
+          "sr_1x_26Q1": -0.6268,
+          "sr_1x_26Q2": 0.9348
+        },
+        "u44_B15": {
+          "sr_0x": 0.4015,
+          "sr_1x": 0.1157,
+          "sr_2x": -0.17,
+          "sr_3x": -0.4554,
+          "be_x": 1.4,
+          "ann_ret_pct": 0.34,
+          "mdd_pct": -3.44,
+          "calmar": 0.1,
+          "ann_to_x": 23.17,
+          "ex_top1_1x": -0.6383,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 9.59,
+          "eff_n_gross": 14.294,
+          "pos_coins": 6,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.049331,
+            "max_gross": 0.277331,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.6876,
+          "cbb95_hi_1x": 2.8055,
+          "sr_1x_26Q1": -0.7188,
+          "sr_1x_26Q2": 0.9014
+        }
+      }
+    },
+    "P4_Full_RB_Calib": {
+      "elapsed_sec": 16.96,
+      "exact_fp32_zero_all": true,
+      "train_1x_mean": -0.7244,
+      "val_1x_mean": -0.3179,
+      "max_sigma1_mean": 1.5244,
+      "mean_stable_rank": 11.034,
+      "u30_unseen_4S_1x": 0.6042,
+      "u30_unseen_4S_2x": 0.3519,
+      "pairwise_cos": {
+        "u16": 0.1685,
+        "u16_noOI": 0.3598,
+        "u44_A15": 0.0857,
+        "u44_B15": 0.0682
+      },
+      "seed_stats": {
+        "u16": {
+          "mean": 1.529,
+          "min": -2.522,
+          "neg": 1
+        },
+        "u16_noOI": {
+          "mean": 2.149,
+          "min": -3.403,
+          "neg": 1
+        },
+        "u44_A15": {
+          "mean": 0.544,
+          "min": -0.176,
+          "neg": 1
+        },
+        "u44_B15": {
+          "mean": 0.058,
+          "min": -2.022,
+          "neg": 1
+        }
+      },
+      "ensemble_4s": {
+        "u16": {
+          "sr_0x": 3.5632,
+          "sr_1x": 3.1841,
+          "sr_2x": 2.8044,
+          "sr_3x": 2.4244,
+          "be_x": 9.4,
+          "ann_ret_pct": 13.76,
+          "mdd_pct": -1.69,
+          "calmar": 8.117,
+          "ann_to_x": 36.31,
+          "ex_top1_1x": 2.0157,
+          "ex_trx_1x": 3.0015,
+          "trx_gross_share_pct": 5.22,
+          "xrp_net_pnl_pct": -2.25,
+          "max_gross_share_pct": 10.06,
+          "eff_n_gross": 15.249,
+          "pos_coins": 11,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.091541,
+            "max_gross": 0.763985,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 0.2549,
+          "cbb95_hi_1x": 6.0496,
+          "sr_1x_26Q1": 2.5127,
+          "sr_1x_26Q2": 3.6143
+        },
+        "u16_noOI": {
+          "sr_0x": 3.7282,
+          "sr_1x": 3.4471,
+          "sr_2x": 3.1656,
+          "sr_3x": 2.8838,
+          "be_x": 13.26,
+          "ann_ret_pct": 22.92,
+          "mdd_pct": -2.32,
+          "calmar": 9.897,
+          "ann_to_x": 39.57,
+          "ex_top1_1x": 2.2083,
+          "ex_trx_1x": 3.2774,
+          "trx_gross_share_pct": 6.02,
+          "xrp_net_pnl_pct": -2.53,
+          "max_gross_share_pct": 10.11,
+          "eff_n_gross": 15.191,
+          "pos_coins": 10,
+          "total_coins": 16,
+          "c0_audit": {
+            "max_coin": 0.12771,
+            "max_gross": 1.100991,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": 0.3407,
+          "cbb95_hi_1x": 6.1598,
+          "sr_1x_26Q1": 3.5321,
+          "sr_1x_26Q2": 3.2324
+        },
+        "u44_A15": {
+          "sr_0x": 1.0985,
+          "sr_1x": 0.8746,
+          "sr_2x": 0.651,
+          "sr_3x": 0.4276,
+          "be_x": 4.91,
+          "ann_ret_pct": 3.73,
+          "mdd_pct": -2.12,
+          "calmar": 1.759,
+          "ann_to_x": 22.45,
+          "ex_top1_1x": -0.0469,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 13.07,
+          "eff_n_gross": 13.685,
+          "pos_coins": 6,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.049208,
+            "max_gross": 0.293699,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -1.2988,
+          "cbb95_hi_1x": 3.1644,
+          "sr_1x_26Q1": 0.9982,
+          "sr_1x_26Q2": 0.8063
+        },
+        "u44_B15": {
+          "sr_0x": 0.6149,
+          "sr_1x": 0.3338,
+          "sr_2x": 0.0528,
+          "sr_3x": -0.228,
+          "be_x": 2.19,
+          "ann_ret_pct": 1.16,
+          "mdd_pct": -2.77,
+          "calmar": 0.421,
+          "ann_to_x": 24.07,
+          "ex_top1_1x": -0.5391,
+          "ex_trx_1x": null,
+          "trx_gross_share_pct": null,
+          "xrp_net_pnl_pct": null,
+          "max_gross_share_pct": 9.62,
+          "eff_n_gross": 14.396,
+          "pos_coins": 7,
+          "total_coins": 15,
+          "c0_audit": {
+            "max_coin": 0.05952,
+            "max_gross": 0.388627,
+            "max_abs_net": 0.0,
+            "dead_coin_max_abs_w": 0.0
+          },
+          "cbb95_lo_1x": -2.4475,
+          "cbb95_hi_1x": 2.9698,
+          "sr_1x_26Q1": 0.4232,
+          "sr_1x_26Q2": 0.4454
+        }
+      }
+    }
+  }
+}

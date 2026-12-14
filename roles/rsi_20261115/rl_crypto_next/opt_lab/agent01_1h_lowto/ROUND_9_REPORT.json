@@ -1,0 +1,54 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 9,
+  "sprint_cycle": 4,
+  "status": "COMPLETED_VERIFIED_CLOUD_RULE_V4_COMPLIANT",
+  "cloud_rule_v4": {
+    "heavy_local_mac_compute": false,
+    "py_compile_all_py": "PASS",
+    "fast_synthetic_pytest": "14/14 PASSED in 10.69s (0 warnings, T<=64, N<=6 only)",
+    "forbidden_token_hits": 0
+  },
+  "upgrades_delivered": {
+    "opt16_colab_bench_spec_v3_fix": {
+      "file": "colab_bench_spec.json",
+      "critical_bug_fixed": "Changed opt01_gpu_l4_mode_b_v24_assemble_all5 from compute_tier='colab_cpu_or_gpu' to compute_tier='colab_l4_gpu' with explicit requires_gpu=true + depends_on=[fam0..fam4], and added explicit requires_gpu flags to all 8 jobs.",
+      "opt16_parser_verified": "Directly cross-checked against agent16_colab_cpu_bench_runner/remote_optlab_suite.py::_extract_cpu_cli_commands: cuda_available=False extracts ONLY ['opt01_cpu_v24_defensive_mtf_and_utc4h_audit'] (zero FileNotFoundError crash on CPU!); cuda_available=True extracts all 7 non-pytest jobs."
+    },
+    "dual_funding_lag2_and_variance_ratio_audit": {
+      "file": "eval_1h_v24_metrics.py",
+      "additive_keys_under_utc_4h_compounded": [
+        "vr_4h_over_1h",
+        "funding_lag2_4h_1x",
+        "funding_lag_delta_sr_4h",
+        "funding_hr7_delta_l1_mean"
+      ],
+      "opt16_parity_preserved": true,
+      "purpose": "Exposes any 0ms hr%8==7 funding-settlement race via conservative funding_lag=2 (w[t-2] at 06:00 UTC for 08:00 settlement) and reports Lo-MacKinlay Variance Ratio Var(r_4h)/(4*Var(r_1h)) alongside HAC lag-6 without altering any existing Opt-16 cross-checked keys."
+    },
+    "risk_monotone_smooth_trajectory_sortino": {
+      "file": "mode_b_v2_module.py",
+      "function": "compute_smooth_trajectory_sortino_1h_v2",
+      "config_fields": {
+        "w_traj_sortino": "default 0.0 (omitted from v2.2/v2.3 to_dict() for 100% bit-exact parity); enabled at 0.08 in with_v24_upgrades and MODE_B_V24_SQUEEZE_DEFENSE_FAM5",
+        "sortino_s0": 0.7
+      },
+      "mathematical_guarantees": [
+        "Strictly negative downside-vol gradient on BOTH mu > 0 AND mu < 0 (eliminates naive Sortino drawdown-gambling sign bug).",
+        "Exact 0.0 upside-volatility suppression (d s_tilde / d r_h == 0 whenever r_h > 0).",
+        "Bit-exact 0.00e+00 FP32 sign-even invariance.",
+        "Horizon-invariant scaling (-w_traj_sortino * H * msortino) wired into compute_attached_trajectory_penalties_1h_v2 + exact <1e-5 Bellman step-credit allocation in compute_bellman_step_credit_1h_v2."
+      ]
+    },
+    "expanded_fast_synthetic_suite": {
+      "file": "test_mode_b_v24_fast.py",
+      "tests_added": [
+        "test_v24_smooth_trajectory_sortino_monotone_and_bellman",
+        "test_v24_dual_funding_lag1_vs_lag2_and_variance_ratio",
+        "test_v24_opt16_colab_bench_spec_parser_compat"
+      ],
+      "total_tests_passed": 14
+    }
+  },
+  "next_cycle_plan": "Sprint Cycle 5 (Round 10): Add optional zero-param pre-funding hr%8==7 hold-lock (`prefund_lock_hr7`) in mode_b_v24_defensive.py so even the post-ensemble defensive overlay can guarantee exact 0.00e+00 funding_lag1==funding_lag2 parity (zero 0ms settlement race!), add a lightweight static contract & import-closure audit check across agent01_1h_lowto/*.py, and inspect any newly landed Opt-16 Colab CPU outputs."
+}

@@ -1,0 +1,8 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=450 characters.
+
+New descriptive result (no new replays): rolling 74-day windows (step 6 bars, 974 overlapping windows) on the saved 1x equity curves 2024-01..2026-11. Historical 74-day canonical Sharpe: baseline mean 1.70 sd 1.79; iter7 2.43 sd 1.63; iter8 2.49 sd 1.71. The forward window 2026-09-01..11-14 realized -2.70 / -2.05 / -1.97, i.e. below the 1st percentile of their own rolling windows (z about -2.5 to -2.7), and all three lost on price PnL.
+
+Questions:
+(1) Does "below the 1st percentile of its own history" add genuine information beyond the 74-day standard error argument, or is it the same fact restated? What is the correct statistical reading given overlapping windows?
+(2) Practically, does this change the decision to keep accumulating forward evidence versus treating the family as degraded? Any minimal check that would distinguish "regime" from "selection artifact"?
+(3) Should this calibration be reported next to the forward point estimate, and with what caveat?

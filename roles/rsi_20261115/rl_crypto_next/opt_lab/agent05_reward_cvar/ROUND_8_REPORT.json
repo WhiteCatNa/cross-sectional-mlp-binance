@@ -1,0 +1,32 @@
+{
+  "agent": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "round": 8,
+  "sprint": "30-Minute Continuous Optimization Sprint (Cloud Rule V4 Enforced)",
+  "status": "COMPLETED_ALL_GATES_PASSED",
+  "governance_compliance": {
+    "cloud_rule_v4_zero_heavy_mac_compute": true,
+    "live_v17_modules_untouched_frozen": [
+      "v17_reward_loss.py",
+      "v17_shac_adapter.py",
+      "v17_val_gating.py"
+    ],
+    "pytest_v18_lightweight": "15/15 PASSED (38/38 combined V17+V18)",
+    "hygiene_forbidden_token_hits": 0
+  },
+  "core_upgrades_round8": [
+    "Built `v18_reward_health_monitor.py` (`HealthTripwireThresholds.for_4h / for_1h` + `RewardHealthMonitor`): zero-overhead live Colab reward-hack & gradient-stability monitor detecting all 7 empirically audited failure modes (`EXPOSURE_COLLAPSE_HACK`, `TURNOVER_EXPLOSION`, `TURNOVER_FREEZE`, `STATIC_COIN_BIAS_DRIFT`, `CRITIC_QUANTILE_CROSSING`, `NON_FINITE_LOSS_OR_GRAD / GRAD_EXPLOSION / VANISHING_DEAD_ACTOR_GRAD`, `BRAKE_OVERFIRE_1H`).",
+    "Wired zero-cost scalar telemetry (`vol_util_mean`, `static_r_signed`, `static_abs_hhi_ratio`) directly into `compute_v18_trajectory_loss` and `v18_cvar_shac_actor_critic_update` / `modeb_v2_shac_actor_critic_update` return dicts so `RewardHealthMonitor.record_step(it, stats)` plugs in with 1 line and ZERO extra compute.",
+    "Added deterministic synthetic unit proof (`test_v18_reward_health_monitor_all_tripwires_and_healthy_regime`) verifying HEALTHY baseline and all 10 tripwire edge cases."
+  ],
+  "deliverables_round8": [
+    "v18_reward_health_monitor.py",
+    "v18_reward_experimental.py",
+    "v18_shac_adapter.py",
+    "test_v18_reward_experimental.py",
+    "ROUND_8_REPORT.json",
+    "ROUND_8_SUMMARY.md"
+  ],
+  "next_round9_targets": [
+    "Write standalone `v18_gradient_audit_cli.py` (lightweight <2s synthetic multi-regime autograd verifier for Colab pre-flight check: verifies all 12 V18 terms across N in {12,16,36}, H in {24,36,54}, reb in {4,6,9,18}, normal/crash30/bubble/static-bias regimes in one JSON preflight certificate before Opt-16 launches GPU runs!)."
+  ]
+}

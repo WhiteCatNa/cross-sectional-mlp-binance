@@ -1,0 +1,13 @@
+{
+  "review": "20261114_2240_admissibility",
+  "source_dir": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/forward_oos_20261114",
+  "files": {
+    "request.txt": "c03b7c4fed53eda369b3ef5ea4aceda39bb217e227ec83071a88276eed24ad14",
+    "response.raw.json": "787d3b4059a0f6a27adb3d48d0c3d9067ee109aa663be964bca73d45ed6612cd",
+    "response.md": "1172424d13e6e3778d0d9a5c544552c1f2c458b8323c41412205f6291d1fa002"
+  },
+  "conversation_id": "44acac97-9c89-44d7-9b89-e817ddeba688",
+  "status": "SUCCESS",
+  "duration_seconds": 31.135789,
+  "response_chars": 902
+}

@@ -1,0 +1,225 @@
+{
+  "owner": "Opt-13 (Missing-OI & Feed-Degradation Resilience Lab)",
+  "executor": "Opt-16 (Colab CPU/GPU Benchmark Runner)",
+  "version": "r3_v2.0",
+  "cloud_rule": "Cloud Rule V4 — execute all historical bundle & multi-fold benchmarks strictly on Colab CPU/GPU (allow_tf32=False); zero heavy compute on Mac",
+  "data_scope": "Strictly legal <= 2026-09-01 frozen bundles (`bundles/u16_binance_4h_bundle.npz`, `bundles/u60_binance_4h_bundle.npz`, `checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz`) and existing <= 2026-09-01 checkpoints only",
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+  "colab_runner_script": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent13_missing_oi_resilience/run_colab_opt13_benchmarks.py",
+  "benchmarks": [
+    {
+      "id": "OPT13_COLAB_B1_HIST_MISSING_OI_AUDIT_U16_U60_1H",
+      "title": "Historical Feed-Degradation, Lag-Echo & Zero-Poisoning Forensic Audit on Frozen <= 2026-09-01 Bundles (u16 4h, u60 4h, u16 1h)",
+      "cli_command": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent13_missing_oi_resilience/run_colab_opt13_benchmarks.py --run-b1-colab --out-json roles/rsi_20261115/rl_crypto_next/opt_lab/agent13_missing_oi_resilience/colab_b1_results.json",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+      "entrypoints": [
+        "audit_panel_feed_degradation",
+        "LiveModalityAvailabilityDetector",
+        "recompute_resilient_v17_oi_lsr_channels",
+        "zero_poisoning_xs_rank_torch",
+        "causal_masked_ewma_decay_to_zero"
+      ],
+      "compute_target": "Colab_CPU",
+      "estimated_min": 0.5,
+      "protocol": {
+        "bundles": [
+          "bundles/u16_binance_4h_bundle.npz",
+          "bundles/u60_binance_4h_bundle.npz",
+          "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+        ],
+        "detector_cfg": {
+          "eps_zero": 1e-7,
+          "eps_stale": 1e-7,
+          "eps_xs_flat": 1e-6,
+          "stale_bars": 3,
+          "oi_fast_zero_bars": 2,
+          "zero_run_bars": 1,
+          "min_valid_coins": 3,
+          "min_coverage_frac": 0.25,
+          "recovery_warmup_bars": 3,
+          "recovery_confirm_bars": 1
+        },
+        "measurements": [
+          "yearly_missing_zero_stale_flat_lag_echo_rates_2021_to_2026",
+          "upstream_vs_zero_poisoning_rank_max_and_mean_abs_diff_on_healthy_and_missing_coins",
+          "upstream_zombie_ewma_freeze_bars_vs_decay_to_zero",
+          "vectorized_vs_streaming_wall_clock_speedup",
+          "exact_fp32_causality_sign_odd_perm_dead_coin_errors"
+        ],
+        "invariants_required": [
+          "caus_err == 0.0",
+          "odd_err == 0.0",
+          "even_err == 0.0",
+          "perm_err == 0.0",
+          "dead_err == 0.0",
+          "nan_count == 0"
+        ]
+      }
+    },
+    {
+      "id": "OPT13_COLAB_B2_ZERO_RETRAIN_DEGRADATION_STRESS_V16_V17",
+      "title": "Zero-Retrain 13-Regime Feed-Degradation Stress Test on Real <= 2026-09-01 V16 & V17 Checkpoints",
+      "cli_command": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent13_missing_oi_resilience/run_colab_opt13_benchmarks.py --run-b2-colab --device cuda --out-json roles/rsi_20261115/rl_crypto_next/opt_lab/agent13_missing_oi_resilience/colab_b2_results.json",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+      "entrypoints": [
+        "ResilientV17InferenceWrapper",
+        "ResilientFeatureSanitizer",
+        "project_weights_resilient_v17_torch",
+        "compute_resilient_squeeze_brake_gate",
+        "ModalityHealthPortfolioGuard",
+        "inject_feed_degradation"
+      ],
+      "compute_target": "Colab_CPU_or_T4",
+      "estimated_min": 2.5,
+      "protocol": {
+        "bundles": ["bundles/u16_binance_4h_bundle.npz", "bundles/u60_binance_4h_bundle.npz"],
+        "folds": "splits[0..5] (2024-01-01 .. 2026-09-01 strictly purged walk-forward)",
+        "fault_modes": [
+          "healthy",
+          "oi_100_outage",
+          "lsr_100_outage",
+          "taker_100_outage",
+          "full_micro_outage",
+          "partial_new_coins_50pct",
+          "stale_frozen_feed",
+          "frozen_raw_oi_lag_echo",
+          "constant_placeholder_feed",
+          "nan_inf_corruption",
+          "sudden_outage_and_recovery",
+          "intermittent_api_flapping",
+          "single_coin_survivor"
+        ],
+        "arms": [
+          {
+            "name": "A0_RAW_UNPROTECTED",
+            "description": "Raw V17/V16 actor + upstream SqueezeBrake under each fault mode"
+          },
+          {
+            "name": "A1_SANITIZER_AND_RECOMPUTE",
+            "description": "recompute_resilient_v17_oi_lsr_channels + ResilientFeatureSanitizer (zero-poisoning rank + fast-OI sentinel + stale/flat quarantine + temporal cliff guard)"
+          },
+          {
+            "name": "A2_FULL_RESILIENT_WRAPPER_PLUS_BRAKE_GUARD",
+            "description": "ResilientV17InferenceWrapper (partial_outage_parity=True) + project_weights_resilient_v17_torch (fallback SqueezeBrake + ModalityHealthPortfolioGuard transition damper + recovery_confirm_bars=1)"
+          }
+        ],
+        "report_metrics": [
+          "sr_0x",
+          "sr_1x",
+          "sr_2x",
+          "sr_3x",
+          "be_x",
+          "ann_ret_pct",
+          "mdd_pct",
+          "calmar",
+          "ann_to_x",
+          "ex_trx_1x",
+          "xrp_net_pnl_pct",
+          "sr_1x_25SepDec_Bear",
+          "sr_1x_26JulAug",
+          "pos_coins",
+          "healthy_parity_max_weight_diff",
+          "outage_sr_retention_vs_healthy_pct",
+          "partial_degraded_vs_healthy_coin_gross_ratio",
+          "flapping_turnover_reduction_pct",
+          "c0_violations"
+        ],
+        "invariants_required": [
+          "allow_tf32 == False",
+          "odd_err == 0.0",
+          "caus_err == 0.0",
+          "perm_err < 1e-5",
+          "dead_err == 0.0",
+          "c0_violations == 0"
+        ]
+      }
+    },
+    {
+      "id": "OPT13_COLAB_B3_HIERARCHICAL_4STREAM_ACTOR_TRAIN_ABLATION",
+      "title": "6-Fold Training Ablation: Complete Drop-In `ResilientV17PolicyActor` (2-Level Hierarchical `OI/LSR/Taker -> Price/Funding/Basis/Crowd` + Variance Parity) vs 3-Stream V17",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+      "entrypoints": [
+        "ResilientV17PolicyActor",
+        "GracefulFallbackStreamRouter",
+        "project_weights_resilient_v17_torch",
+        "recompute_resilient_v17_oi_lsr_channels"
+      ],
+      "compute_target": "Colab_L4_or_T4",
+      "estimated_min": 6.0,
+      "protocol": {
+        "train_bundle": "bundles/u60_binance_4h_bundle.npz",
+        "eval_bundles": ["bundles/u16_binance_4h_bundle.npz"],
+        "eval_fault_modes": [
+          "healthy",
+          "oi_100_outage",
+          "lsr_100_outage",
+          "full_micro_outage",
+          "partial_new_coins_50pct",
+          "stale_frozen_feed",
+          "frozen_raw_oi_lag_echo",
+          "intermittent_api_flapping"
+        ],
+        "folds": "splits[0..5] (2024-01-01 .. 2026-09-01)",
+        "seeds": [11313, 11414, 11515],
+        "arms": [
+          {
+            "name": "B0_V17_3STREAM_BASELINE",
+            "router": "EquivariantV17GrandActor (3-stream Price/Carry[with ch57]/Crowd)",
+            "use_resilient_recompute": false,
+            "use_fallback_brake": false
+          },
+          {
+            "name": "B1_RESILIENT_V17_2LEVEL_HIERARCHICAL_ACTOR",
+            "router": "ResilientV17PolicyActor (2-level hierarchical OI/LSR/Taker -> Price/Funding/Basis/Crowd, ch57 quarantined to Crowd/OI, use_variance_parity=True, temporal cliff guard)",
+            "use_resilient_recompute": true,
+            "use_fallback_brake": true
+          }
+        ],
+        "invariants_required": [
+          "allow_tf32 == False",
+          "odd_err == 0.0",
+          "caus_err == 0.0",
+          "perm_err < 1e-6",
+          "dead_err == 0.0",
+          "c0_violations == 0"
+        ]
+      }
+    },
+    {
+      "id": "OPT13_COLAB_B4_1H_MISSING_OI_TAKER_STRESS",
+      "title": "1h Bundle (`u16_binance_1h_bundle.npz`) Taker + LSR + OI Feed-Degradation Stress Benchmark",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent13_missing_oi_resilience.missing_oi_resilience",
+      "entrypoints": [
+        "get_1h_modality_schema",
+        "ResilientFeatureSanitizer",
+        "GracefulFallbackStreamRouter",
+        "audit_panel_feed_degradation"
+      ],
+      "compute_target": "Colab_CPU",
+      "estimated_min": 1.0,
+      "protocol": {
+        "bundle": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+        "fault_modes": [
+          "healthy",
+          "oi_100_outage",
+          "taker_100_outage",
+          "full_micro_outage",
+          "partial_new_coins_50pct",
+          "stale_frozen_feed",
+          "frozen_raw_oi_lag_echo",
+          "intermittent_api_flapping"
+        ],
+        "report_metrics": [
+          "sr_0x",
+          "sr_1x",
+          "sr_2x",
+          "sr_3x",
+          "be_x",
+          "mdd_pct",
+          "ann_to_x",
+          "outage_sr_retention_vs_healthy_pct"
+        ]
+      }
+    }
+  ]
+}

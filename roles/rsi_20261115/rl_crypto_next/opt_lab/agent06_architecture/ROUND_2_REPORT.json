@@ -1,0 +1,347 @@
+{
+  "round": 2,
+  "agent": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "preset_param_table": {
+    "V17_Full_d48": {
+      "actor_params": 26861,
+      "critic_params": 12842,
+      "total_params": 39703
+    },
+    "V17_Compact_d32": {
+      "actor_params": 15173,
+      "critic_params": 6802,
+      "total_params": 21975
+    },
+    "V17_Snap_PairInert_d48": {
+      "actor_params": 22469,
+      "critic_params": 12842,
+      "total_params": 35311
+    },
+    "V17_BasisOnly_Compact_d32": {
+      "actor_params": 14917,
+      "critic_params": 6802,
+      "total_params": 21719
+    },
+    "V17_PriceBasis_d48": {
+      "actor_params": 26477,
+      "critic_params": 12842,
+      "total_params": 39319
+    }
+  },
+  "hourly_1h_param_comparison": {
+    "base_1h_actor_params": 39624,
+    "v17_1h_actor_params": 24731,
+    "actor_reduction_pct": 37.59,
+    "base_1h_critic_params": 25418,
+    "v17_1h_critic_params": 11738,
+    "critic_reduction_pct": 53.82
+  },
+  "round1_vs_round2_vectorized_ema_speedup": {
+    "N8_L16": {
+      "r1_fwd_ms": 2.801,
+      "r2_fwd_ms": 2.071,
+      "fwd_speedup_x": 1.35,
+      "r1_fwdbwd_ms": 9.13,
+      "r2_fwdbwd_ms": 4.853,
+      "fwdbwd_speedup_x": 1.88
+    },
+    "N16_L16": {
+      "r1_fwd_ms": 3.808,
+      "r2_fwd_ms": 2.972,
+      "fwd_speedup_x": 1.28,
+      "r1_fwdbwd_ms": 15.902,
+      "r2_fwdbwd_ms": 6.951,
+      "fwdbwd_speedup_x": 2.29
+    },
+    "N60_L16": {
+      "r1_fwd_ms": 10.909,
+      "r2_fwd_ms": 8.593,
+      "fwd_speedup_x": 1.27,
+      "r1_fwdbwd_ms": 33.739,
+      "r2_fwdbwd_ms": 18.901,
+      "fwdbwd_speedup_x": 1.79
+    }
+  },
+  "cpu_speed_matrix_N8_16_60_L12_16_24": [
+    {
+      "B": 16,
+      "N": 8,
+      "v16_actor_fwd_ms": 0.995,
+      "v16_actor_fwdbwd_ms": 2.804,
+      "v16_critic_fwdbwd_ms": 0.447,
+      "v17_snap_d48_fwd_ms": 1.684,
+      "v17_snap_d48_fwdbwd_ms": 3.377,
+      "v17_critic_d48_fwdbwd_ms": 0.473,
+      "v17_critic_d32_fwdbwd_ms": 0.451,
+      "temporal_by_L": {
+        "L12": {
+          "v17_full_d48_fwd_ms": 2.252,
+          "v17_full_d48_fwdbwd_ms": 4.972,
+          "v17_compact_d32_fwd_ms": 1.921,
+          "v17_compact_d32_fwdbwd_ms": 4.562
+        },
+        "L16": {
+          "v17_full_d48_fwd_ms": 2.071,
+          "v17_full_d48_fwdbwd_ms": 4.853,
+          "v17_compact_d32_fwd_ms": 2.071,
+          "v17_compact_d32_fwdbwd_ms": 4.613
+        },
+        "L24": {
+          "v17_full_d48_fwd_ms": 2.354,
+          "v17_full_d48_fwdbwd_ms": 5.826,
+          "v17_compact_d32_fwd_ms": 2.227,
+          "v17_compact_d32_fwdbwd_ms": 5.354
+        }
+      }
+    },
+    {
+      "B": 16,
+      "N": 16,
+      "v16_actor_fwd_ms": 1.371,
+      "v16_actor_fwdbwd_ms": 3.161,
+      "v16_critic_fwdbwd_ms": 0.57,
+      "v17_snap_d48_fwd_ms": 1.548,
+      "v17_snap_d48_fwdbwd_ms": 3.717,
+      "v17_critic_d48_fwdbwd_ms": 0.529,
+      "v17_critic_d32_fwdbwd_ms": 0.49,
+      "temporal_by_L": {
+        "L12": {
+          "v17_full_d48_fwd_ms": 2.862,
+          "v17_full_d48_fwdbwd_ms": 6.726,
+          "v17_compact_d32_fwd_ms": 2.609,
+          "v17_compact_d32_fwdbwd_ms": 6.413
+        },
+        "L16": {
+          "v17_full_d48_fwd_ms": 2.972,
+          "v17_full_d48_fwdbwd_ms": 6.951,
+          "v17_compact_d32_fwd_ms": 3.092,
+          "v17_compact_d32_fwdbwd_ms": 6.718
+        },
+        "L24": {
+          "v17_full_d48_fwd_ms": 3.092,
+          "v17_full_d48_fwdbwd_ms": 7.749,
+          "v17_compact_d32_fwd_ms": 3.233,
+          "v17_compact_d32_fwdbwd_ms": 6.607
+        }
+      }
+    },
+    {
+      "B": 16,
+      "N": 60,
+      "v16_actor_fwd_ms": 3.495,
+      "v16_actor_fwdbwd_ms": 7.458,
+      "v16_critic_fwdbwd_ms": 2.086,
+      "v17_snap_d48_fwd_ms": 5.422,
+      "v17_snap_d48_fwdbwd_ms": 11.522,
+      "v17_critic_d48_fwdbwd_ms": 1.359,
+      "v17_critic_d32_fwdbwd_ms": 0.868,
+      "temporal_by_L": {
+        "L12": {
+          "v17_full_d48_fwd_ms": 8.248,
+          "v17_full_d48_fwdbwd_ms": 18.828,
+          "v17_compact_d32_fwd_ms": 6.066,
+          "v17_compact_d32_fwdbwd_ms": 13.525
+        },
+        "L16": {
+          "v17_full_d48_fwd_ms": 8.593,
+          "v17_full_d48_fwdbwd_ms": 18.901,
+          "v17_compact_d32_fwd_ms": 6.397,
+          "v17_compact_d32_fwdbwd_ms": 14.258
+        },
+        "L24": {
+          "v17_full_d48_fwd_ms": 9.284,
+          "v17_full_d48_fwdbwd_ms": 20.587,
+          "v17_compact_d32_fwd_ms": 7.018,
+          "v17_compact_d32_fwdbwd_ms": 16.809
+        }
+      }
+    }
+  ],
+  "streaming_rollout_5844_bars_benchmark": {
+    "rebalance_steps": 974,
+    "equivalent_4h_bars": 5844,
+    "N": 16,
+    "L": 16,
+    "v16_rollout_ms": 627.2,
+    "v17_windowed_rollout_ms": 1114.4,
+    "v17_rolling_buffer_rollout_ms": 1141.0,
+    "streaming_vs_window_speedup": 0.98,
+    "v17_stream_overhead_vs_v16_x": 1.82
+  },
+  "colab_l4_t4_roofline_estimates": {
+    "V16_Baseline_d64": {
+      "N16": {
+        "total_fwdbwd_mflops": 82.24,
+        "est_peak_act_mb": 1.8,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.021,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.131
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.364,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.175
+        }
+      },
+      "N60": {
+        "total_fwdbwd_mflops": 308.48,
+        "est_peak_act_mb": 6.8,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.024,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.131
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.373,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.176
+        }
+      }
+    },
+    "V17_Snap_PairInert_d48": {
+      "N16": {
+        "total_fwdbwd_mflops": 47.68,
+        "est_peak_act_mb": 1.5,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 0.811,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.104
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.082,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.139
+        }
+      },
+      "N60": {
+        "total_fwdbwd_mflops": 211.84,
+        "est_peak_act_mb": 8.2,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 0.812,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.104
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.089,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.139
+        }
+      }
+    },
+    "V17_Full_d48_L16_Round2Vec": {
+      "N16": {
+        "total_fwdbwd_mflops": 117.44,
+        "est_peak_act_mb": 4.1,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.141,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.146
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.525,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.195
+        }
+      },
+      "N60": {
+        "total_fwdbwd_mflops": 472.32,
+        "est_peak_act_mb": 18.4,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.145,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.147
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.54,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.197
+        }
+      }
+    },
+    "V17_Compact_d32_L16_Round2Vec": {
+      "N16": {
+        "total_fwdbwd_mflops": 68.8,
+        "est_peak_act_mb": 2.8,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.141,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.146
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.523,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.195
+        }
+      },
+      "N60": {
+        "total_fwdbwd_mflops": 275.84,
+        "est_peak_act_mb": 12.1,
+        "NVIDIA_L4_FP32": {
+          "actor_fwdbwd_est_ms": 1.143,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.146
+        },
+        "Tesla_T4_FP32": {
+          "actor_fwdbwd_est_ms": 1.532,
+          "bottleneck": "kernel_launch_bound",
+          "actor_time_per_fold_seed_sec": 0.196
+        }
+      }
+    }
+  },
+  "real_2021_2023_u16_15step_shac_dynamics": {
+    "V16_Baseline_d64": {
+      "actor_params": 41814,
+      "critic_params": 23178,
+      "elapsed_sec_15steps": 0.353,
+      "traj_rew_start3_mean": -0.5344,
+      "traj_rew_end3_mean": 0.2103,
+      "critic_loss_start": 1.0396,
+      "critic_loss_end": 0.5604,
+      "mean_rebalance_turnover": 0.1011,
+      "post_update_exact_fp32_zero": true,
+      "last_inertial_hold_frac": null,
+      "last_attn_norm_H": null
+    },
+    "V17_Snap_PairInert_d48": {
+      "actor_params": 22469,
+      "critic_params": 12842,
+      "elapsed_sec_15steps": 0.353,
+      "traj_rew_start3_mean": -0.1148,
+      "traj_rew_end3_mean": -0.1955,
+      "critic_loss_start": 1.6283,
+      "critic_loss_end": 1.0675,
+      "mean_rebalance_turnover": 0.0667,
+      "post_update_exact_fp32_zero": true,
+      "last_inertial_hold_frac": 0.1607,
+      "last_attn_norm_H": 0.8838
+    },
+    "V17_Full_d48_L16": {
+      "actor_params": 26861,
+      "critic_params": 12842,
+      "elapsed_sec_15steps": 0.483,
+      "traj_rew_start3_mean": -1.0687,
+      "traj_rew_end3_mean": 0.0569,
+      "critic_loss_start": 2.1195,
+      "critic_loss_end": 0.9889,
+      "mean_rebalance_turnover": 0.0712,
+      "post_update_exact_fp32_zero": true,
+      "last_inertial_hold_frac": 0.0893,
+      "last_attn_norm_H": 0.9154
+    },
+    "V17_Compact_d32_L16": {
+      "actor_params": 15173,
+      "critic_params": 6802,
+      "elapsed_sec_15steps": 0.46,
+      "traj_rew_start3_mean": -0.1708,
+      "traj_rew_end3_mean": 0.059,
+      "critic_loss_start": 1.9444,
+      "critic_loss_end": 1.106,
+      "mean_rebalance_turnover": 0.0729,
+      "post_update_exact_fp32_zero": true,
+      "last_inertial_hold_frac": 0.1071,
+      "last_attn_norm_H": 0.886
+    }
+  }
+}

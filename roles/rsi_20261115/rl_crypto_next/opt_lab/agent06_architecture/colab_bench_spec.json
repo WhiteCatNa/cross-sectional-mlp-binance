@@ -1,0 +1,89 @@
+{
+  "spec_version": "v18.7",
+  "owner": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "target_runner": "Opt-16 (Colab L4/T4 GPU)",
+  "runner_script": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent06_architecture/run_v18_colab_bench.py",
+  "runner_cmd_colab": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent06_architecture/run_v18_colab_bench.py --device cuda --out colab_v18_gpu_report.json",
+  "cloud_rule_v4_compliant": true,
+  "v17_api_frozen": true,
+  "modules": {
+    "v18_4h": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent06_architecture.v18_factor_isolated_arch",
+    "v18_1h": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent06_architecture.v18_1h_factor_isolated",
+    "v18_families": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent06_architecture.v18_colab_families"
+  },
+  "fp32_policy": {
+    "allow_tf32_matmul": false,
+    "allow_tf32_cudnn": false,
+    "enforce_fn": "enforce_exact_fp32_v18"
+  },
+  "datasets_permitted": [
+    "bundles/u16_binance_4h_bundle.npz (<= 2026-09-01 frozen, train slice < 2024-01-01)",
+    "bundles/u60_binance_4h_bundle.npz (<= 2026-09-01 frozen, train slice < 2024-01-01)",
+    "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz (<= 2026-09-01 frozen, train slice < 2024-01-01)"
+  ],
+  "benchmarks": [
+    {
+      "id": "v18_3_variable_n_gpu_invariance_sparse_precompute_and_roofline",
+      "description": "Verify 0.00e+00 FP32 sign-odd/even/e2e-C0/missing-OI-poison/cross-stream-temporal-shock/causal-prefix, <1e-6 perm & sparse-precompute equivalence, zero OI-dilution, zero quantile crossings, and fwd+bwd+rollout latency & VRAM across N=(8, 16, 60) & L=(12, 16, 24) on Colab L4/T4.",
+      "presets": [
+        "V18_Grand4Stream_d16",
+        "V18_Compact4Stream_d12",
+        "V18_BasisNonBasis_SealedMom_d16",
+        "V18_V15Compat_4Stream_d16"
+      ],
+      "n_coins_grid": [8, 16, 60],
+      "seq_len_grid": [12, 16, 24],
+      "batch_size": 16,
+      "hard_gates": {
+        "max_sign_odd_err": 0.0,
+        "max_e2e_c0_odd_err": 0.0,
+        "max_sign_even_err": 0.0,
+        "max_perm_err": 1e-6,
+        "max_sparse_precompute_match_diff": 1e-6,
+        "max_missing_oi_poison_err": 0.0,
+        "max_cross_stream_mom_1e5_shock_leak": 0.0,
+        "max_oi_50pct_outage_dilution_err": 1e-5,
+        "max_dead_coin_leak_err": 0.0,
+        "min_quantile_gap": 9.9e-5,
+        "max_w_mom_under_multi_stream": 0.45001,
+        "max_hedged_pair_crowd_energy": 1e-6,
+        "min_crowded_squeeze_crowd_energy": 0.85
+      }
+    },
+    {
+      "id": "v18_3_4h_5seed_real_shac_ablation",
+      "description": "5-seed apples-to-apples 4h CVaR-SHAC training ablation on u16 & u60 (2021-2023) comparing V18.3 (with project_weights_v18_torch, v18_factor_diversity_and_orth_loss, v18_monotone_quantile_huber_loss) vs frozen V17 & V16.",
+      "seeds": [101, 202, 303, 404, 505],
+      "candidates": [
+        "V16_Baseline_d64",
+        "V17_Full_d48 (frozen live control)",
+        "V18_Grand4Stream_d16",
+        "V18_Compact4Stream_d12",
+        "V18_BasisNonBasis_SealedMom_d16"
+      ],
+      "aux_losses": {
+        "actor_aux_fn": "v18_factor_diversity_and_orth_loss",
+        "actor_aux_kwargs": {"w_ent": 0.015, "w_orth": 0.020, "target_norm_ent": 0.85},
+        "critic_loss_fn": "v18_monotone_quantile_huber_loss",
+        "critic_loss_kwargs": {"kappa": 0.5, "tail_weight": 1.35, "tail_tau_cut": 0.25}
+      },
+      "ablation_toggles": [
+        {"name": "cap_mom_ablation", "cap_mom": [0.45, 0.60, 1.0]},
+        {"name": "gram_schmidt_ablation", "use_gram_schmidt_orth": [true, false]},
+        {"name": "missing_oi_stress", "drop_oi_coin_fracs": [0.0, 0.25, 0.50, 0.90, 1.0]}
+      ]
+    },
+    {
+      "id": "v18_3_1h_native_dynamic_prefix_ablation",
+      "description": "3-seed native 1h CVaR-SHAC ablation on frozen u16_binance_1h_bundle.npz (2021-2023) comparing V18_1H (`28,992` params, -55.7% vs StreamNorm1HActor+CVaR1HCritic `65,444`) with project_weights_v18_1h_torch & 4-stream separation (mom=9, carry=12, nonbasis_orderflow=9, crowd_oi=6).",
+      "seeds": [101, 202, 303],
+      "rebalance_bars_grid": [6, 12],
+      "seq_len": 24,
+      "candidates": [
+        "StreamNorm1H_Baseline_d64",
+        "V18_1H_4Stream_d16",
+        "V18_1H_4Stream_BasisOnly_d16"
+      ]
+    }
+  ]
+}

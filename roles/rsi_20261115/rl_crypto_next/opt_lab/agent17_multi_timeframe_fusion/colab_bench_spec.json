@@ -1,0 +1,154 @@
+{
+  "spec_version": "opt17_r3_mtf_orthogonal_fusion_colab_cpu",
+  "owner": "Opt-17 (Causal Multi-Timeframe 4h+1h Orthogonal Fusion Lab)",
+  "executor": "Opt-16 (Colab CPU Benchmark Runner)",
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent17_multi_timeframe_fusion.mtf_orthogonal_fusion",
+  "cloud_rule_v4_compliant": true,
+  "compute_tier": "colab_cpu",
+  "estimated_total_minutes": 1,
+  "cli_entrypoint": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent17_multi_timeframe_fusion.mtf_orthogonal_fusion --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent17_multi_timeframe_fusion/colab_bench_spec.json --output roles/rsi_20261115/rl_crypto_next/opt_lab/agent17_multi_timeframe_fusion/colab_bench_results.json",
+  "data_scope_strict": {
+    "max_date_inclusive": "2026-09-01",
+    "eval_start": "2024-01-01",
+    "eval_end": "2026-09-01",
+    "bundle_1h": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+    "bundle_4h": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+    "primary_metric_law": "ALL Sharpe, Newey-West HAC Sharpe, Calmar, MDD, Kurtosis, Bear, and 26JulAug metrics MUST be evaluated strictly on UTC 4h-compounded returns (BARS_PER_YEAR_4H=2190); 1h VR_4 inflation reported explicitly as diagnostic only."
+  },
+  "benchmarks": [
+    {
+      "id": "B1_Core_ModeA4h_Plus_ModeBV2_1h_2Sleeve",
+      "description": "Direct apples-to-apples cure of naive 50/50 MTF degradation (+2.63 -> +2.36, 26JulAug=-1.07) and naive InvCorrDD (+2.05, 26JulAug=-2.17) on ModeA_4h_Baseline + ModeB_V2_1h_CausalInvCorrDD.",
+      "anchor_4h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeA_4h_Baseline_1hEval_oos.npz",
+      "sleeve_1h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeB_V2_1h_WtEns_24S_CausalInvCorrDD_oos.npz",
+      "reference_baselines_npz": {
+        "MTF_4hModeA_1hModeBV2_Eq50_50": "checkpoints/rl_crypto_next/hourly_1h_v2/MTF_4hModeA_1hModeBV2_Eq50_50_oos.npz",
+        "MTF_4hModeA_1hModeBV2_CausalInvCorrDD": "checkpoints/rl_crypto_next/hourly_1h_v2/MTF_4hModeA_1hModeBV2_CausalInvCorrDD_oos.npz",
+        "ModeB_V2_1h_Standalone": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeB_V2_1h_WtEns_24S_CausalInvCorrDD_oos.npz"
+      },
+      "variants": [
+        { "name": "OrthoGS_CovHybrid_Cone_SqGate_A030", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030" },
+        { "name": "OrthoGS_CovHybrid_Cone_SqGate_A022_LowTO", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A022_LowTO" },
+        { "name": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate" },
+        { "name": "OrthoGS_HP168_JamesSteinIR_LowTO", "preset": "OrthoGS_HP168_JamesSteinIR_LowTO" },
+        { "name": "OrthoGS_CovInst_ExactLinear_SqGate_A030", "preset": "OrthoGS_CovInst_ExactLinear_SqGate_A030" },
+        { "name": "OrthoGS_CovEWMA_Cone_SqGate_A030", "preset": "OrthoGS_CovEWMA_Cone_SqGate_A030" },
+        { "name": "OrthoGS_DualCovRet_Cone_SqGate_A030", "preset": "OrthoGS_DualCovRet_Cone_SqGate_A030" },
+        { "name": "OrthoGS_CovHybrid_Cone_ExactZC0000_A028", "preset": "OrthoGS_CovHybrid_Cone_ExactZC0000_A028" },
+        { "name": "OrthoGS_CovHybrid_NoPerfGate_Ablation_A030", "preset": "OrthoGS_CovHybrid_NoPerfGate_Ablation_A030" }
+      ],
+      "acceptance_criteria": {
+        "hard_c0_all_pass": true,
+        "beat_naive_eq50_sr_4h_1x": true,
+        "beat_anchor_4h_sr_4h_1x_target": true,
+        "julaug26_4h_1x_min": 0.0,
+        "max_abs_net_max": 0.05
+      }
+    },
+    {
+      "id": "B2_MultiFamily_ModeA4h_Plus_4x1hFamilies",
+      "description": "Per-family causal Gram-Schmidt + High-Pass Innovation Filter & independent 4-pillar squeeze gating on {H1V2_Fam1, Fam2, Fam3, Fam4}: silences trapped slow carry (Fam2) during 26JulAug while keeping agile uncorrelated PurePrice (Fam4, corr=0.37) open.",
+      "anchor_4h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeA_4h_Baseline_1hEval_oos.npz",
+      "families_1h_npz": {
+        "H1V2_Fam1_Macro24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam1_Macro24h_ProxL1_12hReb_oos.npz",
+        "H1V2_Fam2_Slow24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO_oos.npz",
+        "H1V2_Fam3_PureBasis": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam3_PureBasis_FundWin24h_ProxL1_oos.npz",
+        "H1V2_Fam4_PurePrice": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1_oos.npz"
+      },
+      "family_key": "val_gated_weights",
+      "variants": [
+        { "name": "MultiFam_Decorr_OrthoGS_CovHybrid_Cone_A030", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030" },
+        { "name": "MultiFam_NoDecorr_Ablation_CovHybrid_A030", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "multi_family_decorrelate": false } },
+        { "name": "MultiFam_Decorr_HP240_JamesSteinIR", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate" },
+        { "name": "MultiFam_Decorr_HP168_JamesSteinIR_LowTO", "preset": "OrthoGS_HP168_JamesSteinIR_LowTO" },
+        { "name": "MultiFam_Decorr_DualCovRet_Cone_A030", "preset": "OrthoGS_DualCovRet_Cone_SqGate_A030" },
+        { "name": "MultiFam_Decorr_CovHybrid_ExactZC0000_A028", "preset": "OrthoGS_CovHybrid_Cone_ExactZC0000_A028" }
+      ],
+      "acceptance_criteria": {
+        "hard_c0_all_pass": true,
+        "julaug26_4h_1x_gt_anchor": true
+      }
+    },
+    {
+      "id": "B3_CrossAnchor_Native4h_StrictPlus3h_Hier2L_Bal8p5",
+      "description": "Cross-anchor generalization from NATIVE 4h checkpoint weights (strict +3h aligned with 0.00e+00 lookahead audit) using V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5 + Multi-Family ModeB_V2_1h.",
+      "anchor_4h_npz": "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_oos.npz",
+      "families_1h_npz": {
+        "H1V2_Fam1_Macro24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam1_Macro24h_ProxL1_12hReb_oos.npz",
+        "H1V2_Fam2_Slow24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO_oos.npz",
+        "H1V2_Fam3_PureBasis": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam3_PureBasis_FundWin24h_ProxL1_oos.npz",
+        "H1V2_Fam4_PurePrice": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1_oos.npz"
+      },
+      "family_key": "val_gated_weights",
+      "variants": [
+        { "name": "Hier2L_Native4h_MultiFam_OrthoGS_A025", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.25, "alpha_max": 0.40 } },
+        { "name": "Hier2L_Native4h_MultiFam_HP240_JSIR", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate" },
+        { "name": "Hier2L_Native4h_MultiFam_HP168_LowTO", "preset": "OrthoGS_HP168_JamesSteinIR_LowTO" }
+      ],
+      "acceptance_criteria": {
+        "zero_lookahead_plus3h_pass": true,
+        "hard_c0_all_pass": true
+      }
+    },
+    {
+      "id": "B4_CrossAnchor_ModeA_Hier2L_Bal8p5_Plus_ModeBV2",
+      "description": "Guaranteed-staged ModeA_1h cross-anchor (V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_mode_a_1h_oos.npz) fused with ModeB_V2_1h orthogonal residuals.",
+      "anchor_4h_npz": "checkpoints/rl_crypto_next/hourly_1h/mode_a_weights/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_mode_a_1h_oos.npz",
+      "sleeve_1h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeB_V2_1h_WtEns_24S_CausalInvCorrDD_oos.npz",
+      "variants": [
+        { "name": "ModeA_Hier2L_OrthoGS_A025", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.25, "alpha_max": 0.40 } },
+        { "name": "ModeA_Hier2L_HP240_JSIR", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate" }
+      ],
+      "acceptance_criteria": {
+        "hard_c0_all_pass": true
+      }
+    },
+    {
+      "id": "B5_Optional_Opt07R4_TripleCrown_Plus_MultiFam1h",
+      "optional": true,
+      "description": "Optional crown-jewel MTF test (gracefully skipped if Opt-07 candidate is not staged): native 4h Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown_C0 (+3h aligned) fused with Multi-Family 1h ModeB_V2.",
+      "anchor_4h_npz": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown_C0_oos.npz",
+      "families_1h_npz": {
+        "H1V2_Fam1_Macro24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam1_Macro24h_ProxL1_12hReb_oos.npz",
+        "H1V2_Fam2_Slow24h": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO_oos.npz",
+        "H1V2_Fam3_PureBasis": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam3_PureBasis_FundWin24h_ProxL1_oos.npz",
+        "H1V2_Fam4_PurePrice": "checkpoints/rl_crypto_next/hourly_1h_v2/H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1_oos.npz"
+      },
+      "family_key": "val_gated_weights",
+      "variants": [
+        { "name": "Opt07R4_TripleCrown_MultiFam_HP240_JSIR", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate", "overrides": { "js_anchor_sr_prior": 3.00 } },
+        { "name": "Opt07R4_TripleCrown_MultiFam_OrthoGS_A022", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A022_LowTO" }
+      ],
+      "acceptance_criteria": {
+        "zero_lookahead_plus3h_pass": true,
+        "hard_c0_all_pass": true
+      }
+    },
+    {
+      "id": "B6_FlatPlateau_Sensitivity_Grid_CSCV",
+      "description": "14-point hyperparameter smoothness plateau & 252-split CSCV/PBO audit across alpha, beta_halflife, resid_sin_floor, hp_strength, id168_thresh, and metric_mode on ModeA_4h_Baseline + ModeB_V2_1h.",
+      "anchor_4h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeA_4h_Baseline_1hEval_oos.npz",
+      "sleeve_1h_npz": "checkpoints/rl_crypto_next/hourly_1h_v2/ModeB_V2_1h_WtEns_24S_CausalInvCorrDD_oos.npz",
+      "variants": [
+        { "name": "Grid_alpha_0.15", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.15 } },
+        { "name": "Grid_alpha_0.22", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.22 } },
+        { "name": "Grid_alpha_0.30", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.30 } },
+        { "name": "Grid_alpha_0.40", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "alpha_base": 0.40 } },
+        { "name": "Grid_hl_48", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "beta_halflife_bars": 48.0 } },
+        { "name": "Grid_hl_168", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "beta_halflife_bars": 168.0 } },
+        { "name": "Grid_sinfloor_0.20", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "resid_sin_floor": 0.20 } },
+        { "name": "Grid_sinfloor_0.50", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "resid_sin_floor": 0.50 } },
+        { "name": "Grid_hp_0.35", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate", "overrides": { "hp_strength": 0.35 } },
+        { "name": "Grid_hp_0.75", "preset": "OrthoGS_HP240_JamesSteinIR_Cone_SqGate", "overrides": { "hp_strength": 0.75 } },
+        { "name": "Grid_id168th_0.06", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "id168_thresh": 0.06 } },
+        { "name": "Grid_id168th_0.14", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "id168_thresh": 0.14 } },
+        { "name": "Grid_metric_voldiag", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "metric_mode": "vol_diag" } },
+        { "name": "Grid_metric_euclid", "preset": "OrthoGS_CovHybrid_Cone_SqGate_A030", "overrides": { "metric_mode": "euclidean" } }
+      ],
+      "acceptance_criteria": {
+        "hard_c0_all_pass": true,
+        "plateau_100pct_beat_naive50": true
+      }
+    }
+  ]
+}

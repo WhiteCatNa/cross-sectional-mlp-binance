@@ -1,0 +1,31 @@
+--- roles/code_audit_20261114/patches/backtest.py.orig	2026-11-14 13:50:44
++++ backtest.py	2026-11-15 01:49:09
+@@ -36,7 +36,7 @@
+ 
+     def __init__(self, initial_capital: float = None, trading_fee: float = None, slippage: float = None,
+                  retain_rank: int = None, no_trade_band: float = 0.0, liquidate_at_end: bool = False,
+-                 decision_hour: int = None):
++                 decision_hour: int = None, enable_stop_loss: bool = True):
+         self.initial_capital = initial_capital if initial_capital is not None else config.INITIAL_CAPITAL
+         self.trading_fee = trading_fee if trading_fee is not None else config.TRADING_FEE
+         self.slippage = slippage if slippage is not None else config.SLIPPAGE
+@@ -45,6 +45,9 @@
+             raise ValueError("no_trade_band must be finite and nonnegative")
+         self.retain_rank, self.no_trade_band = retain_rank, no_trade_band
+         self.liquidate_at_end = liquidate_at_end
++        # P2 (2026-11-15): the institutional replay has no single-coin stop loss. Screening paths that
++        # claim comparability with it can disable the 3% stop explicitly; the default keeps legacy runs.
++        self.enable_stop_loss = bool(enable_stop_loss)
+         if decision_hour is not None and decision_hour not in range(0, 24, 4):
+             raise ValueError('decision_hour must be a UTC 4h candle open hour')
+         self.decision_hour = decision_hour
+@@ -267,7 +270,8 @@
+ 
+             # Signals, volatility and stops use the PREVIOUS completed candle only.
+             previous_close = dict(zip(symbols, map(float, closes[i - 1])))
+-            stopped = stop_loss_triggered(self.position_weights(), self.entry_prices, previous_close)
++            stopped = (stop_loss_triggered(self.position_weights(), self.entry_prices, previous_close)
++                       if self.enable_stop_loss else set())
+             for symbol in stopped:
+                 self.execute_trade(symbol, 0.0, current_open[symbol], timestamp, reason='stop_loss')
+             j = i - 1

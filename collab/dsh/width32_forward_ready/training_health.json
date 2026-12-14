@@ -1,0 +1,121 @@
+{
+  "checked_at": "2026-11-15T02:31:15.528203+08:00",
+  "jobs": 14,
+  "bad": [],
+  "all_val_improved": true,
+  "note": "guards against the silent untrained-model path (audit finding #29)",
+  "rows": [
+    {
+      "job": "2024-01-01/seed_0",
+      "epochs": 10,
+      "train_improve_pct": 4.5,
+      "val_improve_pct": 1.9,
+      "val_first": 1.5834,
+      "val_best": 1.5539
+    },
+    {
+      "job": "2024-01-01/seed_1",
+      "epochs": 7,
+      "train_improve_pct": 9.4,
+      "val_improve_pct": 0.6,
+      "val_first": 1.5691,
+      "val_best": 1.5593
+    },
+    {
+      "job": "2024-01-01/seed_2",
+      "epochs": 11,
+      "train_improve_pct": 6.5,
+      "val_improve_pct": 1.2,
+      "val_first": 1.5725,
+      "val_best": 1.5543
+    },
+    {
+      "job": "2024-07-01/seed_0",
+      "epochs": 15,
+      "train_improve_pct": 4.6,
+      "val_improve_pct": 0.6,
+      "val_first": 1.5969,
+      "val_best": 1.5873
+    },
+    {
+      "job": "2024-07-01/seed_1",
+      "epochs": 16,
+      "train_improve_pct": 8.5,
+      "val_improve_pct": 0.7,
+      "val_first": 1.598,
+      "val_best": 1.5863
+    },
+    {
+      "job": "2024-07-01/seed_2",
+      "epochs": 12,
+      "train_improve_pct": 5.7,
+      "val_improve_pct": 0.5,
+      "val_first": 1.5955,
+      "val_best": 1.5868
+    },
+    {
+      "job": "2025-01-01/seed_0",
+      "epochs": 9,
+      "train_improve_pct": 3.8,
+      "val_improve_pct": 0.3,
+      "val_first": 1.5861,
+      "val_best": 1.5807
+    },
+    {
+      "job": "2025-01-01/seed_1",
+      "epochs": 15,
+      "train_improve_pct": 7.5,
+      "val_improve_pct": 0.4,
+      "val_first": 1.5867,
+      "val_best": 1.5798
+    },
+    {
+      "job": "2025-01-01/seed_2",
+      "epochs": 8,
+      "train_improve_pct": 5.0,
+      "val_improve_pct": 0.3,
+      "val_first": 1.5866,
+      "val_best": 1.5811
+    },
+    {
+      "job": "2025-07-01/seed_0",
+      "epochs": 11,
+      "train_improve_pct": 3.7,
+      "val_improve_pct": 0.5,
+      "val_first": 1.5853,
+      "val_best": 1.5778
+    },
+    {
+      "job": "2025-07-01/seed_1",
+      "epochs": 11,
+      "train_improve_pct": 6.9,
+      "val_improve_pct": 0.3,
+      "val_first": 1.5821,
+      "val_best": 1.5773
+    },
+    {
+      "job": "2025-07-01/seed_2",
+      "epochs": 12,
+      "train_improve_pct": 4.7,
+      "val_improve_pct": 0.4,
+      "val_first": 1.5826,
+      "val_best": 1.577
+    },
+    {
+      "job": "2026-01-01/seed_0",
+      "epochs": 9,
+      "train_improve_pct": 3.3,
+      "val_improve_pct": 0.1,
+      "val_first": 1.5608,
+      "val_best": 1.5586
+    },
+    {
+      "job": "2026-01-01/seed_1",
+      "epochs": 15,
+      "train_improve_pct": 6.3,
+      "val_improve_pct": 0.3,
+      "val_first": 1.5619,
+      "val_best": 1.5579
+    }
+  ]
+}

@@ -18,3 +18,9 @@ results/xs_moo/study.log
 results/xs_moo/round2/study.log
 # 成品 nn_ew_live 的运行状态、订单、模型（每台机器自己的）
 results/nn_ew/live/
+# RL Crypto Next 大体积数据包与 OOS 检查点缓存（可由数据/训练脚本重建，勿误入 Git）
+checkpoints/rl_crypto_next/
+# pytest 缓存目录
+.pytest_cache/
+roles/rsi_20261115/rl_crypto_next/.pytest_cache/
+

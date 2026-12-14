@@ -1,0 +1,119 @@
+{
+ "baseline_16w": {
+  "most_short": [
+   [
+    "BCHUSDT",
+    -0.03
+   ],
+   [
+    "XLMUSDT",
+    -0.02
+   ],
+   [
+    "DOTUSDT",
+    -0.009
+   ],
+   [
+    "ADAUSDT",
+    -0.008
+   ]
+  ],
+  "most_long": [
+   [
+    "ETHUSDT",
+    0.025
+   ],
+   [
+    "SOLUSDT",
+    0.03
+   ],
+   [
+    "BTCUSDT",
+    0.033
+   ],
+   [
+    "BNBUSDT",
+    0.065
+   ]
+  ],
+  "share_days_short_BTC": 0.0
+ },
+ "iter7_vhl15": {
+  "most_short": [
+   [
+    "BCHUSDT",
+    -0.023
+   ],
+   [
+    "XLMUSDT",
+    -0.021
+   ],
+   [
+    "DOGEUSDT",
+    -0.019
+   ],
+   [
+    "ADAUSDT",
+    -0.011
+   ]
+  ],
+  "most_long": [
+   [
+    "ETHUSDT",
+    0.017
+   ],
+   [
+    "SOLUSDT",
+    0.035
+   ],
+   [
+    "BTCUSDT",
+    0.039
+   ],
+   [
+    "BNBUSDT",
+    0.092
+   ]
+  ],
+  "share_days_short_BTC": 0.07
+ },
+ "iter8_multiscale": {
+  "most_short": [
+   [
+    "BCHUSDT",
+    -0.022
+   ],
+   [
+    "DOGEUSDT",
+    -0.021
+   ],
+   [
+    "XLMUSDT",
+    -0.021
+   ],
+   [
+    "ADAUSDT",
+    -0.012
+   ]
+  ],
+  "most_long": [
+   [
+    "ETHUSDT",
+    0.016
+   ],
+   [
+    "SOLUSDT",
+    0.036
+   ],
+   [
+    "BTCUSDT",
+    0.039
+   ],
+   [
+    "BNBUSDT",
+    0.093
+   ]
+  ],
+  "share_days_short_BTC": 0.07
+ }
+}

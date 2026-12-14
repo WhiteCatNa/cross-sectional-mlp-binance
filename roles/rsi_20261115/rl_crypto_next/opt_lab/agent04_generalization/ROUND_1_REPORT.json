@@ -1,0 +1,905 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 1,
+  "elapsed_sec": 7.57,
+  "frozen_bundles": {
+    "u16_sha256": "d093020e3e169a80f8c671652eedced0218dffe7190da713df7df583954734e5",
+    "u60_sha256": "38a4dc258f334759b107efaa451669f2de649f35a648cb783fb193127e755888",
+    "u16_lsr_oi_avail_oos": [
+      0.9997,
+      1.0
+    ],
+    "u44_lsr_oi_avail_oos": [
+      0.809,
+      0.8089
+    ],
+    "u16_med_vol_oos": 0.01316,
+    "u44_med_vol_oos": 0.01712
+  },
+  "v14_v16_coin_sensitivity_audit": [
+    {
+      "gen": "v14",
+      "family": "V14_Fam1_ValGated_PhysicsFiLM_R6_S36_24h",
+      "use_60_transfer": true,
+      "sr_0x": 1.9478,
+      "sr_1x": 1.7213,
+      "sr_2x": 1.4947,
+      "sr_3x": 1.2681,
+      "be_x": 8.599,
+      "ann_ret_pct": 8.79,
+      "mdd_pct": -3.58,
+      "calmar": 2.452,
+      "ann_to_x": 26.5,
+      "ex_trx_1x": 1.3255,
+      "ex_trx_gap": 0.3958,
+      "ex_top1_1x": 1.3391,
+      "ex_top2_1x": 0.922,
+      "ex_top3_1x": 0.5188,
+      "trx_pnl_pct": 4.92,
+      "trx_gross_share_pct": 10.21,
+      "xrp_pnl_pct": -2.67,
+      "xrp_gross_share_pct": 5.97,
+      "max_gross_coin": "TRXUSDT",
+      "max_gross_share_pct": 10.21,
+      "eff_n_gross": 15.058,
+      "pos_coins": 12,
+      "bear_sr_1x": 2.1403,
+      "julaug26_sr_1x": 1.477,
+      "single_seed_sr_mean": 1.0599,
+      "single_seed_sr_std": 0.6026,
+      "neg_seeds": 0,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.359,
+      "val_j_mean": 0.0845,
+      "val_j_std": 1.2877,
+      "top3_loo_sr_drop": [
+        [
+          "BCHUSDT",
+          0.4449
+        ],
+        [
+          "TRXUSDT",
+          0.3958
+        ],
+        [
+          "ETHUSDT",
+          0.3823
+        ]
+      ]
+    },
+    {
+      "gen": "v14",
+      "family": "V14_Fam2_u16Native_PurePriceIdio_24h",
+      "use_60_transfer": false,
+      "sr_0x": 0.9544,
+      "sr_1x": 0.6003,
+      "sr_2x": 0.2468,
+      "sr_3x": -0.1058,
+      "be_x": 2.695,
+      "ann_ret_pct": 2.39,
+      "mdd_pct": -8.13,
+      "calmar": 0.294,
+      "ann_to_x": 33.52,
+      "ex_trx_1x": 0.5943,
+      "ex_trx_gap": 0.006,
+      "ex_top1_1x": 0.3036,
+      "ex_top2_1x": 0.0751,
+      "ex_top3_1x": -0.1734,
+      "trx_pnl_pct": 0.01,
+      "trx_gross_share_pct": 7.32,
+      "xrp_pnl_pct": -1.57,
+      "xrp_gross_share_pct": 6.49,
+      "max_gross_coin": "BNBUSDT",
+      "max_gross_share_pct": 7.64,
+      "eff_n_gross": 15.679,
+      "pos_coins": 11,
+      "bear_sr_1x": 1.3865,
+      "julaug26_sr_1x": 2.2804,
+      "single_seed_sr_mean": 0.2344,
+      "single_seed_sr_std": 0.6885,
+      "neg_seeds": 3,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.4589,
+      "val_j_mean": -0.942,
+      "val_j_std": 1.1256,
+      "top3_loo_sr_drop": [
+        [
+          "DOGEUSDT",
+          0.2967
+        ],
+        [
+          "ETHUSDT",
+          0.249
+        ],
+        [
+          "ATOMUSDT",
+          0.2117
+        ]
+      ]
+    },
+    {
+      "gen": "v14",
+      "family": "V14_Fam3_u16Native_BasisOnly_BetaNeut_24h",
+      "use_60_transfer": false,
+      "sr_0x": 2.0219,
+      "sr_1x": 1.7416,
+      "sr_2x": 1.4611,
+      "sr_3x": 1.1804,
+      "be_x": 7.214,
+      "ann_ret_pct": 7.64,
+      "mdd_pct": -5.05,
+      "calmar": 1.512,
+      "ann_to_x": 28.18,
+      "ex_trx_1x": 1.4355,
+      "ex_trx_gap": 0.3061,
+      "ex_top1_1x": 1.3582,
+      "ex_top2_1x": 0.9492,
+      "ex_top3_1x": 0.466,
+      "trx_pnl_pct": 3.85,
+      "trx_gross_share_pct": 5.91,
+      "xrp_pnl_pct": -0.16,
+      "xrp_gross_share_pct": 6.73,
+      "max_gross_coin": "BTCUSDT",
+      "max_gross_share_pct": 11.11,
+      "eff_n_gross": 14.517,
+      "pos_coins": 10,
+      "bear_sr_1x": 1.7626,
+      "julaug26_sr_1x": 4.2711,
+      "single_seed_sr_mean": 1.1338,
+      "single_seed_sr_std": 0.3996,
+      "neg_seeds": 0,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.5157,
+      "val_j_mean": 0.251,
+      "val_j_std": 1.1789,
+      "top3_loo_sr_drop": [
+        [
+          "XLMUSDT",
+          0.4516
+        ],
+        [
+          "DOTUSDT",
+          0.3834
+        ],
+        [
+          "BCHUSDT",
+          0.3696
+        ]
+      ]
+    },
+    {
+      "gen": "v14",
+      "family": "V14_Fam4_RegimeROO_TopCrowd_48h",
+      "use_60_transfer": true,
+      "sr_0x": 0.7206,
+      "sr_1x": 0.6012,
+      "sr_2x": 0.4818,
+      "sr_3x": 0.3624,
+      "be_x": 6.036,
+      "ann_ret_pct": 2.5,
+      "mdd_pct": -7.11,
+      "calmar": 0.351,
+      "ann_to_x": 12.01,
+      "ex_trx_1x": 0.4638,
+      "ex_trx_gap": 0.1374,
+      "ex_top1_1x": 0.3355,
+      "ex_top2_1x": 0.0887,
+      "ex_top3_1x": -0.1581,
+      "trx_pnl_pct": 1.6,
+      "trx_gross_share_pct": 8.56,
+      "xrp_pnl_pct": 2.68,
+      "xrp_gross_share_pct": 5.35,
+      "max_gross_coin": "LTCUSDT",
+      "max_gross_share_pct": 11.08,
+      "eff_n_gross": 14.355,
+      "pos_coins": 10,
+      "bear_sr_1x": 1.657,
+      "julaug26_sr_1x": 1.8229,
+      "single_seed_sr_mean": 0.4999,
+      "single_seed_sr_std": 0.6793,
+      "neg_seeds": 3,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.2264,
+      "val_j_mean": 0.1332,
+      "val_j_std": 1.3422,
+      "top3_loo_sr_drop": [
+        [
+          "LINKUSDT",
+          0.2657
+        ],
+        [
+          "XRPUSDT",
+          0.2373
+        ],
+        [
+          "ETCUSDT",
+          0.2355
+        ]
+      ]
+    },
+    {
+      "gen": "v15",
+      "family": "V15_Fam1_StreamNorm_W4Laws_ValFiLM_24h",
+      "use_60_transfer": true,
+      "sr_0x": 2.4953,
+      "sr_1x": 2.22,
+      "sr_2x": 1.9444,
+      "sr_3x": 1.6688,
+      "be_x": 9.062,
+      "ann_ret_pct": 10.05,
+      "mdd_pct": -2.79,
+      "calmar": 3.607,
+      "ann_to_x": 28.34,
+      "ex_trx_1x": 1.8589,
+      "ex_trx_gap": 0.3611,
+      "ex_top1_1x": 1.9891,
+      "ex_top2_1x": 1.5417,
+      "ex_top3_1x": 1.1834,
+      "trx_pnl_pct": 3.53,
+      "trx_gross_share_pct": 8.88,
+      "xrp_pnl_pct": 0.59,
+      "xrp_gross_share_pct": 7.07,
+      "max_gross_coin": "TRXUSDT",
+      "max_gross_share_pct": 8.88,
+      "eff_n_gross": 15.51,
+      "pos_coins": 12,
+      "bear_sr_1x": 1.7611,
+      "julaug26_sr_1x": 0.4321,
+      "single_seed_sr_mean": 1.2332,
+      "single_seed_sr_std": 0.2993,
+      "neg_seeds": 0,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.2562,
+      "val_j_mean": 0.5142,
+      "val_j_std": 1.541,
+      "top3_loo_sr_drop": [
+        [
+          "XLMUSDT",
+          0.4892
+        ],
+        [
+          "BCHUSDT",
+          0.4421
+        ],
+        [
+          "TRXUSDT",
+          0.3611
+        ]
+      ]
+    },
+    {
+      "gen": "v15",
+      "family": "V15_Fam2_u16Native_UltraSlow72h_Trend_H54",
+      "use_60_transfer": false,
+      "sr_0x": 0.9355,
+      "sr_1x": 0.7614,
+      "sr_2x": 0.5872,
+      "sr_3x": 0.4133,
+      "be_x": 5.373,
+      "ann_ret_pct": 4.07,
+      "mdd_pct": -5.29,
+      "calmar": 0.769,
+      "ann_to_x": 21.79,
+      "ex_trx_1x": 0.7255,
+      "ex_trx_gap": 0.0359,
+      "ex_top1_1x": 0.4509,
+      "ex_top2_1x": 0.1657,
+      "ex_top3_1x": -0.104,
+      "trx_pnl_pct": 0.31,
+      "trx_gross_share_pct": 6.35,
+      "xrp_pnl_pct": -1.33,
+      "xrp_gross_share_pct": 7.2,
+      "max_gross_coin": "BTCUSDT",
+      "max_gross_share_pct": 8.94,
+      "eff_n_gross": 15.596,
+      "pos_coins": 11,
+      "bear_sr_1x": 1.1196,
+      "julaug26_sr_1x": 1.8638,
+      "single_seed_sr_mean": 0.5334,
+      "single_seed_sr_std": 0.4623,
+      "neg_seeds": 1,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.5059,
+      "val_j_mean": -0.0405,
+      "val_j_std": 1.1791,
+      "top3_loo_sr_drop": [
+        [
+          "ADAUSDT",
+          0.3104
+        ],
+        [
+          "DOGEUSDT",
+          0.2756
+        ],
+        [
+          "LINKUSDT",
+          0.2345
+        ]
+      ]
+    },
+    {
+      "gen": "v15",
+      "family": "V15_Fam3_u16Native_BasisOnly_Slow36h",
+      "use_60_transfer": false,
+      "sr_0x": 2.2143,
+      "sr_1x": 1.8202,
+      "sr_2x": 1.4256,
+      "sr_3x": 1.0309,
+      "be_x": 5.619,
+      "ann_ret_pct": 8.52,
+      "mdd_pct": -5.23,
+      "calmar": 1.628,
+      "ann_to_x": 41.23,
+      "ex_trx_1x": 1.4864,
+      "ex_trx_gap": 0.3338,
+      "ex_top1_1x": 1.2974,
+      "ex_top2_1x": 0.7494,
+      "ex_top3_1x": 0.3022,
+      "trx_pnl_pct": 4.18,
+      "trx_gross_share_pct": 6.52,
+      "xrp_pnl_pct": -2.49,
+      "xrp_gross_share_pct": 6.34,
+      "max_gross_coin": "BNBUSDT",
+      "max_gross_share_pct": 10.06,
+      "eff_n_gross": 15.333,
+      "pos_coins": 9,
+      "bear_sr_1x": 1.8654,
+      "julaug26_sr_1x": 1.1562,
+      "single_seed_sr_mean": 1.3866,
+      "single_seed_sr_std": 0.338,
+      "neg_seeds": 0,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.6401,
+      "val_j_mean": 0.5514,
+      "val_j_std": 1.3746,
+      "top3_loo_sr_drop": [
+        [
+          "XLMUSDT",
+          0.5681
+        ],
+        [
+          "DOTUSDT",
+          0.5229
+        ],
+        [
+          "BCHUSDT",
+          0.4725
+        ]
+      ]
+    },
+    {
+      "gen": "v15",
+      "family": "V15_Fam4_u16Native_TopCrowd_UltraSlow72h",
+      "use_60_transfer": false,
+      "sr_0x": 1.4214,
+      "sr_1x": 1.2739,
+      "sr_2x": 1.1263,
+      "sr_3x": 0.9786,
+      "be_x": 9.637,
+      "ann_ret_pct": 8.25,
+      "mdd_pct": -3.94,
+      "calmar": 2.093,
+      "ann_to_x": 21.91,
+      "ex_trx_1x": 1.1762,
+      "ex_trx_gap": 0.0977,
+      "ex_top1_1x": 0.9714,
+      "ex_top2_1x": 0.6793,
+      "ex_top3_1x": 0.3487,
+      "trx_pnl_pct": 1.02,
+      "trx_gross_share_pct": 6.34,
+      "xrp_pnl_pct": 2.69,
+      "xrp_gross_share_pct": 8.38,
+      "max_gross_coin": "XLMUSDT",
+      "max_gross_share_pct": 8.96,
+      "eff_n_gross": 15.019,
+      "pos_coins": 10,
+      "bear_sr_1x": 0.963,
+      "julaug26_sr_1x": -2.9883,
+      "single_seed_sr_mean": 0.8818,
+      "single_seed_sr_std": 0.5459,
+      "neg_seeds": 2,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.6038,
+      "val_j_mean": 0.9409,
+      "val_j_std": 1.095,
+      "top3_loo_sr_drop": [
+        [
+          "BNBUSDT",
+          0.3267
+        ],
+        [
+          "ETHUSDT",
+          0.3024
+        ],
+        [
+          "BTCUSDT",
+          0.2994
+        ]
+      ]
+    },
+    {
+      "gen": "v16",
+      "family": "V16_Fam1_GrandApex_StreamNorm_W4Laws_S36_24h",
+      "use_60_transfer": true,
+      "sr_0x": 2.5875,
+      "sr_1x": 2.3438,
+      "sr_2x": 2.1,
+      "sr_3x": 1.8561,
+      "be_x": 10.618,
+      "ann_ret_pct": 10.24,
+      "mdd_pct": -2.24,
+      "calmar": 4.571,
+      "ann_to_x": 24.24,
+      "ex_trx_1x": 2.0514,
+      "ex_trx_gap": 0.2924,
+      "ex_top1_1x": 1.7771,
+      "ex_top2_1x": 1.3659,
+      "ex_top3_1x": 1.0624,
+      "trx_pnl_pct": 2.59,
+      "trx_gross_share_pct": 10.03,
+      "xrp_pnl_pct": 0.69,
+      "xrp_gross_share_pct": 7.35,
+      "max_gross_coin": "TRXUSDT",
+      "max_gross_share_pct": 10.03,
+      "eff_n_gross": 15.124,
+      "pos_coins": 12,
+      "bear_sr_1x": 2.1994,
+      "julaug26_sr_1x": -1.4466,
+      "single_seed_sr_mean": 1.3411,
+      "single_seed_sr_std": 0.5563,
+      "neg_seeds": 1,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.2924,
+      "val_j_mean": 0.1496,
+      "val_j_std": 1.3534,
+      "top3_loo_sr_drop": [
+        [
+          "ETHUSDT",
+          0.5667
+        ],
+        [
+          "XLMUSDT",
+          0.496
+        ],
+        [
+          "BCHUSDT",
+          0.4003
+        ]
+      ]
+    },
+    {
+      "gen": "v16",
+      "family": "V16_Fam2_GrandApex_u16_BasisOnly_24h",
+      "use_60_transfer": false,
+      "sr_0x": 2.17,
+      "sr_1x": 1.7613,
+      "sr_2x": 1.3519,
+      "sr_3x": 0.9422,
+      "be_x": 5.31,
+      "ann_ret_pct": 6.5,
+      "mdd_pct": -3.73,
+      "calmar": 1.743,
+      "ann_to_x": 34.65,
+      "ex_trx_1x": 1.4826,
+      "ex_trx_gap": 0.2787,
+      "ex_top1_1x": 1.0939,
+      "ex_top2_1x": 0.5493,
+      "ex_top3_1x": 0.0791,
+      "trx_pnl_pct": 2.82,
+      "trx_gross_share_pct": 5.58,
+      "xrp_pnl_pct": -0.93,
+      "xrp_gross_share_pct": 6.5,
+      "max_gross_coin": "BNBUSDT",
+      "max_gross_share_pct": 9.42,
+      "eff_n_gross": 15.429,
+      "pos_coins": 8,
+      "bear_sr_1x": 1.2901,
+      "julaug26_sr_1x": 1.3242,
+      "single_seed_sr_mean": 0.7347,
+      "single_seed_sr_std": 0.6239,
+      "neg_seeds": 1,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.3585,
+      "val_j_mean": -0.2112,
+      "val_j_std": 1.8767,
+      "top3_loo_sr_drop": [
+        [
+          "BCHUSDT",
+          0.6673
+        ],
+        [
+          "XLMUSDT",
+          0.5458
+        ],
+        [
+          "DOTUSDT",
+          0.5422
+        ]
+      ]
+    },
+    {
+      "gen": "v16",
+      "family": "V16_Fam3_GrandApex_u16_PriceBasis_Slow36h",
+      "use_60_transfer": false,
+      "sr_0x": 1.7171,
+      "sr_1x": 1.3956,
+      "sr_2x": 1.0739,
+      "sr_3x": 0.7522,
+      "be_x": 5.341,
+      "ann_ret_pct": 5.05,
+      "mdd_pct": -4.31,
+      "calmar": 1.171,
+      "ann_to_x": 26.81,
+      "ex_trx_1x": 1.1752,
+      "ex_trx_gap": 0.2204,
+      "ex_top1_1x": 0.8706,
+      "ex_top2_1x": 0.5241,
+      "ex_top3_1x": 0.201,
+      "trx_pnl_pct": 2.03,
+      "trx_gross_share_pct": 7.52,
+      "xrp_pnl_pct": -2.39,
+      "xrp_gross_share_pct": 6.08,
+      "max_gross_coin": "BTCUSDT",
+      "max_gross_share_pct": 8.19,
+      "eff_n_gross": 15.566,
+      "pos_coins": 11,
+      "bear_sr_1x": 1.9926,
+      "julaug26_sr_1x": 2.6263,
+      "single_seed_sr_mean": 0.6537,
+      "single_seed_sr_std": 0.4272,
+      "neg_seeds": 1,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.2989,
+      "val_j_mean": -0.3162,
+      "val_j_std": 1.585,
+      "top3_loo_sr_drop": [
+        [
+          "ETHUSDT",
+          0.5251
+        ],
+        [
+          "XLMUSDT",
+          0.3872
+        ],
+        [
+          "ATOMUSDT",
+          0.3043
+        ]
+      ]
+    },
+    {
+      "gen": "v16",
+      "family": "V16_Fam4_GrandApex_S36_BetaNeut_LowTO_24h",
+      "use_60_transfer": true,
+      "sr_0x": 2.3039,
+      "sr_1x": 2.0588,
+      "sr_2x": 1.8136,
+      "sr_3x": 1.5684,
+      "be_x": 9.401,
+      "ann_ret_pct": 8.03,
+      "mdd_pct": -2.0,
+      "calmar": 4.022,
+      "ann_to_x": 22.06,
+      "ex_trx_1x": 1.8365,
+      "ex_trx_gap": 0.2223,
+      "ex_top1_1x": 1.5566,
+      "ex_top2_1x": 1.1149,
+      "ex_top3_1x": 0.8755,
+      "trx_pnl_pct": 1.81,
+      "trx_gross_share_pct": 8.94,
+      "xrp_pnl_pct": 0.2,
+      "xrp_gross_share_pct": 7.46,
+      "max_gross_coin": "TRXUSDT",
+      "max_gross_share_pct": 8.94,
+      "eff_n_gross": 15.376,
+      "pos_coins": 11,
+      "bear_sr_1x": 1.9524,
+      "julaug26_sr_1x": -1.0374,
+      "single_seed_sr_mean": 1.0859,
+      "single_seed_sr_std": 0.3887,
+      "neg_seeds": 0,
+      "total_seeds": 12,
+      "seed_pairwise_cos": 0.2731,
+      "val_j_mean": 0.0907,
+      "val_j_std": 1.449,
+      "top3_loo_sr_drop": [
+        [
+          "XLMUSDT",
+          0.509
+        ],
+        [
+          "ETHUSDT",
+          0.5021
+        ],
+        [
+          "SOLUSDT",
+          0.2992
+        ]
+      ]
+    }
+  ],
+  "rank_staleness_audit_u60_to_u16": {
+    "rk_m6": {
+      "stale_u60_mae": 0.17772,
+      "stale_u60_xs_mean_abs_bias": 0.15184,
+      "stale_u60_std_ratio": 0.9547,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_m18": {
+      "stale_u60_mae": 0.17917,
+      "stale_u60_xs_mean_abs_bias": 0.1546,
+      "stale_u60_std_ratio": 0.9589,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_m42": {
+      "stale_u60_mae": 0.18666,
+      "stale_u60_xs_mean_abs_bias": 0.16463,
+      "stale_u60_std_ratio": 0.9515,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_m126": {
+      "stale_u60_mae": 0.2019,
+      "stale_u60_xs_mean_abs_bias": 0.18247,
+      "stale_u60_std_ratio": 0.9375,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_id42": {
+      "stale_u60_mae": 0.18063,
+      "stale_u60_xs_mean_abs_bias": 0.15672,
+      "stale_u60_std_ratio": 0.9811,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_f42": {
+      "stale_u60_mae": 0.253,
+      "stale_u60_xs_mean_abs_bias": 0.23,
+      "stale_u60_std_ratio": 0.7689,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_f168": {
+      "stale_u60_mae": 0.23988,
+      "stale_u60_xs_mean_abs_bias": 0.20901,
+      "stale_u60_std_ratio": 0.7507,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_prem6": {
+      "stale_u60_mae": 0.24157,
+      "stale_u60_xs_mean_abs_bias": 0.2032,
+      "stale_u60_std_ratio": 0.8123,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_ls_taker": {
+      "stale_u60_mae": 0.3006,
+      "stale_u60_xs_mean_abs_bias": 0.28854,
+      "stale_u60_std_ratio": 0.7652,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    },
+    "rk_ls_top": {
+      "stale_u60_mae": 0.11765,
+      "stale_u60_xs_mean_abs_bias": 0.08615,
+      "stale_u60_std_ratio": 1.0114,
+      "recomputed_mae_matched_scale": 0.0,
+      "recomputed_xs_mean_abs_bias": 0.0,
+      "recomputed_corr_vs_u16": 1.0
+    }
+  },
+  "regime_sampler_audit": {
+    "max_causality_err": 0.0,
+    "max_sign_even_err": 0.0,
+    "per_fold": {
+      "2024-01-01": {
+        "enabled": true,
+        "length": 5112,
+        "min_t_start": 253,
+        "max_start": 5365,
+        "stress_bar_frac": 0.2001,
+        "squeeze_bar_frac": 0.2001,
+        "overlap_bar_frac": 0.0567,
+        "effective_sample_frac": 0.5981,
+        "max_prob_ratio": 3.1984,
+        "stress_prob_mass": 0.4251,
+        "squeeze_prob_mass": 0.4609
+      },
+      "2024-07-01": {
+        "enabled": true,
+        "length": 6204,
+        "min_t_start": 253,
+        "max_start": 6457,
+        "stress_bar_frac": 0.2,
+        "squeeze_bar_frac": 0.2,
+        "overlap_bar_frac": 0.0585,
+        "effective_sample_frac": 0.5955,
+        "max_prob_ratio": 3.1996,
+        "stress_prob_mass": 0.4278,
+        "squeeze_prob_mass": 0.4631
+      },
+      "2025-01-01": {
+        "enabled": true,
+        "length": 7308,
+        "min_t_start": 253,
+        "max_start": 7561,
+        "stress_bar_frac": 0.2001,
+        "squeeze_bar_frac": 0.2001,
+        "overlap_bar_frac": 0.0588,
+        "effective_sample_frac": 0.5951,
+        "max_prob_ratio": 3.1992,
+        "stress_prob_mass": 0.4283,
+        "squeeze_prob_mass": 0.4636
+      },
+      "2025-07-01": {
+        "enabled": true,
+        "length": 8394,
+        "min_t_start": 253,
+        "max_start": 8647,
+        "stress_bar_frac": 0.2,
+        "squeeze_bar_frac": 0.2,
+        "overlap_bar_frac": 0.0583,
+        "effective_sample_frac": 0.5958,
+        "max_prob_ratio": 3.1997,
+        "stress_prob_mass": 0.4274,
+        "squeeze_prob_mass": 0.4628
+      },
+      "2026-01-01": {
+        "enabled": true,
+        "length": 9498,
+        "min_t_start": 253,
+        "max_start": 9751,
+        "stress_bar_frac": 0.2,
+        "squeeze_bar_frac": 0.2,
+        "overlap_bar_frac": 0.059,
+        "effective_sample_frac": 0.5949,
+        "max_prob_ratio": 3.1994,
+        "stress_prob_mass": 0.4284,
+        "squeeze_prob_mass": 0.4637
+      },
+      "2026-07-01": {
+        "enabled": true,
+        "length": 10584,
+        "min_t_start": 253,
+        "max_start": 10837,
+        "stress_bar_frac": 0.2,
+        "squeeze_bar_frac": 0.2,
+        "overlap_bar_frac": 0.0584,
+        "effective_sample_frac": 0.5956,
+        "max_prob_ratio": 3.1997,
+        "stress_prob_mass": 0.4276,
+        "squeeze_prob_mass": 0.463
+      }
+    }
+  },
+  "legal_u44_disjoint_holdout_pools": {
+    "clean_u44_count": 30,
+    "pool_A_15": {
+      "symbols": [
+        "FILUSDT",
+        "AXSUSDT",
+        "AAVEUSDT",
+        "SUSHIUSDT",
+        "RUNEUSDT",
+        "GRTUSDT",
+        "XTZUSDT",
+        "XMRUSDT",
+        "ZECUSDT",
+        "YFIUSDT",
+        "COMPUSDT",
+        "ZILUSDT",
+        "RSRUSDT",
+        "DASHUSDT",
+        "BELUSDT"
+      ],
+      "sha256": "ee227eaa63b33c06ac21b98840d2c8808846cddc5720d79e5ebece0e4e041b89"
+    },
+    "pool_B_15": {
+      "symbols": [
+        "CRVUSDT",
+        "NEARUSDT",
+        "UNIUSDT",
+        "THETAUSDT",
+        "ALGOUSDT",
+        "VETUSDT",
+        "SNXUSDT",
+        "1INCHUSDT",
+        "EGLDUSDT",
+        "KAVAUSDT",
+        "NEOUSDT",
+        "TRBUSDT",
+        "KSMUSDT",
+        "BANDUSDT",
+        "SKLUSDT"
+      ],
+      "sha256": "69d162992b84711d1bda1fc637e7de284365f8e96707c208c060c78906a200b2"
+    }
+  },
+  "v17_modules_verification": {
+    "equivariance_probe_multi_N": {
+      "mu_sign_odd_max_err": 0.0,
+      "q10_sign_even_max_err": 0.0,
+      "cvar_sign_even_max_err": 0.0,
+      "perm_max_err": 8.195638656616211e-08,
+      "exact_fp32_zero": true
+    },
+    "init_spectral_stats": {
+      "n_linear_layers": 26,
+      "max_sigma1": 1.5,
+      "mean_sigma1": 0.8208,
+      "min_stable_rank": 1.0,
+      "mean_stable_rank": 20.769,
+      "total_l2_norm": 19.7022
+    },
+    "transform_step_cpu_ms": {
+      "u16_B16_N16": 1.195,
+      "u60_B16_N60": 6.164
+    },
+    "default_config": {
+      "sub_universe": {
+        "enabled": true,
+        "p_drop_lo": 0.2,
+        "p_drop_hi": 0.35,
+        "min_active_coins": 8,
+        "max_active_coins": 0,
+        "recompute_ranks": true,
+        "recompute_broadcasts": true,
+        "recompute_zca_mask": true,
+        "recompute_veff_floor": true,
+        "vol_floor_rel": 0.82,
+        "vol_floor": 0.005
+      },
+      "modality_drop": {
+        "enabled": true,
+        "p_crowd_episode_drop": 0.25,
+        "p_crowd_coin_partial_prob": 0.2,
+        "partial_coin_drop_frac": 0.4,
+        "p_crowd_scale_jitter": 0.15,
+        "crowd_jitter_lo": 0.55,
+        "crowd_jitter_hi": 1.45
+      },
+      "equivariant_aug": {
+        "enabled": true,
+        "antithetic_sign_flip": true,
+        "global_vol_scale_lo": 0.65,
+        "global_vol_scale_hi": 1.6,
+        "coin_vol_scale_lo": 0.8,
+        "coin_vol_scale_hi": 1.25,
+        "funding_vol_exp": 0.5,
+        "ret_clip": 0.35
+      },
+      "regime_sampler": {
+        "enabled": true,
+        "w_uniform": 0.45,
+        "w_stress_trend": 0.25,
+        "w_squeeze_vol": 0.3,
+        "top_quantile": 0.2,
+        "max_prob_mult": 4.0
+      },
+      "weight_reg": {
+        "ema_decay": 0.88,
+        "ema_start_frac": 0.4,
+        "swa_tail_frac": 0.35,
+        "blend_ema_weight": 0.5,
+        "spectral_penalty_coef": 0.0025,
+        "spectral_target_odd": 1.6,
+        "spectral_target_even": 2.0,
+        "spectral_target_router": 2.2,
+        "spectral_power_iters": 2,
+        "l2_init_anchor_coef": 0.0002
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "fixed_at": "2026-11-15T02:35:54.006395+08:00",
+  "plan_item": "P2 follow-up: eligibility mask (opt-in)",
+  "file": {
+    "path": "signal_research.py",
+    "current_sha256": "5401a784efdf4f0d4a897d7d6afe1e53f59168075df910b8c813102b172b7b50"
+  },
+  "changes": [
+    "apply_eligibility(): blanks cells that are not eligible or below min_dqv",
+    "evaluate(..., market=None): optional market arg applies the mask and records eligibility_mask=True",
+    "annotate_engine(..., eligibility_mask=False): provenance reflects whether the mask was applied"
+  ],
+  "default_behaviour": "unchanged; callers that do not pass a market get exactly the previous scores",
+  "tests": "roles/code_audit_20261114/tests/test_p2_eligibility_mask.py :: 2 passed; audit+signal tests 22 passed",
+  "not_done": "no historical screening rerun; gate artifacts keep their old numbers"
+}

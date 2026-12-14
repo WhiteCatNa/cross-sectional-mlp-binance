@@ -1,0 +1,10 @@
+{
+  "created_at": "2026-11-15T00:54:34.705530+08:00",
+  "agent": "antigravity (agy CLI, plan mode)",
+  "conversation_id": "4280b492-6ab0-4f5b-9350-3d16e4120dee",
+  "status": "SUCCESS",
+  "duration_seconds": 20.996832,
+  "request_sha256": "c47753a6710bc89fe5b9ebb1498016b923ddac3a90988de1f47c134c110a9fd4",
+  "response_sha256": "f8440b55cd2ea4731aa98c6c3e5aa5ddf9dc0df36f3e7245028711a6fe82dea5",
+  "scope": "supplied-evidence review only; no tools"
+}

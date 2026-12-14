@@ -1,0 +1,37 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 13,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v17_r9_post_train_dg.py",
+    "colab_run_opt04_benchmarks.py",
+    "test_v18_and_r9_tiny.py",
+    "ROUND_13_SUMMARY.md"
+  ],
+  "hardening_fixes": [
+    "Replaced fragile NumPy split-advanced-indexing `coin_nr2[s, :, members]` with explicit 2D view `cnr_s[:, members].sum(axis=1)` in `compute_val_per_coin_diagnostics_batch`.",
+    "Added 3rd sign-even coin-permutation-invariant tie-breaker `coin_std` to `(coin_cum, g_coin, coin_std)` stratified coin-group ordering.",
+    "Added `build_v18_colab_ablation_matrix()` (6 concrete serializable V18 ablation arms) inside `colab_run_opt04_benchmarks.py` for `Opt-16`."
+  ],
+  "verification": {
+    "py_compile": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 9,
+      "failed": 0,
+      "duration_sec": 2.63,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)",
+      "new_tests": [
+        "test_adversarial_edge_cases_dead_coins_zero_weights_and_small_S_tiny (n_alive=0/1/2, S=1/2, all-zero val weights, constant regimes -> zero NaN/Inf)",
+        "test_v18_end_to_end_multistep_actor_rollout_equivariance_and_grad_tiny (H=6 real V15 actor rollout through all 5 V18 components -> 0.00e+00 step equivariance & finite actor grads)"
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "created_at": "2026-11-15T02:01:33.019908+08:00",
+  "agent": "antigravity (agy CLI, plan mode)",
+  "conversation_id": "afe80afa-9adf-483d-919f-1edaf0dc6d01",
+  "status": "SUCCESS",
+  "duration_seconds": 15.689526,
+  "request_sha256": "749e394350f037c225ea33908f700ba25624e9e4281fce74730ae7ed114f6761",
+  "response_sha256": "9fa7956e24c9ac382872b25fa1e0a3593b19146b36ed48e38ab8bc98c3ab7ff8",
+  "scope": "supplied-evidence review only; no tools",
+  "adopted": [
+    "single primary metric for F (net Sharpe)",
+    "explicit equal-weight aggregation across 18 jobs",
+    "branch E restricted to pre-result crashes",
+    "branch A also requires Sharpe and drawdown not worse"
+  ]
+}

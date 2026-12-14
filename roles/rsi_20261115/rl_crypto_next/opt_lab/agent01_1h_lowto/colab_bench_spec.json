@@ -1,0 +1,81 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "spec_version": "mode_b_v24_colab_bench_v3",
+  "target_executor": "Opt-16 (Colab CPU/GPU Runner)",
+  "cloud_rule_v4_compliant": true,
+  "allow_tf32_disabled": true,
+  "isolated_outputs_only": true,
+  "jobs": [
+    {
+      "id": "opt01_cpu_full_pytest_and_init_to_audit",
+      "compute_tier": "colab_cpu",
+      "requires_gpu": false,
+      "est_runtime_sec": 30,
+      "description": "Full real-bundle pytest suite across derived_physics_1h, mode_b_v2 (v2.2/v2.3), train_1h_v2_smoke, and test_mode_b_v24_fast.",
+      "command": "PYTHONPATH=. python3 -m pytest -v roles/rsi_20261115/rl_crypto_next/opt_lab/agent01_1h_lowto/"
+    },
+    {
+      "id": "opt01_cpu_v24_defensive_mtf_and_utc4h_audit",
+      "compute_tier": "colab_cpu",
+      "requires_gpu": false,
+      "est_runtime_sec": 25,
+      "description": "Run clean standalone colab_eval_v24_defensive.py: pre-2024 init-TO audit on all 5 v2.4 families (incl. Fam5 NoCrowd), raw vs strictly-defensive v2.4 overlay on landed hourly_1h_v2 checkpoints (native 1h + UTC 4h-compounded Sharpe/HAC/exK4h/VR/funding-lag2/Top-10-Day/Ex-ETH/Eff-N), and zero-param convex MTF 4h+1h defensive blends.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.colab_eval_v24_defensive"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_fam0",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "est_runtime_sec": 1080,
+      "description": "Train Mode B v2.4 Fam1 (12h, 44o/19e, FirmBand2.5, max_mult<=1.0, PriceFloor>=0.28, RiskShare<=0.12, LOO/TopDay/TrajSortino, CrashGuard, Antithetic, Bellman, V-REx) live on Colab L4.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v24-preset --include-fam5 --only-family 0"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_fam1",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "est_runtime_sec": 1080,
+      "description": "Train Mode B v2.4 Fam2 (24h, 44o/19e, MacroAnchor, FirmBand2.5, max_mult<=1.0, PriceFloor>=0.28, RiskShare<=0.12, LOO/TopDay/TrajSortino) live on Colab L4.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v24-preset --include-fam5 --only-family 1"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_fam2",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "est_runtime_sec": 960,
+      "description": "Train Mode B v2.4 Fam3 (24h, 36o/15e, PureBasis FundWin hour%8==6, FirmBand2.5, max_mult<=1.0, RiskShare<=0.12, LOO/TopDay/TrajSortino) live on Colab L4.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v24-preset --include-fam5 --only-family 2"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_fam3",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "est_runtime_sec": 960,
+      "description": "Train Mode B v2.4 Fam4 (24h, 36o/15e, PurePriceTaker, FirmBand2.5, max_mult<=1.0, RiskShare<=0.12, LOO/TopDay/TrajSortino) live on Colab L4.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v24-preset --include-fam5 --only-family 3"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_fam4_squeeze_defense_nocrowd",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "est_runtime_sec": 1020,
+      "description": "Train Mode B v2.4 Fam5 (H1V24_Fam5_SqueezeDefense_NoCrowd_12h: 44o/19e Price+Basis ONLY, hard_mask_crowd=True, PriceFloor>=0.55, FirmBand2.5, RiskShare<=0.115, TrajSortino, 100% no-OI immune) live on Colab L4.",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cuda --gpu-workers 4 --v24-preset --include-fam5 --only-family 4"
+    },
+    {
+      "id": "opt01_gpu_l4_mode_b_v24_assemble_all5",
+      "compute_tier": "colab_l4_gpu",
+      "requires_gpu": true,
+      "depends_on": [
+        "opt01_gpu_l4_mode_b_v24_fam0",
+        "opt01_gpu_l4_mode_b_v24_fam1",
+        "opt01_gpu_l4_mode_b_v24_fam2",
+        "opt01_gpu_l4_mode_b_v24_fam3",
+        "opt01_gpu_l4_mode_b_v24_fam4_squeeze_defense_nocrowd"
+      ],
+      "est_runtime_sec": 45,
+      "description": "Post-L4 assembly of all 5 Mode B v2.4 GPU checkpoints + Mode A MTF defensive convex blends + canonical UTC 4h-compounded metrics JSON (requires GPU-trained family ckpts first).",
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent01_1h_lowto.train_1h_v2_gpu --device cpu --v24-preset --include-fam5 --assemble-from-ckpts --mode-a-npz checkpoints/rl_crypto_next/hourly_1h_v2/ModeA_4h_Baseline_1hEval_oos.npz"
+    }
+  ]
+}

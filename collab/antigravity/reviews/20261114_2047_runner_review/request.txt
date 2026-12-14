@@ -1,0 +1,441 @@
+请做最终只读代码审查，直接根据下方当前代码给出具体问题或“未发现明确P1”，不要调用任何工具，不修改文件，不运行命令。代码已按预先固定的内验证IC规则实现，18项反例测试通过；首个refit三个冻结checkpoint仅做CPU预测，逐horizon抽样误差<=1.35e-7，所有validation label_end<refit，smoke两档成本E与原基准完全相同、账务误差<1.5e-11。当前只在补齐其余val预测并正式回放；32维另一个冻结训练仍在跑。
+请重点检查：1日期/标签/模型切分是否有前视；2是否加载了工作树中被修改的公共模块而不是原冻结代码；3资金费/资格/目标波动/成本是否保持相同；4缓存复用、COMPLETE回执和故障恢复是否会误报成功；5固定公式是否有实现偏差。不要重提已接受的内验证同时用于checkpoint选择这一已披露限制，也不要建议按结果调参。未提供的执行证据不得宣称已验证。报告<=900中文字，标行号，区分已确认问题与待验事项。
+当前runner代码：
+1: """Frozen-checkpoint horizon weighting. No fitting of neural models, no live I/O."""
+2: import argparse
+3: import contextlib
+4: import fcntl
+5: import hashlib
+6: import importlib.util
+7: import json
+8: import os
+9: from pathlib import Path
+10: import sys
+11: import tempfile
+12: import time
+13: import traceback
+14: from unittest.mock import patch
+15: 
+16: THREAD_KEYS = ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS',
+17:                'VECLIB_MAXIMUM_THREADS', 'NUMEXPR_NUM_THREADS')
+18: for key in THREAD_KEYS:
+19:     os.environ[key] = '1'
+20: sys.dont_write_bytecode = True
+21: import numpy as np
+22: import pandas as pd
+23: 
+24: HERE = Path(__file__).resolve().parent
+25: ROOT = Path('/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance')
+26: BASE = ROOT / 'local_runs/tft_ablation_20261108_02'
+27: FROZEN = BASE / 'frozen_source'
+28: PATH_CACHE = HERE.parents[1] / 'strategy_optimization_20261114/width16_seed_paths.npz'
+29: ARM = 'tft_rank_cost_state'
+30: KEY = 'inner_validation_horizon_ic'
+31: sys.path.insert(0, str(FROZEN))
+32: 
+33: 
+34: def read(path):
+35:     return json.loads(Path(path).read_text())
+36: 
+37: 
+38: def sha(path):
+39:     h = hashlib.sha256()
+40:     with Path(path).open('rb') as f:
+41:         for block in iter(lambda: f.read(1024 * 1024), b''):
+42:             h.update(block)
+43:     return h.hexdigest()
+44: 
+45: 
+46: def stable(obj):
+47:     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False,
+48:                                     separators=(',', ':')).encode()).hexdigest()
+49: 
+50: 
+51: def write(path, obj):
+52:     path = Path(path)
+53:     path.parent.mkdir(parents=True, exist_ok=True)
+54:     tmp = path.with_suffix(path.suffix + '.tmp')
+55:     with tmp.open('x') as f:
+56:         json.dump(obj, f, ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False)
+57:         f.write('\n')
+58:     tmp.replace(path)
+59: 
+60: 
+61: def load(name, path):
+62:     spec = importlib.util.spec_from_file_location(name, path)
+63:     mod = importlib.util.module_from_spec(spec)
+64:     sys.modules[name] = mod
+65:     spec.loader.exec_module(mod)
+66:     return mod
+67: 
+68: 
+69: def baseline_folder(label, cost):
+70:     if label == 'continuous':
+71:         return ROOT / 'roles/continuous_account_20261109/run_02/runs' / f'legacy__cost{cost}__{ARM}'
+72:     return BASE / 'evaluation/runs' / f'{label}__cost{cost}__{ARM}'
+73: 
+74: 
+75: def freeze():
+76:     protocol_path = HERE / 'protocol.json'
+77:     if sha(protocol_path) != (HERE / 'protocol_sha256.txt').read_text().split()[0]:
+78:         raise ValueError('registered protocol changed')
+79:     p = read(protocol_path)
+80:     paths = [protocol_path, HERE / 'run.py', HERE / 'weights.py', HERE / 'test_weights.py',
+81:              HERE / 'test_runner_inputs.py', BASE / 'manifest.json', BASE / 'features/cache.json',
+82:              PATH_CACHE, ROOT / p['primary']['source_metric']]
+83:     for f in sorted((BASE / 'jobs').glob('*/*/seed_*/job.json')):
+84:         paths.extend([f, f.parent / 'scores.npy'])
+85:         if f.parent.parent.parent.name == ARM:
+86:             paths.append(f.parent / 'state_dict.pt')
+87:     for label, _, _ in p['comparisons']:
+88:         for cost in p['cost']['multipliers']:
+89:             folder = baseline_folder(label, cost)
+90:             paths.extend([folder / 'metrics.json', folder / 'decisions.csv.gz'])
+91:             paths.append(folder / ('equity.csv' if label == 'continuous' else 'equity.csv.gz'))
+92:     core = {'protocol': p, 'pins': {str(f): sha(f) for f in paths}}
+93:     manifest = {**core, 'identity': stable(core)}
+94:     dest = HERE / 'manifest.json'
+95:     if dest.exists():
+96:         if read(dest) != manifest:
+97:             raise ValueError('source or inputs changed after freeze; preserve this attempt')
+98:     else:
+99:         write(dest, manifest)
+100:     return manifest
+101: 
+102: 
+103: def verify(manifest):
+104:     if stable({k: manifest[k] for k in ('protocol', 'pins')}) != manifest['identity']:
+105:         raise ValueError('manifest identity mismatch')
+106:     for name, digest in manifest['pins'].items():
+107:         if sha(name) != digest:
+108:             raise ValueError('pinned file changed: ' + name)
+109: 
+110: 
+111: def validation_inputs(cache, rows, refit):
+112:     """The only label slicing boundary used to learn horizon weights."""
+113:     rows = np.asarray(rows)
+114:     if rows.ndim != 1 or rows.size == 0 or rows.dtype.kind not in 'iu':
+115:         raise ValueError('nonempty integer validation rows required')
+116:     if (np.diff(rows) <= 0).any() or rows[0] < 0 or rows[-1] >= len(cache['mask']):
+117:         raise ValueError('validation rows must be unique, ordered and in range')
+118:     timestamps = np.asarray(cache['timestamps_ns'])[rows].astype('datetime64[ns]')
+119:     label_end = np.asarray(cache['label_end_ns'])[rows].astype('datetime64[ns]')
+120:     cutoff = np.datetime64(pd.Timestamp(refit), 'ns')
+121:     if (np.isnat(timestamps).any() or np.isnat(label_end).any() or
+122:             not (timestamps < cutoff).all() or not (label_end < cutoff).all()):
+123:         raise ValueError('validation information crosses refit cutoff')
+124:     return {'labels': np.asarray(cache['Yz'][rows]),
+125:             'inference_mask': np.asarray(cache['mask'][rows], dtype=bool),
+126:             'timestamps': timestamps, 'label_end': label_end}
+127: 
+128: 
+129: def setup():
+130:     runner = load('ic_frozen_runner', FROZEN / 'scripts/run_tft_ablation.py')
+131:     runner.ROOT = ROOT
+132:     runner.PROTOCOL = ROOT / 'docs/tft_ablation_20261108/protocol.json'
+133:     for key in THREAD_KEYS:
+134:         os.environ[key] = '1'  # Frozen training entrypoint sets two on import; no training here.
+135:     import torch
+136:     torch.set_num_threads(1)
+137:     torch.set_num_interop_threads(1)
+138:     bm = runner.verify_manifest(BASE)
+139:     cache = runner.read_cache(BASE, bm)
+140:     p = read(FROZEN / 'docs/tft_ablation_20261108/protocol.json')
+141:     old = runner.aggregate(BASE, p, bm, cache, False)
+142:     with np.load(PATH_CACHE, allow_pickle=False) as z:
+143:         if z.files != ['seed_paths']:
+144:             raise ValueError('unexpected path cache keys')
+145:         paths = z['seed_paths']
+146:     if paths.shape != (3, *cache['mask'].shape, 7) or np.isinf(paths).any():
+147:         raise ValueError('path cache shape or values invalid')
+148:     parity = []
+149:     for refit in p['refits']:
+150:         for seed in p['seeds']:
+151:             folder = BASE / 'jobs' / ARM / refit / f'seed_{seed}'
+152:             meta = read(folder / 'job.json')
+153:             ix = np.asarray(meta['plan']['prediction_rows'])
+154:             original = np.load(folder / 'scores.npy', allow_pickle=False)
+155:             summed = paths[seed, ix].astype(float).sum(axis=-1)
+156:             if (not np.array_equal(np.isfinite(original), np.isfinite(summed)) or
+157:                     not np.allclose(original, summed, atol=1e-6, rtol=1e-6, equal_nan=True)):
+158:                 raise ValueError('cached paths disagree with original seed scores')
+159:             parity.append({'refit': refit, 'seed': seed,
+160:                            'max_error': float(np.nanmax(np.abs(original - summed)))})
+161:     return runner, p, bm, cache, paths, old, parity
+162: 
+163: 
+164: def checked_receipt(path, identity):
+165:     receipt = read(path)
+166:     if receipt['identity'] != identity:
+167:         raise ValueError('receipt belongs to another frozen attempt')
+168:     for name, digest in receipt.get('files', {}).items():
+169:         if sha(path.parent / name) != digest:
+170:             raise ValueError('saved artifact changed: ' + name)
+171:     return receipt
+172: 
+173: 
+174: def cpu_paths(model, cache, rows):
+175:     """One decision day per call bounds temporary RAM while the user is gaming."""
+176:     from xs_seq_models import predict_with
+177:     result = np.full((len(rows), cache['mask'].shape[1], 7), np.nan)
+178:     for i, row in enumerate(rows):
+179:         _, path = predict_with(model, cache['enhanced'], cache['mask'],
+180:                                np.asarray([row]), return_path=True)
+181:         result[i] = path[0]
+182:     return result
+183: 
+184: 
+185: def fold_weights(refit, runner, cache, paths, manifest):
+186:     import torch
+187:     from xs_seq_models import TFT
+188:     helper = load('ic_horizon_weights', HERE / 'weights.py')
+189:     dest = HERE / 'shared' / refit
+190:     dest.mkdir(parents=True, exist_ok=True)
+191:     all_paths, common_rows, evidence = [], None, []
+192:     for seed in manifest['protocol']['seeds']:
+193:         source = BASE / 'jobs' / ARM / refit / f'seed_{seed}'
+194:         job = read(source / 'job.json')
+195:         rows = np.asarray(job['plan']['validation_rows'], dtype=int)
+196:         if common_rows is None:
+197:             common_rows = rows
+198:         elif not np.array_equal(rows, common_rows):
+199:             raise ValueError('seed validation plans differ')
+200:         selected = validation_inputs(cache, rows, refit)
+201:         checkpoint_hash = sha(source / 'state_dict.pt')
+202:         if checkpoint_hash != job['files']['state_dict.pt']:
+203:             raise ValueError('source checkpoint changed')
+204:         pred = np.asarray(job['plan']['prediction_rows'], dtype=int)
+205:         sample = np.unique(pred[[0, len(pred) // 2, -1]])
+206:         plan = {'identity': manifest['identity'], 'refit': refit, 'seed': seed,
+207:                 'validation_rows': rows.tolist(), 'sample_rows': sample.tolist(),
+208:                 'checkpoint_sha256': checkpoint_hash, 'cache_identity': cache['cache_identity'],
+209:                 'path_cache_sha256': manifest['pins'][str(PATH_CACHE)]}
+210:         folder = dest / f'seed_{seed}'
+211:         receipt_path = folder / 'receipt.json'
+212:         if receipt_path.exists():
+213:             receipt = checked_receipt(receipt_path, manifest['identity'])
+214:             if receipt['plan'] != plan:
+215:                 raise ValueError('validation cache provenance mismatch')
+216:             val_path = np.load(folder / 'validation_paths.npy', allow_pickle=False)
+217:         else:
+218:             if folder.exists():
+219:                 raise ValueError('incomplete inference cache retained: ' + str(folder))
+220:             staging = Path(tempfile.mkdtemp(prefix=f'.seed_{seed}-', dir=dest))
+221:             model = TFT(24, d=16, n_nodes=60)
+222:             state = torch.load(source / 'state_dict.pt', map_location='cpu', weights_only=True)
+223:             model.load_state_dict(state)
+224:             if (sum(x.numel() for x in model.parameters()) != 52781 or
+225:                     any(x.device.type != 'cpu' for x in model.parameters())):
+226:                 raise ValueError('wrong frozen CPU architecture')
+227:             sample_path = cpu_paths(model, cache, sample)
+228:             expected = paths[seed, sample].astype(float)
+229:             if (not np.array_equal(np.isfinite(sample_path), np.isfinite(expected)) or
+230:                     not np.allclose(sample_path, expected, atol=1e-6, rtol=1e-6, equal_nan=True)):
+231:                 raise ValueError('individual horizon cache provenance sample failed')
+232:             val_path = cpu_paths(model, cache, rows)
+233:             if not np.array_equal(np.isfinite(val_path).all(axis=-1), selected['inference_mask']):
+234:                 raise ValueError('validation predictions changed inference mask')
+235:             np.save(staging / 'validation_paths.npy', val_path, allow_pickle=False)
+236:             receipt = {'identity': manifest['identity'], 'plan': plan,
+237:                        'sample_max_abs_error': float(np.nanmax(np.abs(sample_path - expected))),
+238:                        'sample_scope': 'first/middle/last row each refit and seed; not whole-cache regeneration',
+239:                        'prediction_device': 'cpu', 'numeric_threads': torch.get_num_threads(),
+240:                        'validation_prediction_batch_days': 1,
+241:                        'new_training_jobs': 0,
+242:                        'files': {'validation_paths.npy': sha(staging / 'validation_paths.npy')}}
+243:             write(staging / 'receipt.json', receipt)
+244:             staging.rename(folder)
+245:             del model, state
+246:             print(f'VALIDATION_CACHE_COMPLETE {refit} seed={seed} days={len(rows)}', flush=True)
+247:         if val_path.shape != (len(rows), cache['mask'].shape[1], 7):
+248:             raise ValueError('invalid saved validation path shape')
+249:         all_paths.append(val_path)
+250:         evidence.append({'seed': seed, 'receipt_sha256': sha(receipt_path)})
+251:     inputs = validation_inputs(cache, common_rows, refit)
+252:     result = helper.fit_horizon_weights(np.stack(all_paths), refit=refit, **inputs)
+253:     receipt = {'identity': manifest['identity'], 'refit': refit, 'result': result,
+254:                'validation_rows': common_rows.tolist(), 'source_receipts': evidence,
+255:                'last_validation_signal': str(inputs['timestamps'][-1]),
+256:                'last_label_end': str(inputs['label_end'].max()),
+257:                'checkpoint_selection_used_same_inner_validation': True}
+258:     file = dest / 'weights.json'
+259:     if file.exists():
+260:         if read(file) != receipt:
+261:             raise ValueError('frozen horizon weights changed')
+262:     else:
+263:         write(file, receipt)
+264:     return result
+265: 
+266: 
+267: def audit_replay(result, metric, cost, expected_decisions, symbols):
+268:     pos = result.result.positions_history
+269:     trades = pd.DataFrame(result.result.trades)
+270:     funding = result.result.funding_history
+271:     decisions = result.decisions
+272:     error = float(np.abs(pos.equity - (10000 + pos.price_pnl + pos.funding_pnl - pos.trading_cost)).max())
+273:     if error > 1e-6:
+274:         raise ValueError('per-bar cash identity failed')
+275:     if len(trades):
+276:         if not np.allclose(trades.cost, trades.value * .0009 * cost, atol=1e-9, rtol=1e-10):
+277:             raise ValueError('transaction cost rate changed')
+278:         if abs(trades.cost.sum() - pos.trading_cost.iloc[-1]) > 1e-6:
+279:             raise ValueError('transaction costs do not reconcile')
+280:         if trades.groupby('symbol').units_change.sum().abs().max() > 1e-7:
+281:             raise ValueError('terminal units not flat')
+282:     if len(funding):
+283:         if not np.allclose(-funding.units * funding.rate_sum * funding.price_proxy,
+284:                            funding.pnl, atol=1e-9, rtol=1e-10):
+285:             raise ValueError('funding event arithmetic failed')
+286:         if abs(funding.pnl.sum() - pos.funding_pnl.iloc[-1]) > 1e-6:
+287:             raise ValueError('funding cash does not reconcile')
+288:     if np.abs(pos[symbols].iloc[-1]).max() > 1e-12:
+289:         raise ValueError('terminal weights not flat')
+290:     if not ((decisions.execution_time - decisions.signal_time) == pd.Timedelta(hours=4)).all():
+291:         raise ValueError('execution delay changed')
+292:     columns = ['signal_time'] + [f'E_{s}' for s in symbols]
+293:     current = decisions[columns].reset_index(drop=True).copy()
+294:     saved = expected_decisions[columns].reset_index(drop=True).copy()
+295:     current.signal_time = pd.to_datetime(current.signal_time)
+296:     saved.signal_time = pd.to_datetime(saved.signal_time)
+297:     if not current.equals(saved):
+298:         raise ValueError('common eligibility differs from frozen baseline')
+299:     return {'status': 'passed', 'cash_identity_max_error': error,
+300:             'equity_points': len(pos), 'common_eligibility': 'identical',
+301:             'costs_funding_timing_terminal_inventory': 'passed',
+302:             'risk_caps': {k: metric[k] for k in ['max_execution_gross', 'max_execution_abs_net',
+303:                                                'max_execution_abs_coin', 'max_ex_ante_vol']}}
+304: 
+305: 
+306: def run_phase(phase, manifest):
+307:     runner, p, bm, cache, paths, old, parity = setup()
+308:     from xs_models import ensemble_scores
+309:     from institutional_execution import replay
+310:     helper = load('ic_score_helper', HERE / 'weights.py')
+311:     refs = p['refits'][:1] if phase == 'smoke' else p['refits']
+312:     panel_scores = np.full(cache['mask'].shape, np.nan)
+313:     folds = []
+314:     for refit in refs:
+315:         weights = fold_weights(refit, runner, cache, paths, manifest)
+316:         group = []
+317:         for seed in p['seeds']:
+318:             folder = BASE / 'jobs' / ARM / refit / f'seed_{seed}'
+319:             pred = np.asarray(read(folder / 'job.json')['plan']['prediction_rows'])
+320:             score = (np.load(folder / 'scores.npy', allow_pickle=False) if weights['fallback'] else
+321:                      helper.score_paths(paths[seed, pred], weights['weights'], cache['mask'][pred]))
+322:             if not np.array_equal(np.isfinite(score), cache['mask'][pred]):
+323:                 raise ValueError('candidate score eligibility changed')
+324:             group.append(score)
+325:         panel_scores[pred] = ensemble_scores(group)
+326:         folds.append({'refit': refit, **weights})
+327:         print(f'FOLD_WEIGHTS_FIXED {refit}', flush=True)
+328:     market, data = runner.load_execution_market(p)
+329:     scores = runner.execution_scores(cache['panel'], market, p, old)
+330:     candidate_scores = runner.execution_scores(cache['panel'], market, {**p, 'arms': [KEY]},
+331:                                                {KEY: panel_scores})[KEY]
+332:     present = np.isfinite(candidate_scores).any(axis=1)
+333:     if not np.array_equal(np.isfinite(candidate_scores[present]), np.isfinite(scores[ARM][present])):
+334:         raise ValueError('candidate eligibility differs from baseline')
+335:     scores[KEY] = candidate_scores
+336:     out = HERE / 'runs' / phase
+337:     out.mkdir(parents=True, exist_ok=True)
+338:     write(out / 'weights_by_refit.json', folds)
+339:     write(out / 'source_score_parity.json', parity)
+340:     metrics_module = load('ic_metrics', ROOT / manifest['protocol']['primary']['source_metric'])
+341:     spans = [('smoke', '2024-01-01', '2024-01-08')] if phase == 'smoke' else manifest['protocol']['comparisons']
+342:     rows, audits = [], []
+343:     for label, start, end in spans:
+344:         for cost in [1, 2]:
+345:             dest = out / f'{label}__cost{cost}'
+346:             done = dest / 'CASE_COMPLETE.json'
+347:             if done.exists():
+348:                 checked_receipt(done, manifest['identity'])
+349:                 metric = read(dest / 'metrics.json')
+350:                 audit = read(dest / 'audit.json')
+351:             else:
+352:                 if dest.exists():
+353:                     raise ValueError('incomplete case retained: ' + str(dest))
+354:                 stage = Path(tempfile.mkdtemp(prefix=f'.{label}__cost{cost}-', dir=out))
+355:                 result = replay(market, data, scores,
+356:                                 {'neural_weights': {KEY: 1.}, 'factor_key': None, 'neural_fraction': 1.},
+357:                                 start, end, cost)
+358:                 metric = runner.write_replay(stage, result, market.symbols)
+359:                 if label in ('continuous', 'smoke'):
+360:                     canonical, episodes = metrics_module.equity_stats(result.result.equity_curve, start, 10000.)
+361:                     metric.update(canonical)
+362:                     write(stage / 'drawdown_episodes.json', episodes)
+363:                     if label == 'continuous':
+364:                         metrics_module.monthly_returns(result.result.equity_curve, start).to_csv(stage / 'monthly.csv', index=False)
+365:                 source = baseline_folder('continuous' if label == 'smoke' else label, cost)
+366:                 saved = pd.read_csv(source / 'decisions.csv.gz', parse_dates=['signal_time'])
+367:                 if label == 'smoke':
+368:                     saved = saved[(saved.signal_time >= pd.Timestamp(start)) & (saved.signal_time < pd.Timestamp(end))]
+369:                 audit = audit_replay(result, metric, cost, saved, market.symbols)
+370:                 metric.update(window=label, cost_multiplier=cost, candidate=KEY)
+371:                 write(stage / 'metrics.json', metric)
+372:                 write(stage / 'audit.json', audit)
+373:                 hashes = {f.name: sha(f) for f in stage.iterdir() if f.is_file()}
+374:                 write(stage / 'CASE_COMPLETE.json', {'identity': manifest['identity'], 'files': hashes})
+375:                 stage.rename(dest)
+376:                 print(f'REPLAY_COMPLETE {label} cost={cost}', flush=True)
+377:             rows.append({**metric, 'variant': 'candidate'})
+378:             audits.append({'case': dest.name, **audit})
+379:             if phase == 'formal':
+380:                 source = baseline_folder(label, cost)
+381:                 rows.append({**read(source / 'metrics.json'), 'variant': 'baseline16',
+382:                              'window': label, 'cost_multiplier': cost, 'source': str(source)})
+383:     pd.DataFrame(rows).to_csv(out / 'comparison.csv', index=False)
+384:     verify(manifest)
+385:     runner.verify_manifest(BASE)
+386:     write(out / 'audit.json', {'status': 'passed', 'cases': audits,
+387:                              'frozen_input_entries': len(bm['inputs']), 'new_training_jobs': 0})
+388:     return {'identity': manifest['identity'], 'phase': phase,
+389:             'new_training_jobs': 0, 'candidate_replays': len(spans) * 2,
+390:             'baseline_replays': 0, 'folds': len(refs)}
+391: 
+392: 
+393: def main():
+394:     parser = argparse.ArgumentParser()
+395:     parser.add_argument('phase', choices=['preflight', 'smoke', 'formal'])
+396:     phase = parser.parse_args().phase
+397:     if phase == 'preflight':
+398:         manifest = freeze()
+399:         print(json.dumps({'status': 'frozen', 'identity': manifest['identity']}))
+400:         return
+401:     manifest = read(HERE / 'manifest.json')
+402:     verify(manifest)
+403:     if phase == 'formal':
+404:         smoke = checked_receipt(HERE / 'runs/smoke/COMPLETE.json', manifest['identity'])
+405:         if smoke['phase'] != 'smoke' or smoke['candidate_replays'] != 2:
+406:             raise ValueError('matching complete two-cost smoke required')
+407:     out = HERE / 'runs' / phase
+408:     if (out / 'COMPLETE.json').exists():
+409:         checked_receipt(out / 'COMPLETE.json', manifest['identity'])
+410:         print('already complete; preserved')
+411:         return
+412:     attempts = []
+413:     def deny(*args, **kwargs):
+414:         attempts.append('network or live action')
+415:         raise RuntimeError('network and live trading are forbidden')
+416:     with (HERE / '.lock').open('a') as lock, contextlib.ExitStack() as stack:
+417:         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+418:         for name in ('socket.socket.connect', 'socket.socket.connect_ex', 'socket.create_connection',
+419:                      'requests.sessions.Session.request'):
+420:             stack.enter_context(patch(name, side_effect=deny))
+421:         complete = run_phase(phase, manifest)
+422:         if attempts:
+423:             raise RuntimeError('forbidden I/O attempted')
+424:         write(out / 'SAFETY.json', {'network_attempts': attempts, 'real_orders': 0,
+425:                                    'new_training_jobs': 0, 'prediction_device': 'cpu', 'numeric_threads': 1})
+426:         complete['files'] = {str(f.relative_to(out)): sha(f)
+427:                              for f in sorted(out.rglob('*')) if f.is_file()}
+428:         write(out / 'COMPLETE.json', complete)
+429: 
+430: 
+431: if __name__ == '__main__':
+432:     try:
+433:         main()
+434:     except BaseException:
+435:         failure = HERE / 'failures' / f'{time.time_ns()}.txt'
+436:         failure.parent.mkdir(exist_ok=True)
+437:         failure.write_text(traceback.format_exc())
+438:         raise

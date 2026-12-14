@@ -1,0 +1,38 @@
+{
+  "H1V2_Fam1_Macro24h_ProxL1_12hReb": {
+    "odd_even_dim": "44o/19e",
+    "init_to_ann": 18.92,
+    "w_ac_168h": 0.748,
+    "init_gross": 0.26,
+    "off_reb_brake_frac": 0.00657,
+    "exact_fp32_zero": true,
+    "perm_max_err": 8.940696716308594e-08
+  },
+  "H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO": {
+    "odd_even_dim": "44o/19e",
+    "init_to_ann": 14.21,
+    "w_ac_168h": 0.776,
+    "init_gross": 0.269,
+    "off_reb_brake_frac": 0.00338,
+    "exact_fp32_zero": true,
+    "perm_max_err": 8.940696716308594e-08
+  },
+  "H1V2_Fam3_PureBasis_FundWin24h_ProxL1": {
+    "odd_even_dim": "36o/15e",
+    "init_to_ann": 11.83,
+    "w_ac_168h": 0.737,
+    "init_gross": 0.203,
+    "off_reb_brake_frac": 0.0058,
+    "exact_fp32_zero": true,
+    "perm_max_err": 4.377216100692749e-08
+  },
+  "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1": {
+    "odd_even_dim": "36o/15e",
+    "init_to_ann": 18.99,
+    "w_ac_168h": 0.195,
+    "init_gross": 0.176,
+    "off_reb_brake_frac": 0.00338,
+    "exact_fp32_zero": true,
+    "perm_max_err": 5.960464477539063e-08
+  }
+}

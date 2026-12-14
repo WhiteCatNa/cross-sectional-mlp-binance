@@ -1,0 +1,26 @@
+{
+ "C1": {
+  "mean": -0.0826,
+  "median": -0.0136,
+  "winsor5": -0.0224,
+  "drop1": 0.0134,
+  "drop5": -0.0184,
+  "share_positive": 0.4347
+ },
+ "C2": {
+  "mean": -0.0287,
+  "median": 0.1696,
+  "winsor5": 0.077,
+  "drop1": -0.0003,
+  "drop5": 0.0396,
+  "share_positive": 0.7472
+ },
+ "C3": {
+  "mean": -0.1188,
+  "median": 0.1178,
+  "winsor5": 0.0558,
+  "drop1": -0.003,
+  "drop5": 0.0089,
+  "share_positive": 0.6773
+ }
+}

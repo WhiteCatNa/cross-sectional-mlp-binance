@@ -1,0 +1,19 @@
+Continue the existing frozen-model Sharpe research collaboration. Act as a skeptical research reviewer. Do not use tools, run commands, edit files, or access other data. Assess only evidence below; do not claim runtime verification. Reply in Chinese within 600 Chinese characters.
+Goal remains full-period net-cost Sharpe >=2.2; original width16 full-period value1.673, horizon-IC candidate1.651 and archived. The user forbids held-out-result parameter tuning, duplicate baseline training, and live trading. Original width32 matrix is still11/18 under game-priority cap; do not stop or alter it.
+We preregistered a descriptive diagnostic before loading results: only original first-refit inner-validation rows, dates2023-06-20 to2023-12-24, all7-day labels matured by2023-12-31 04UTC before2024-01-01. Reused frozen width16 validation paths and CPU inferred three completed width32 first-refit checkpoints. Same three seeds, same masks, same splits, only hidden width differs. Perseed zscore then equal ensemble. Compare16,32,and fixed50/50 width blend, no weight search. Target is original seven-day sum standardized labels; mean daily cross-sectional Spearman IC. These inner-validation rows also selected checkpoints by early stopping, so no independent OOS claim. No prediction-period returns/metrics used in this diagnostic. All source pins/11output hashes, masks and maturity checks passed; no network, no new training.
+Evidence:
+{
+  "validation_days": 188,
+  "mean_model_score_spearman": 0.792228964298454,
+  "mean_rank_ic": {
+    "equal_blend": 0.014502563272890524,
+    "width16": 0.017621224030537536,
+    "width32": 0.004730764964583285
+  },
+  "valid_ic_days": {
+    "equal_blend": 188,
+    "width16": 188,
+    "width32": 188
+  }
+}
+Questions: (1) Does correlation0.792 by itself justify expecting the50/50blend to improve net Sharpe? (2) Is there enough evidence to promote width32/blend or tune weights? (3) Recommend a single smallest defensible next step while the original width comparison runs. Clearly distinguish descriptive evidence from statistical or portfolio-performance proof. Do not propose an arbitrary Sharpe/DD gate or change the frozen protocol.

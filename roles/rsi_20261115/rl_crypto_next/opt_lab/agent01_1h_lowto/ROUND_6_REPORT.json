@@ -1,0 +1,35 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 6,
+  "sprint_cycle": 1,
+  "version": "Mode B v2.4 (Strictly Defensive max_mult<=1.0 + Anti-Squeeze Price Floor + ETH/LOO & Top-Day Anti-Concentration + Apples-to-Apples UTC 4h-Compounded Metrics)",
+  "cloud_rule_v4_compliance": {
+    "heavy_local_mac_compute": false,
+    "local_mac_verification": "py_compile all *.py + test_mode_b_v24_fast.py (T=48, N=6 synthetic only -> 6/6 PASSED in 3.90s, 0 warnings, 0 forbidden hits)",
+    "colab_spec_exported_for_opt16": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent01_1h_lowto/colab_bench_spec.json"
+  },
+  "mode_b_v24_innovations": {
+    "anti_squeeze_26julaug_defense": [
+      "Simplex Price anchor floor (`min_price_share=0.28`, zero extra params, 0.00e+00 sign-even): prevents 3-stream Fam1/Fam2 from hiding 82% in ultra-slow Crowd+Carry (18% Price) while leaving sealed PureBasis Fam3 untouched (Price=0.0).",
+      "Convex Volatility-Cluster Tail Ceiling (`vol_cluster_cap_th=1.50, k=1.60, floor=0.35`): exact 1.00 on calm bars, smoothly cuts exposure during acute short-squeeze/crash bursts.",
+      "Strict Defensive Leverage Ceiling (`cap_mkt_mult_at_one=True` + `max_total_mult<=1.0`): eliminates pro-cyclical >1.0 leverage amplification completely."
+    ],
+    "anti_concentration_eth_and_top10day": [
+      "Differentiable Ex-Ante Single-Coin Risk-Share Cap (`cap_ex_ante_risk_share_torch`, `max_risk_share_cap=0.120`) with Heavy-Side Proportional Zero-Centering (NEVER re-inflates capped ETH/TRX coin; bit-exact 0.00e+00 FP32 sign-odd!).",
+      "In-Training LOO Top-1 Dominance Penalty (`w_loo_dom=1.50, loo_risk_cap=0.115`) + Ex-Ante Risk-Share Breadth Floor (`hhi_free_frac=0.78` -> Effective-N >= 12.5/16).",
+      "In-Training Temporal Gain-Concentration Penalty (`w_topday_conc=2.00`): penalizes single-bar/top-day lottery spikes in `[B, H]` net returns, fully Bellman-aligned (`<1e-5` step-credit identity)."
+    ],
+    "standalone_defensive_overlay": "mode_b_v24_defensive.py::apply_causal_1h_v24_defensive_overlay (0.00e+00 future-poison causal, 0.00e+00 FP32 sign-odd, <1e-5 perm, Hard C0, strict mult<=1.0).",
+    "apples_to_apples_utc4h_evaluator": "eval_1h_v24_metrics.py::eval_1h_v24_apples_to_apples (wired into train_1h_v2_gpu.py as metrics_v24_utc4h: native 1h + exact UTC 4h-compounded 0x/1x/2x/3x Sharpe, BE, HAC lag-6, exK4h, exK1d, Top-10-Day share & Ex-Top-10-Day SR, Ex-Top1/Ex-ETH/Ex-TRX 4h SR, Risk-Share Effective-N, 6/6 subperiods)."
+  },
+  "signature_compatibility": "100% bit-exact backward-compatible to_dict() for v2.2 & v2.3 when --v24-preset is omitted; --v24-preset writes cleanly to isolated hourly_1h_v24/ & rl_crypto_1h_mode_b_v24_results.json.",
+  "verification": {
+    "py_compile_all_py": "PASS",
+    "test_mode_b_v24_fast": "6/6 PASSED in 3.90s (0 warnings)",
+    "forbidden_token_hits": 0
+  },
+  "next_sprint_cycle_2_plan": [
+    "Add 5th orthogonal anti-squeeze specialist family spec (`H1V2_Fam5_SqueezeDefense_PriceBasis_12h`, zero Crowd stream, Price+Basis only) + causal online vol-matched MTF 4h+1h defensive combiner (`blend_mtf_4h_1h_defensive`, strict max_mult<=1.0, 0.00e+00 causal & sign-odd).",
+    "Add standalone Colab evaluation runner `colab_eval_v24_defensive.py` (clean script referenced in colab_bench_spec.json instead of one-liner) + stress-test synthetic ETH -30% crash & 26JulAug squeeze scenarios in test_mode_b_v24_fast.py (<2s)."
+  ]
+}

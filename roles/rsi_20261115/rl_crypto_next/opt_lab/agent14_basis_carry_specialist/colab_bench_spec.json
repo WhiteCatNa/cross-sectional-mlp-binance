@@ -1,0 +1,358 @@
+{
+  "spec_version": "opt14_carry_basis_v4.0",
+  "owner": "Opt-14: Pure Carry & Basis Specialist Architecture Lab",
+  "execution_target": "colab_cpu",
+  "target_runner": "Opt-16 (Colab CPU Bench Runner)",
+  "requires_gpu": false,
+  "cloud_rule_v4_compliant": true,
+  "lockbox_firewall_compliant": true,
+  "max_data_date_exclusive": "2026-09-01",
+  "module_path": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent14_basis_carry_specialist.carry_basis_specialist",
+  "fp32_policy": {
+    "allow_tf32_matmul": false,
+    "allow_tf32_cudnn": false,
+    "enforce_fn": "enforce_exact_fp32"
+  },
+  "datasets_permitted": [
+    "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+    "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+    "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+  ],
+  "hard_invariance_gates": {
+    "max_sign_odd_err": 0.0,
+    "max_perm_err": 0.0,
+    "max_prefix_causality_err": 0.0,
+    "max_streaming_batch_parity_err": 0.0,
+    "max_momentum_channel_leak_err": 0.0,
+    "max_oi_outage_err": 0.0,
+    "max_coin_abs": 0.18,
+    "max_gross": 2.0,
+    "max_abs_net": 0.05,
+    "max_dead_coin_abs_w": 0.0,
+    "max_pre_oos_abs_w": 0.0,
+    "max_hr_mod8_eq_7_turnover_pct_1h": 0.0
+  },
+  "required_honest_metrics": [
+    "sr_0x",
+    "sr_1x",
+    "sr_2x",
+    "sr_3x",
+    "be_cost_mult",
+    "ann_ret_pct",
+    "mdd_pct",
+    "calmar",
+    "ann_turnover_x",
+    "ex_trx_sr_1x",
+    "xrp_pnl_pct",
+    "bear_sr_1x",
+    "julaug26_sr_1x",
+    "positive_coins",
+    "price_pnl_pct",
+    "funding_pnl_pct",
+    "turnover_pct_by_hour_mod8",
+    "n_inv_cover_bars",
+    "mean_n_eff_oos",
+    "inv_shield_active_reb_pct"
+  ],
+  "benchmarks": [
+    {
+      "id": "opt14_canonical_carry_basis_colab_cpu_matrix_r4",
+      "description": "Round 4 Bundle-Grouped (Single-Bundle-In-RAM 12.7GB Safe) Zero-Parameter Pure Carry + Basis + Funding-Term-Structure canonical baselines, Funding-Inversion Shield ablations, Effective-Breadth N_eff ablations, Firm/SCAD deadband ablations, hr%8==6 settlement-safety ablations, and +24h lag stress across frozen <= 2026-09-01 4h (u16, u60) and 1h (u16) bundles on Colab CPU.",
+      "requires_gpu": false,
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent14_basis_carry_specialist.carry_basis_specialist",
+      "entrypoint": "run_colab_bench_from_spec",
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent14_basis_carry_specialist.carry_basis_specialist --run-colab-bench --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent14_basis_carry_specialist/colab_bench_spec.json --out roles/rsi_20261115/rl_crypto_next/opt_lab/agent14_basis_carry_specialist/COLAB_BENCH_RESULTS.json",
+      "variants": [
+        {
+          "name": "CB_Canon_R4_4h_u16_24h_FirmDB_InvShield_Breadth",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "lag_stress_bars": [1, 6],
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_InvShieldOff",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": false,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_BreadthGuardOff",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": false,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_48h_UltraLowTO",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "lag_stress_bars": [6],
+          "cfg_overrides": {
+            "rebalance_bars": 12,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.016,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.35,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_NoDeadband",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "deadband_tau": 0.0,
+            "firm_upper_mult": null,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_L1Deadband",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": null,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_BasisOnly",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "w_fund_persist": 0.0,
+            "w_fund_yield": 0.0,
+            "w_term_slope": 0.0,
+            "w_term_curv_damp": 0.0,
+            "w_calm_basis": 0.45,
+            "w_basis_fip": 0.30,
+            "w_bf_disloc": 0.25,
+            "w_presettle_safe": 0.0
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_FundingTermOnly",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "w_fund_persist": 0.35,
+            "w_fund_yield": 0.30,
+            "w_term_slope": 0.25,
+            "w_term_curv_damp": -0.10,
+            "w_calm_basis": 0.0,
+            "w_basis_fip": 0.0,
+            "w_bf_disloc": 0.0,
+            "w_presettle_safe": 0.10
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u16_Ablation_ZeroBetaNeut",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "beta_neut": 0.0,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5
+          }
+        },
+        {
+          "name": "CB_V18Head_InitCheck_4h_u16",
+          "freq": "4h",
+          "model_kind": "v18_head_init",
+          "seed": 31401,
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_4h_u60_24h_CrossUniverse",
+          "freq": "4h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 6,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.012,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_1h_u16_FundWin24h_hr6_InvShield",
+          "freq": "1h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "lag_stress_bars": [1, 24],
+          "cfg_overrides": {
+            "rebalance_bars": 24,
+            "funding_window_only": true,
+            "block_race_hour_mod8_7": true,
+            "enable_presettle_guard": true,
+            "enable_inversion_shield": true,
+            "enable_breadth_guard": true,
+            "deadband_tau": 0.015,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.38,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_1h_u16_Ablation_InvShieldOff",
+          "freq": "1h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 24,
+            "funding_window_only": true,
+            "block_race_hour_mod8_7": true,
+            "enable_presettle_guard": true,
+            "enable_inversion_shield": false,
+            "deadband_tau": 0.015,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.38,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_1h_u16_FundWin8h_hr6_FirmDB",
+          "freq": "1h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 8,
+            "funding_window_only": true,
+            "block_race_hour_mod8_7": true,
+            "enable_presettle_guard": true,
+            "enable_inversion_shield": true,
+            "deadband_tau": 0.018,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.32,
+            "max_net": 0.05
+          }
+        },
+        {
+          "name": "CB_Canon_R4_1h_u16_Ablation_GuardOff",
+          "freq": "1h",
+          "model_kind": "canonical",
+          "bundle_path": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz",
+          "eval_start": "2024-01-01",
+          "eval_end": "2026-09-01",
+          "cfg_overrides": {
+            "rebalance_bars": 24,
+            "funding_window_only": true,
+            "block_race_hour_mod8_7": true,
+            "enable_presettle_guard": false,
+            "enable_inversion_shield": true,
+            "deadband_tau": 0.015,
+            "firm_upper_mult": 2.5,
+            "ema_alpha": 0.38,
+            "max_net": 0.05
+          }
+        }
+      ]
+    },
+    {
+      "id": "opt14_v18_equivariant_carry_head_shac_gpu_pilot",
+      "description": "Tiny (~1.4k-param) Differentiable EquivariantCarryBasisV18Head & V18CarryBasisExpertAdapter end-to-end CVaR-SHAC training spec for V18 GPU integration (6 disjoint seeds, strict momentum firewall, purged <= 2026-09-01 folds).",
+      "requires_gpu": true,
+      "gpu_tier": "L4/T4",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent14_basis_carry_specialist.carry_basis_specialist",
+      "entrypoint": "V18CarryBasisExpertAdapter",
+      "seeds_disjoint": [31401, 31402, 31403, 31404, 31405, 31406],
+      "head_config": {
+        "d_odd": 16,
+        "d_even": 16,
+        "d_att": 8,
+        "attn_scale": 0.25,
+        "canonical_anchor": 1.0,
+        "residual_scale_init": 0.15,
+        "tau_log_cap": 0.5,
+        "conv_min": 0.35
+      },
+      "training_notes": "Freeze canonical_anchor=1.0, enable FundingInversionShield + Effective-Breadth N_eff guard, use compute_carry_specialist_loss_torch with STE Firm deadband (ste_smooth_mix=0.15, firm_upper_mult=2.5), enforce allow_tf32=False, and plug into V18 via V18CarryBasisExpertAdapter."
+    }
+  ]
+}

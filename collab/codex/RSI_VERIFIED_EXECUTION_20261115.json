@@ -1,0 +1,35 @@
+{
+  "completed_at": "2026-11-15T12:15:32.651148+08:00",
+  "status": "integrated_and_executed_in_isolated_entry",
+  "entry": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/run.py",
+  "owner_rsi_entry_modified": false,
+  "previous_handoff": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/collab/codex/RSI_REVIEW_20261115.json",
+  "registration_identity": "03667af7d9133b9ca3e27f56290d7cb9405384296f2f041e5607a0746df44516",
+  "input_pins": 81,
+  "completed_output_pins": 99,
+  "contract_tests_passed": 4,
+  "real_ledger_smoke_cases": 4,
+  "economic_replays": 8,
+  "independent_raw_cash_and_risk_audits": 8,
+  "new_training_jobs": 0,
+  "new_model_inference_calls": 0,
+  "max_equity_error": 2.9103830456733704e-10,
+  "max_risk_error": 2.0816681711721685e-16,
+  "goal_achieved": false,
+  "baseline_preserved": true,
+  "promote_candidate": false,
+  "limits": [
+    "Already-viewed historical periods; RSI development used these results.",
+    "Checkpoint-to-score reproduction is outside this accounting study.",
+    "Only pure-neural C0 normal/double-cost main-window ledgers are reconstructed here; structural execution variants and owner reset-window summaries are not audited by this receipt."
+  ],
+  "antigravity_conversation_id": "271fbb16-b19d-4376-9460-153082d1b682",
+  "antigravity_response_sha256": "c83f22f9cd95c349b8f3eca2dbb58bd4df4d97a7eb06520169817a0b971069ac",
+  "artifacts": {
+    "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/COMPLETE.json": "59546b0321f19343185b5d0e8a12b772f348fac222a8f5dbfcf4dc77dd83d33e",
+    "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/FINAL_REVIEW.json": "500523ac544e95191018220269c029e26c30cdeb39df166991f5acdad816b4f8",
+    "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/comparison.csv": "263877f7520fab74e614891386ebe0613272a27ae90703cfb2cbe4328eb24bab",
+    "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/verified_candidate_comparison.png": "43f773ccae0836d53bf87f15191e253d02464a9839693ee6da1780c1dbac7945",
+    "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_verified_execution_20261115_01/antigravity_review/record.json": "d5fdfe58c97359e1ca51e0d80feff994b9c78e394c4886bc4b8c96f4c5486e44"
+  }
+}

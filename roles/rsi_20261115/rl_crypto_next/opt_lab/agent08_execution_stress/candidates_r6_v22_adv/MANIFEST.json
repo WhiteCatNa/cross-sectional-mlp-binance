@@ -1,0 +1,137 @@
+{
+  "Opt09_V17_HeavySideC0_Bal8p5__Opt08_R6_Uniform4h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt09_V17_HeavySideC0_Bal8p5__Opt08_R6_Uniform4h.npz",
+    "sha256": "766aae230c9a6460fd93f024a21c455806b542f190433933384363f3e7f8bcc6",
+    "max_coin_abs": 0.115789,
+    "max_gross": 0.8382,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt09_V17_HeavySideC0_Bal8p5__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt09_V17_HeavySideC0_Bal8p5__QuadStack_v22_1h.npz",
+    "sha256": "6bae98ab3e895196ff785e51dcf9d0e111a3f9e45c1a67cb91693835a5da0f80",
+    "max_coin_abs": 0.115789,
+    "max_gross": 0.8382,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__QuadStack_v22_1h.npz",
+    "sha256": "3d4413f15c17f71c647ee8442cba13f79ae2aea123b8a340a2dd0a7ed9538814",
+    "max_coin_abs": 0.125035,
+    "max_gross": 0.926716,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_LowTO_Apex__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_EqSeed_LowTO_Apex__QuadStack_v22_1h.npz",
+    "sha256": "c64464941b02081ad0bf0558f0213a3bb40e90b3a8c25cd3f4349cae2128b80c",
+    "max_coin_abs": 0.115454,
+    "max_gross": 0.870858,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_Hier2L_PostHS_GARCH_Bal__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_Hier2L_PostHS_GARCH_Bal__QuadStack_v22_1h.npz",
+    "sha256": "16b8ed2e116a3ab39a046619fc38ff073df33472c1a61a337271800fd6e77912",
+    "max_coin_abs": 0.11826,
+    "max_gross": 0.868712,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_Unscaled__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_EqSeed_Unscaled__QuadStack_v22_1h.npz",
+    "sha256": "886ef7e17fba6a24697179e7a79023aa7b00b39e14460634b8617bbe6133ebbe",
+    "max_coin_abs": 0.059596,
+    "max_gross": 0.379572,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R1_Hier2L_UltraLowKurt_Bal__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R1_Hier2L_UltraLowKurt_Bal__QuadStack_v22_1h.npz",
+    "sha256": "888ca7ce9df0bbb8695ab08d7441ab501f9dc8e6a2d11a862aaebd5f4a805e6f",
+    "max_coin_abs": 0.120642,
+    "max_gross": 0.885146,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "V16_Hier2L_Balanced_8p5__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/V16_Hier2L_Balanced_8p5__QuadStack_v22_1h.npz",
+    "sha256": "0d2cf5fa4d356fd49dee32b8d47a72ab36654a3462fac1a83369e46e4281a1ce",
+    "max_coin_abs": 0.115617,
+    "max_gross": 0.8461,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "V16_Hier2L_Growth_12p0__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/V16_Hier2L_Growth_12p0__QuadStack_v22_1h.npz",
+    "sha256": "df545deb2b610f4ab4ef21df083d9fce07bbcb26345347b8c71a77b6485aacfb",
+    "max_coin_abs": 0.15444,
+    "max_gross": 1.146788,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_LowTO_Apex__NoDT__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_LowTO_Apex__NoDT__QuadStack_v22_1h.npz",
+    "sha256": "11763e4dcd8de17750df8e01982fbccf1c65a94a9e79476a8b6c03d76deb7631",
+    "max_coin_abs": 0.135248,
+    "max_gross": 1.081678,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt09_V17_HeavySideC0_Bal8p5__NoDT__QuadStack_v22_1h": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt09_V17_HeavySideC0_Bal8p5__NoDT__QuadStack_v22_1h.npz",
+    "sha256": "bf138e290d084dbcf917e4f7ea6f329bc09c036a13ad29965726e73d2ef180eb",
+    "max_coin_abs": 0.135754,
+    "max_gross": 1.073611,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt09_V17_HeavySideC0_Bal8p5__Inst_v22_AdapTWAP_POV100": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt09_V17_HeavySideC0_Bal8p5__Inst_v22_AdapTWAP_POV100.npz",
+    "sha256": "b290be07850b2444ac7c4e2ca6e2a857ff48dfac8cb22822967fcb835649ea0c",
+    "max_coin_abs": 0.115789,
+    "max_gross": 0.8382,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_LowTO_Apex__NoDT__Inst_v22_AdapTWAP_POV100": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_LowTO_Apex__NoDT__Inst_v22_AdapTWAP_POV100.npz",
+    "sha256": "4bb28156fc711410573e636239425889ca98121be138f5d420d7ba509d058ff4",
+    "max_coin_abs": 0.135248,
+    "max_gross": 1.081678,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__Inst_v22_AdapTWAP_POV100": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/Opt07_R2_PreReg40F_EqSeed_Bal_LowKurt__Inst_v22_AdapTWAP_POV100.npz",
+    "sha256": "5b94b33a6c98bf5348f0040c44ffa376e1e736490cc5f78036f0275da1a253a4",
+    "max_coin_abs": 0.125035,
+    "max_gross": 0.926716,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  },
+  "V16_Hier2L_Balanced_8p5__Inst_v22_AdapTWAP_POV100": {
+    "path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent08_execution_stress/candidates_r6_v22_adv/V16_Hier2L_Balanced_8p5__Inst_v22_AdapTWAP_POV100.npz",
+    "sha256": "7d3723f665418c6e8aa62548a3316de1f0aeb8f90ba8db1801094fc1a74bf7d3",
+    "max_coin_abs": 0.115617,
+    "max_gross": 0.8461,
+    "max_abs_net": 0.04999,
+    "dead_coin_max_abs_w": 0.0,
+    "pre_oos_max_abs_w": 0.0
+  }
+}

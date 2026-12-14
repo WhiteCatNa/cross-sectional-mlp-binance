@@ -1,0 +1,384 @@
+{
+  "spec_id": "agent15_static_bias_neutralizer_v2",
+  "spec_version": "2.0.0",
+  "owner": "Opt-15",
+  "agent": "Opt-15",
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent15_static_bias_decomposer.static_bias_neutralizer",
+  "compute_target": "colab_cpu",
+  "requires_gpu": false,
+  "mac_execution_forbidden": true,
+  "description": "Historical <= 2026-09-01 Colab CPU benchmark for strictly causal Static-Coin-Bias vs Dynamic-Timing audit, Risk-Layer Static-Drift Sharpe Inflation diagnosis, and Causal Coin-Drift Shrinkage Layer ablations.",
+  "repo_root_relative_to_spec": "../../../../..",
+  "benchmarks": [
+    {
+      "id": "u16_4h_static_bias_audit_and_shrinkage",
+      "requires_gpu": false,
+      "gpu_tier": "cpu",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent15_static_bias_decomposer.static_bias_neutralizer",
+      "entrypoint": "run_colab_bench_from_spec",
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent15_static_bias_decomposer.static_bias_neutralizer --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent15_static_bias_decomposer/colab_bench_spec.json --output roles/rsi_20261115/rl_crypto_next/opt_lab/agent15_static_bias_decomposer/colab_bench_results.json"
+    }
+  ],
+  "bundle": {
+    "name": "u16_binance_4h",
+    "cache_relpath": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+    "oos_start": "2024-01-01",
+    "oos_end": "2026-09-01",
+    "bars_per_year": 2190,
+    "fee_rate": 0.0004,
+    "impact_coef": 0.025
+  },
+  "candidates": [
+    {
+      "id": "Opt07_AutoHier3_Unscaled_C0",
+      "role": "unscaled_base",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_PreReg40F_AutoHier3_Unscaled_C0_oos.npz"
+    },
+    {
+      "id": "Opt07_R2_EqSeed_Unscaled_C0",
+      "role": "unscaled_base",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R2_PreReg40F_EqSeed_StrongDD_Unscaled_C0_oos.npz"
+    },
+    {
+      "id": "Opt07_R2_Canon_Unscaled_C0",
+      "role": "unscaled_base",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R2_PreReg40F_Canon_StrongDD_Unscaled_C0_oos.npz"
+    },
+    {
+      "id": "Opt07_R4_TripleCrown_C0",
+      "role": "risk_layered",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_TripleCrown_C0_oos.npz"
+    },
+    {
+      "id": "Opt07_R4_Calmar66_C0",
+      "role": "risk_layered",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_Calmar66_C0_oos.npz"
+    },
+    {
+      "id": "Opt07_R4_ExactZC_0000",
+      "role": "risk_layered_exact_zc",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_RP50_CvxGARCH_ExactZC_0000_oos.npz"
+    },
+    {
+      "id": "Opt07_R4_Canon_LowK13_C0",
+      "role": "risk_layered",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R4_PreReg40F_Canon_RP55_CvxGARCH_LowK13_C0_oos.npz"
+    },
+    {
+      "id": "Opt09_V17_Unscaled_C0",
+      "role": "unscaled_base",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_HeavySideC0_Shrink50_EMA25_NoClone_Unscaled_oos.npz"
+    },
+    {
+      "id": "Opt09_V17_Bal8p5_C0",
+      "role": "risk_layered",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_HeavySideC0_Shrink50_EMA25_NoClone_Bal8p5_oos.npz"
+    },
+    {
+      "id": "Opt09_PlateauAvg6_StrictC0",
+      "role": "risk_layered",
+      "relpath": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent09_interpretability/V17_PlateauAvg6_StrictC0_Bal8p5_oos.npz"
+    }
+  ],
+  "risk_layer_pairs": [
+    {
+      "pair_id": "PreReg40F_EqSeed_Unscaled_to_R4_TripleCrown",
+      "base_id": "Opt07_R2_EqSeed_Unscaled_C0",
+      "risk_id": "Opt07_R4_TripleCrown_C0"
+    },
+    {
+      "pair_id": "PreReg40F_EqSeed_Unscaled_to_R4_Calmar66",
+      "base_id": "Opt07_R2_EqSeed_Unscaled_C0",
+      "risk_id": "Opt07_R4_Calmar66_C0"
+    },
+    {
+      "pair_id": "PreReg40F_Canon_Unscaled_to_R4_Canon_LowK13",
+      "base_id": "Opt07_R2_Canon_Unscaled_C0",
+      "risk_id": "Opt07_R4_Canon_LowK13_C0"
+    },
+    {
+      "pair_id": "Opt09_V17_Unscaled_to_Bal8p5",
+      "base_id": "Opt09_V17_Unscaled_C0",
+      "risk_id": "Opt09_V17_Bal8p5_C0"
+    }
+  ],
+  "audit_configs": [
+    {
+      "name": "ewma_h42_7d_lag1",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 42.0,
+        "lag": 1,
+        "min_obs": 1
+      }
+    },
+    {
+      "name": "ewma_h126_21d_lag1",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "min_obs": 1
+      }
+    },
+    {
+      "name": "ewma_h252_42d_lag1",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 252.0,
+        "lag": 1,
+        "min_obs": 1
+      }
+    },
+    {
+      "name": "multi_ewma_84_252_lag2",
+      "params": {
+        "estimator": "multi_ewma",
+        "halflives": [84.0, 252.0],
+        "multi_weights": [0.5, 0.5],
+        "lag": 2,
+        "min_obs": 1
+      }
+    }
+  ],
+  "post_shrink_audit_cfg": {
+    "estimator": "ewma",
+    "halflife": 126.0,
+    "lag": 1,
+    "min_obs": 1
+  },
+  "spectrum_halflives": [24.0, 42.0, 84.0, 126.0, 252.0, 504.0],
+  "shrinkage_targets": [
+    "Opt07_R4_TripleCrown_C0",
+    "Opt07_R4_ExactZC_0000",
+    "Opt09_PlateauAvg6_StrictC0",
+    "Opt07_R2_EqSeed_Unscaled_C0"
+  ],
+  "shrinkage_grid": [
+    {
+      "name": "additive_h126_lam025_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.25,
+        "mode": "additive",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "additive_h126_lam050_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.5,
+        "mode": "additive",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "additive_h126_lam100_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 1.0,
+        "mode": "additive",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "additive_h252_lam050_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 252.0,
+        "lag": 1,
+        "shrink_strength": 0.5,
+        "mode": "additive",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "coin_aligned_h126_lam050_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.5,
+        "mode": "coin_aligned_cap",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "coin_aligned_h126_lam100_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 1.0,
+        "mode": "coin_aligned_cap",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "ortho_aligned_h126_lam050_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.5,
+        "mode": "orthogonal_aligned",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "ortho_aligned_h126_lam100_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 1.0,
+        "mode": "orthogonal_aligned",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "adaptive_h126_rf25_lam075_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.75,
+        "mode": "adaptive",
+        "rho_free": 0.25,
+        "rho_power": 2.0,
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "adaptive_h252_rf25_lam100_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 252.0,
+        "lag": 1,
+        "shrink_strength": 1.0,
+        "mode": "adaptive",
+        "rho_free": 0.25,
+        "rho_power": 2.0,
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "multi_ewma_ortho_lag2_lam075_c0",
+      "params": {
+        "estimator": "multi_ewma",
+        "halflives": [84.0, 252.0],
+        "multi_weights": [0.5, 0.5],
+        "lag": 2,
+        "shrink_strength": 0.75,
+        "mode": "orthogonal_aligned",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "coin_aligned_h126_lam075_exactzc",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 126.0,
+        "lag": 1,
+        "shrink_strength": 0.75,
+        "mode": "coin_aligned_cap",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.0,
+        "max_gross": 2.0,
+        "exact_zero_center": true
+      }
+    },
+    {
+      "name": "v18_hook_default_coin_aligned_h84_lam025_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 84.0,
+        "lag": 1,
+        "shrink_strength": 0.25,
+        "mode": "coin_aligned_cap",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    },
+    {
+      "name": "secular_slow_h504_ortho_lam050_c0",
+      "params": {
+        "estimator": "ewma",
+        "halflife": 504.0,
+        "lag": 1,
+        "shrink_strength": 0.5,
+        "mode": "orthogonal_aligned",
+        "apply_c0": true,
+        "max_coin": 0.18,
+        "max_net": 0.05,
+        "max_gross": 2.0,
+        "exact_zero_center": false
+      }
+    }
+  ],
+  "acceptance_gates": {
+    "c0_max_coin": 0.18,
+    "c0_max_gross": 2.0,
+    "c0_max_abs_net": 0.05,
+    "c0_dead_coin_max": 0.0,
+    "c0_pre_oos_max": 0.0,
+    "identity_resid_tol": 1e-12,
+    "target_post_shrink_static_l2_reduction_min": 0.4,
+    "target_ex_trx_1x_sr_retention_min": 0.85
+  }
+}

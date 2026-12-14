@@ -1,0 +1,176 @@
+{
+  "spec_version": "opt05_r10_colab_v18_modeb_v2",
+  "owner": "Opt-05 (Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer)",
+  "executor": "Opt-16 (Colab GPU Benchmark Runner)",
+  "cloud_rule_v4_compliant": true,
+  "mandatory_preflight_gpu_gate": {
+    "command": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_preflight_certificate.py --device cuda --out v18_preflight_cert_gpu.json",
+    "required_gates_passed": "11/11",
+    "expected_runtime_seconds": "< 2.0s",
+    "fail_closed": true
+  },
+  "online_training_health_monitor": {
+    "module": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_reward_health_monitor.py",
+    "factory_4h": "RewardHealthMonitor(HealthTripwireThresholds.for_4h())",
+    "factory_1h": "RewardHealthMonitor(HealthTripwireThresholds.for_1h())",
+    "tripwires": 7
+  },
+  "live_v17_api_freeze": {
+    "frozen_modules": [
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v17_reward_loss.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v17_shac_adapter.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v17_val_gating.py"
+    ],
+    "new_v18_modules": [
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_reward_experimental.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_shac_adapter.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_modeb_adapter.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_colab_eval_hooks.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_reward_health_monitor.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_preflight_certificate.py",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/v18_critic_calibrator.py"
+    ],
+    "opt16_entrypoint": "v18_preflight_certificate.run_v18_preflight_certificate + v18_colab_eval_hooks.build_v18_benchmark_variant + v18_reward_health_monitor.RewardHealthMonitor + compute_oos_static_bias_diagnostics + verify_v18_acceptance_gates"
+  },
+  "data_scope_strict": {
+    "max_date_inclusive": "2026-09-01",
+    "allowed_bundles": [
+      "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+    ],
+    "evaluation_window": "Double-purged pre-test validation [val_start, val_end - 1) and OOS <= 2026-09-01 ONLY (ZERO lockbox access!)"
+  },
+  "benchmarks": [
+    {
+      "id": "B1_4h_V18_SoftTO_vs_V17p5_vs_V15_6Fold_12Seed",
+      "description": "4h 6-fold x 12-seed full production EquivariantV17GrandActor + project_weights_v17_torch showdown comparing V15 baseline, frozen V17.5, V18_4h_SoftTO (Universe-N/Horizon-H invariant + monotone critic + static-coin-bias guard), and V18_4h_HighBE.",
+      "gpu_tier": "L4",
+      "estimated_minutes": 18,
+      "folds": ["2024-01-01", "2024-07-01", "2025-01-01", "2025-07-01", "2026-01-01", "2026-07-01"],
+      "seeds_per_fold": 12,
+      "variants": [
+        {
+          "name": "V17p5_Frozen_4h",
+          "module": "v17_reward_loss",
+          "config_factory": "V17RewardConfig.for_4h",
+          "adapter": "v17_shac_adapter.v17_cvar_shac_actor_critic_update",
+          "val_gating": "models_v14_gpu.eval_val_r6_metrics_batch"
+        },
+        {
+          "name": "V18_4h_SoftTO_StaticBias_Monotone",
+          "module": "v18_reward_experimental",
+          "config_factory": "V18RewardConfig.for_4h_soft_to_v18",
+          "overrides": {
+            "w_static_signed_bias": 0.28,
+            "w_static_abs_bias": 0.12,
+            "fund_pos_cap_z": 0.25,
+            "w_traj_sortino": 0.08
+          },
+          "adapter": "v18_shac_adapter.v18_cvar_shac_actor_critic_update",
+          "critic_w_mono": 2.5,
+          "critic_mono_margin": 0.02,
+          "val_gating": "v17_val_gating.eval_val_v17_metrics_batch"
+        },
+        {
+          "name": "V18_4h_SoftTO_NoStaticBias_Ablation",
+          "module": "v18_reward_experimental",
+          "config_factory": "V18RewardConfig.for_4h_soft_to_v18",
+          "overrides": {
+            "w_static_signed_bias": 0.0,
+            "w_static_abs_bias": 0.0,
+            "fund_pos_cap_z": 0.25,
+            "w_traj_sortino": 0.08
+          },
+          "adapter": "v18_shac_adapter.v18_cvar_shac_actor_critic_update",
+          "critic_w_mono": 2.5,
+          "critic_mono_margin": 0.02,
+          "val_gating": "v17_val_gating.eval_val_v17_metrics_batch"
+        },
+        {
+          "name": "V18_4h_HighBE_Monotone",
+          "module": "v18_reward_experimental",
+          "config_factory": "V18RewardConfig.for_4h_high_be_v18",
+          "overrides": {
+            "fund_pos_cap_z": 0.25,
+            "w_traj_sortino": 0.08
+          },
+          "adapter": "v18_shac_adapter.v18_cvar_shac_actor_critic_update",
+          "critic_w_mono": 2.5,
+          "critic_mono_margin": 0.02,
+          "val_gating": "v17_val_gating.eval_val_v17_metrics_batch"
+        }
+      ],
+      "required_metrics": [
+        "sr_0x", "sr_1x", "sr_2x", "sr_3x", "be_cost_mult",
+        "ann_ret_pct", "ann_vol_pct", "raw_mdd_pct", "vm_mdd_pct",
+        "calmar_1x", "vm_calmar_1x", "raw_ulcer_pct", "vm_ulcer_pct",
+        "ann_to_x", "skew_1x", "excess_kurt_1x", "left_tail_m4", "right_tail_m4",
+        "worst5_top1_coin_share", "ex_trx_sr1", "xrp_pnl_share_pct", "bear_sr1", "julaug26_sr1",
+        "static_r_signed_oos", "static_abs_hhi_ratio_oos", "critic_q_cross_rate",
+        "post_train_exact_fp32_zero"
+      ],
+      "acceptance_criteria": {
+        "post_train_exact_fp32_zero": true,
+        "pos_folds_1x_min": 6,
+        "pos_folds_2x_min": 6,
+        "be_cost_mult_min": 15.0,
+        "vm_mdd_strictly_better_than_v15": true,
+        "ex_kurt_strictly_lower_than_v15": true,
+        "critic_q_cross_rate_max": 0.05,
+        "static_r_signed_oos_reduction_vs_ablation": true
+      }
+    },
+    {
+      "id": "B2_1h_ModeB_v2_V18_All6Fold_6Seed",
+      "description": "1h ALL-6-fold x 6-seed full production StreamNorm1HActor + project_weights_1h_torch benchmark comparing Mode B v1 vs Mode B v2 (v18_modeb_adapter.py: V18 l2_cs_tan + BrakeV2 1.72/1.85 + monotone critic + exact 8760 BARS_PER_YEAR MRAR val-gating).",
+      "gpu_tier": "L4",
+      "estimated_minutes": 15,
+      "folds": ["2024-01-01", "2024-07-01", "2025-01-01", "2025-07-01", "2026-01-01", "2026-07-01"],
+      "seeds_per_fold": 6,
+      "families": ["H1_Fam1_Micro6h", "H1_Fam2_BasisPrem4h", "H1_Fam3_PurePrice12h"],
+      "variants": [
+        {
+          "name": "ModeB_v1_Baseline",
+          "reward": "hourly_1h.models_1h_gpu.reward_step_1h_torch",
+          "brake": "hourly_1h.models_1h_gpu._compute_1h_squeeze_trigger_torch",
+          "val_gating": "models_v14_gpu.eval_val_r6_metrics_batch"
+        },
+        {
+          "name": "ModeB_v2_V18_Full",
+          "adapter": "v18_modeb_adapter.modeb_v2_shac_actor_critic_update",
+          "config_factory": "v18_modeb_adapter.ModeBV2Config.default_1h",
+          "brake": "v18_modeb_adapter.apply_1h_off_rebalance_brake_v2_torch",
+          "val_gating": "v18_modeb_adapter.eval_modeb_v2_val_gating"
+        }
+      ],
+      "acceptance_criteria": {
+        "post_train_exact_fp32_zero": true,
+        "off_reb_brake_fire_pct_max": 12.0,
+        "single_seed_ann_to_x_max": 75.0,
+        "val_gated_ann_to_x_max": 45.0,
+        "sr_2x_strictly_positive": true,
+        "critic_q_cross_rate_max": 0.05
+      }
+    },
+    {
+      "id": "B3_u60_VariableN_H36_Invariance_Ablation",
+      "description": "Ablate V18 Universe-N (u60 SubUniverseCoinDropout N=26..40) and Horizon-H (Fam3 H=36 reb=9) invariance vs frozen V17.5 on Colab L4.",
+      "gpu_tier": "L4",
+      "estimated_minutes": 10,
+      "families": ["V17_Fam1_GrandSynth_u60_Micro4_d48_24h", "V17_Fam4_u16_PriceBasis_Slow36h_LowTO"],
+      "variants": ["V17p5_Frozen_4h", "V18_4h_SoftTO_StaticBias_Monotone"]
+    },
+    {
+      "id": "B4_ScaleInvariant_Critic_PopArt_1h_4h_Ablation",
+      "description": "Ablate opt-in RunningBellmanScaleTracker (`scale_invariant_quantile_huber_monotone_loss_v18`) & SignEvenPopArtQuantileHead on 1h Mode B v2 (gamma=0.992, 1.88x larger inf Bellman scale) and 4h H=54 vs raw quantile_huber_monotone_loss_v18.",
+      "gpu_tier": "L4",
+      "estimated_minutes": 10,
+      "module": "v18_critic_calibrator",
+      "variants": [
+        "ModeB_v2_V18_Full",
+        "ModeB_v2_V18_ScaleInvariantCritic"
+      ]
+    }
+  ]
+}

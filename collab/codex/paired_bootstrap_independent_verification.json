@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "plan_id": "paired_bootstrap_full_period_20261114",
+  "protocol_sha256": "ced4bc8a807727aed45c54ef8603ddbb4615f8c9d16d969eb77458e3d98c7408",
+  "cases_checked": 8,
+  "equity_bars_checked": 50304,
+  "decision_records_checked": 8384,
+  "common_eligibility_cells_checked": 134144,
+  "bootstrap_comparisons_reproduced": 12,
+  "max_bar_equity_error": 4.1109160520136356e-10,
+  "max_post_cost_weight_error": 2.7755575615628914e-17,
+  "max_cash_identity_error": 2.801243681460619e-10,
+  "max_sharpe_4h_error": 2.1715962361668062e-13,
+  "max_sharpe_1d_error": 1.509903313490213e-13,
+  "max_turnover_error": 6.465938895416912e-13,
+  "max_bootstrap_quantile_error": 4.750644322371045e-13,
+  "c0_vs_configured_risk_summary_1x": {
+    "baseline_16w": {
+      "max_c0_ex_ante_vol": 0.05000000000000005,
+      "days_over_c0_5pct_budget": 0,
+      "max_configured_ex_ante_vol": 0.05,
+      "days_over_configured_5pct_budget": 0
+    },
+    "iter7_vhl15": {
+      "max_c0_ex_ante_vol": 0.06191494022356356,
+      "days_over_c0_5pct_budget": 172,
+      "max_configured_ex_ante_vol": 0.05,
+      "days_over_configured_5pct_budget": 0
+    },
+    "iter8_multiscale": {
+      "max_c0_ex_ante_vol": 0.06045108227895548,
+      "days_over_c0_5pct_budget": 175,
+      "max_configured_ex_ante_vol": 0.05,
+      "days_over_configured_5pct_budget": 0
+    },
+    "opt_frozen_risk_control": {
+      "max_c0_ex_ante_vol": 0.050000000000000114,
+      "days_over_c0_5pct_budget": 0,
+      "max_configured_ex_ante_vol": 0.05,
+      "days_over_configured_5pct_budget": 0
+    }
+  },
+  "method": "independent raw-price and raw-funding cashflow reconstruction across all 1,048 decision days (6,288 4h bars per case) and independent reproduction of 5,000-replicate paired block bootstrap",
+  "verifier_sha256": "aa56841ed23d7ccbca10fb0fe1b43e458cf14cbe5fcd711bfef297959ccfce42",
+  "network_attempts": 0,
+  "new_training_jobs": 0,
+  "strategy_replays": 0
+}

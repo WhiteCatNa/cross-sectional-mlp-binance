@@ -1,0 +1,22 @@
+{
+  "completed_at": "2026-11-18T17:15:09.066914+08:00",
+  "branch": "codex/rsi-model-iterations",
+  "verified_head": "3c783b0aa0a7e05085d4ed449b7cfd7765d284da",
+  "index": "https://github.com/WhiteCatNa/cross-sectional-mlp-binance/blob/3c783b0aa0a7e05085d4ed449b7cfd7765d284da/roles/rsi_model_iterations_20261118/VERSIONS.md",
+  "version_commits": {
+    "report": "be34eaf70ac294614e39c456f3595c5afc82771a",
+    "v000": "c9575880b80263ff8abf90c8e279c8d1b9e1bc24",
+    "v001": "88d6dbec6386426af0a40e6f1320683b2c362500",
+    "v002": "174efdb4c07db30e24211d12a13b1e7aad3ba9c1",
+    "v003": "e3c6e6cf1b964ce0bd0f1171773d431a3a1c7eb3"
+  },
+  "development_selection": "v001",
+  "one_time_validation_passed": false,
+  "retained_reference": "v000",
+  "new_branch_checkpoints": 54,
+  "verified_cases": 17,
+  "fresh_clone_metric_checks": 96,
+  "frozen_prior_outputs_verified": 229,
+  "verification_sha256": "e2fb6d39455a949299b91ff30fc12ae7bafb8d245abe756437f529d10a24ec2d",
+  "model_version_rule": "For every upcoming RSI version, including rejected candidates, publish its individual commit and tag and verify the GitHub ref before the following iteration."
+}

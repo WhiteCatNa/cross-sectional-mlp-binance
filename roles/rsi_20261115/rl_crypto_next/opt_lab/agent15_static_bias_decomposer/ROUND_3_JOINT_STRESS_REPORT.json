@@ -1,0 +1,91 @@
+{
+  "round": 3,
+  "synthetic_shape": [
+    64,
+    8
+  ],
+  "elapsed_sec": 0.067,
+  "joint_cases": [
+    {
+      "case": "J1_Pure_Static_Under_Opt18",
+      "opt18_min_scale": 0.2868,
+      "opt18_mean_scale": 0.5963,
+      "raw": {
+        "sr_1x": 9.825,
+        "mdd_1x_pct": -3.75,
+        "static_ret_frac": 1.0,
+        "e_dir": 0.0
+      },
+      "opt18_alone": {
+        "sr_1x": 21.63,
+        "mdd_1x_pct": -1.31,
+        "delta_sr_0x": 11.949,
+        "static_inflation_share": 0.9667,
+        "static_drift_inflation_flag": true
+      },
+      "opt15_plus_opt18_joint": {
+        "sr_1x": 0.0,
+        "mdd_1x_pct": 0.0,
+        "max_abs_w": 0.0,
+        "static_ret_frac": 0.0,
+        "sr_contrib_pure_timing": 0.0,
+        "mean_dir_gate": 0.0,
+        "c0_pass": true
+      }
+    },
+    {
+      "case": "J2_Mixed_50_50_Under_Opt18",
+      "opt18_min_scale": 0.2698,
+      "opt18_mean_scale": 0.5586,
+      "raw": {
+        "sr_1x": 5.991,
+        "mdd_1x_pct": -3.3,
+        "static_ret_frac": 0.8528,
+        "e_dir": 0.5839
+      },
+      "opt18_alone": {
+        "sr_1x": 15.867,
+        "mdd_1x_pct": -0.98,
+        "delta_sr_0x": 10.077,
+        "static_inflation_share": 0.4303,
+        "static_drift_inflation_flag": false
+      },
+      "opt15_plus_opt18_joint": {
+        "sr_1x": 9.455,
+        "mdd_1x_pct": -0.82,
+        "max_abs_w": 0.077415,
+        "static_ret_frac": 0.3489,
+        "sr_contrib_pure_timing": 7.274,
+        "mean_dir_gate": 0.9342,
+        "c0_pass": true
+      }
+    },
+    {
+      "case": "J3_Pure_Dynamic_Under_Opt18",
+      "opt18_min_scale": 0.2857,
+      "opt18_mean_scale": 0.6188,
+      "raw": {
+        "sr_1x": 2.359,
+        "mdd_1x_pct": -1.88,
+        "static_ret_frac": -0.0852,
+        "e_dir": 0.9508
+      },
+      "opt18_alone": {
+        "sr_1x": 11.556,
+        "mdd_1x_pct": -0.55,
+        "delta_sr_0x": 10.206,
+        "static_inflation_share": -0.073,
+        "static_drift_inflation_flag": false
+      },
+      "opt15_plus_opt18_joint": {
+        "sr_1x": 12.14,
+        "mdd_1x_pct": -0.46,
+        "max_abs_w": 0.075,
+        "static_ret_frac": -0.1124,
+        "sr_contrib_pure_timing": 16.959,
+        "mean_dir_gate": 0.9581,
+        "c0_pass": true
+      }
+    }
+  ]
+}

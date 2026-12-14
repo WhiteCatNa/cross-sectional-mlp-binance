@@ -1,0 +1,183 @@
+{
+  "schema_version": "1.5",
+  "agent": "Opt-03 (V17/V18 Universal Market-Physics & Alpha Feature Lab)",
+  "sprint_iteration": 8,
+  "one_command_colab_entrypoint": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/v18_colab_bench_runner.py --allow-cloud-full-run",
+  "mac_safe_smoke_entrypoint": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/v18_colab_bench_runner.py --synthetic-smoke",
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_preserved": true,
+  "target_executor": "Opt-16 (Colab GPU/CPU Compute Orchestrator)",
+  "strict_date_firewall": {
+    "train_lock_start": "2021-03-01",
+    "train_lock_end": "2024-01-01",
+    "oos_verify_start": "2024-01-01",
+    "oos_verify_end": "2026-09-01",
+    "sign_lock_policy": "Lock every channel sign strictly on pre-2024 combined u16+u60 0x Sharpe; zero OOS cherry-picking."
+  },
+  "module_under_test": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent03_v17_features.v18_universal_physics",
+  "actor_module_under_test": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent03_v17_features.v18_universal_actor",
+  "entry_points": {
+    "standalone_panels": "compute_v18_universal_physics_panels(bundle, core_es_min_alive=24)",
+    "derived_rl_panels": "compute_derived_physics_v18_panels(bundle, include_v15_base=True, core_es_min_alive=24)",
+    "zero_rl_composites": "compute_v18_zero_rl_composites(d_odd_v18, modality_masks)",
+    "oi_free_regime_router": "causal_even_gate_route_v18(d_odd_v18, d_even_v18, alive, modality_masks)",
+    "exp_midcap_4laws": "compute_v18_experimental_midcap_laws(bundle, min_alive=24)",
+    "actor_critic_builder": "build_v18_universal_actor_and_critic(spec, device='cuda')",
+    "actor_fp32_probe": "probe_v18_actor_invariants(actor, critic, device='cuda', n_coins_list=(60, 44, 16))"
+  },
+  "feature_dimensions": {
+    "v18_pure_odd_dim": 10,
+    "v18_carry_odd_dim": 4,
+    "v18_total_new_odd_dim": 14,
+    "v18_total_new_even_dim": 6,
+    "v18_ext_rl_state_odd_dim": 68,
+    "v18_ext_rl_state_even_dim": 43
+  },
+  "colab_benchmark_jobs": [
+    {
+      "job_id": "v18_bench_01_cross_universe_invariants",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Verify exact 0.00e+00 caus/odd/even/perm/dead invariants of V18 Universal Physics across real historical u16, u44_midcap (u60 minus u16, btc_idx=-1), and u60 bundles, plus OI/LSR-zeroed and Basis-zeroed ablations.",
+      "universes": [
+        {
+          "name": "u16",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz"
+        },
+        {
+          "name": "u60",
+          "bundle_path": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz"
+        },
+        {
+          "name": "u44_midcap_only",
+          "derived_from": "u60 minus u16 symbols (44 midcap coins, btc_idx=-1, btc_ref_ret1=None)"
+        },
+        {
+          "name": "u44_midcap_no_oi_lsr",
+          "derived_from": "u44_midcap_only with X_odd[:,:,30:40]=0 and X_even[:,:,[7,8,9,13]]=0"
+        },
+        {
+          "name": "u44_midcap_spot_no_basis",
+          "derived_from": "u44_midcap_no_oi_lsr with funding=0, X_odd[:,:,20:30]=0, X_even[:,:,[10,11,12]]=0"
+        }
+      ],
+      "assertions": [
+        "caus_err == 0.0",
+        "odd_err == 0.0",
+        "even_err == 0.0",
+        "perm_err < 1e-6",
+        "dead_err == 0.0",
+        "max_abs_diff(u44_midcap_only, u44_midcap_no_oi_lsr) == 0.0 across all 14 odd & 6 even channels",
+        "max_abs_diff(u44_midcap_only[:,:,:10], u44_midcap_spot_no_basis[:,:,:10]) == 0.0"
+      ]
+    },
+    {
+      "job_id": "v18_bench_02_train_locked_alpha_u16_u44_u60",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Strict pre-2024 Train-Locked per-law & composite evaluation comparing V18_Pure10_OI_Free, V18_All14_Universal, and V18_Bal50_Universal head-to-head against V17_R4_NonBas7 & V17_R4_13Law on u16, u44_midcap (strictly out-of-u16 midcaps!), and u60.",
+      "metrics_required": [
+        "train_u16_sr_0x_1x_2x_pos_years",
+        "train_u44_sr_0x_1x_2x_pos_years",
+        "train_u60_sr_0x_1x_2x_pos_years",
+        "oos_sr_0x_1x_2x_3x_be_x_mdd_calmar_to_yr",
+        "oos_bear_sr_julaug26_sr_ex_trx_ex_top3_pos_folds",
+        "oos_spearman_ic_h6_h9_h18_tstat",
+        "oos_lag_retention_24h_48h",
+        "oos_corr_vs_V16_Fam1_V16_Fam2_V17_R4_NonBas7_V7toV16_Hier2L"
+      ],
+      "composites_to_compare": [
+        "V18_Pure10_OI_Free",
+        "V18_Carry4_OI_Free",
+        "V18_All14_Universal",
+        "V18_Bal50_Universal",
+        "V17_R4_NonBas7 (frozen baseline)",
+        "V17_R4_13Law (frozen baseline)"
+      ]
+    },
+    {
+      "job_id": "v18_bench_03_12phase_stagger_and_grand_apex_bootstrap",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Exhaustive 12-phase rebalance-luck audit (24h K=6, 48h K=12, 72h K=18) + continuous phase-staggered C0 sleeves on u16, u44_midcap, u60 + 6-ensemble Grand Apex (+15% vol-matched 0.35x) paired 42-bar block bootstrap (B=2000) comparing V18_Pure10_OI_Free_Stag48h vs V17_R4_NonBas7.",
+      "rebalance_cadences_bars": [6, 12, 18],
+      "grand_apex_baselines": [
+        "checkpoints/rl_crypto_next/v16/V16_Fam1_GrandApex_StreamNorm_W4Laws_S36_24h_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V16_WtEns_48S_ValGated_InvCorrDD_NoDoubleBrake_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V13toV16_PureNext_OrthoPhysics_Apex_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_PreReg_AllInclusive_40F_GatedInvCorrDD_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Hier2L_PreStagV6_Balanced_8p5_oos.npz",
+        "checkpoints/rl_crypto_next/v16/V7toV16_GrandApex_Stag12_DVolCorr_Bal_8p5_oos.npz"
+      ],
+      "bootstrap_block_len": 42,
+      "bootstrap_samples": 2000
+    },
+    {
+      "job_id": "v18_bench_04_even_gate_regime_audit_no_oi",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Verify all 6 OI-free V18 Sign-EVEN regime gates (esp. v18_e_vol_tail_cascade vs V17's OI-dependent v17_e_oi_liq_stress, and v18_e_cent_dispersion_rob) on Train & OOS tercile Sharpe spreads across u16 and u44_midcap.",
+      "even_gates": [
+        "v18_e_pc1_absorb_rob",
+        "v18_e_cent_dispersion_rob",
+        "v18_e_vol_tail_cascade",
+        "v18_e_peer_disp_mag_rob",
+        "v18_e_sq_breakout_alarm",
+        "v18_e_asym_beta_mag_rob"
+      ]
+    },
+    {
+      "job_id": "v18_bench_05_double_purged_6fold_meta_combiner",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Strict 6-fold double-purged walk-forward meta-combiner (EW 1/M vs Purged PosSR vs InvVol vs Non-Negative Ridge L2=2,10) across V18_Pure10 and V18_All14 on u16, u44_midcap, and u60.",
+      "purge_bars": 42,
+      "methods": ["EW_1overM", "Purged_PosSR", "Purged_InvVol_PosSR", "Purged_NNRidge_L2", "Purged_NNRidge_L10"]
+    },
+    {
+      "job_id": "v18_bench_06_v18_universal_actor_colab_gpu_training",
+      "compute_tier": "colab_l4_gpu",
+      "description": "Train & evaluate the 4 OI/LSR/BTC-free V18 Universal Pillars (`V18_PILLAR_BLUEPRINTS`) on u60 (strict double-purged 6 folds <= 2026-09-01) with zero-shot evaluation on u16 AND u44_midcap (u60 minus u16), plus missing-OI and spot-no-basis runtime inference stress tests.",
+      "pillars": [
+        "V18_Fam1_Universal3Stream_NoOI_S36_24h",
+        "V18_Fam2_UniversalCarryOnly_NoOI_S36_24h",
+        "V18_Fam3_UniversalPriceCarry_NoOI_S36_36h",
+        "V18_Fam4_Sealed_Pure10_OIFree_S36_48h"
+      ],
+      "fp32_policy": "enforce_exact_fp32_v18() (allow_tf32=False, cudnn.allow_tf32=False)",
+      "transfer_targets": ["u16", "u44_midcap_only", "u44_midcap_no_oi_lsr", "u44_midcap_spot_no_basis"],
+      "assertions": [
+        "probe_v18_actor_invariants exact_fp32_zero == True across N=(60, 44, 16)",
+        "oi_actor_50x_leak == 0.0 and oi_critic_50x_leak == 0.0",
+        "Fam4 corr vs Fam1 < 0.45 on both u16 and u44_midcap",
+        "Fam1 automatic missing-basis Carry Simplex weight == 0.0 on u44_midcap_spot_no_basis"
+      ]
+    },
+    {
+      "job_id": "v18_bench_07_midcap_experimental_laws_and_oi_free_router",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Strict pre-2024 Train-Locked screening of 4 opt-in Pure-OHLCV midcap experimental laws (amihud_convex_asym, peer_vs_huber_spread, kaufman_eff_asym, alive_dd_runup_asym) + OI-free modality-aware causal_even_gate_route_v18 across u16, u44_midcap, and u60.",
+      "experimental_laws": [
+        "v18_exp_amihud_convex_asym_168",
+        "v18_exp_peer_vs_huber_spread_168",
+        "v18_exp_kaufman_eff_asym_84",
+        "v18_exp_alive_dd_runup_asym_168"
+      ],
+      "sign_lock_policy": "Strict pre-2024 combined u16+u60 0x Sharpe lock; zero OOS cherry-picking."
+    },
+    {
+      "job_id": "v18_bench_08_ultra_lean_16x12_generalization",
+      "compute_tier": "colab_l4_gpu",
+      "description": "Compare Ultra-Lean Zero-Legacy `StreamNormSimplexV18LeanActor` (16 odd / 12 even, <20K params, zero V13/V15/btc_beta/OI/LSR) vs full 68x43 V18 actor on u60 -> u44_midcap & u16 cross-universe generalization!",
+      "pillars": [
+        "V18_Lean_DualStream_16x12_24h",
+        "V18_Lean_Sealed_Pure10_16x12_48h"
+      ],
+      "entry_point": "build_v18_lean_actor_and_critic(spec, device='cuda')",
+      "transfer_targets": ["u16", "u44_midcap_only", "u44_midcap_spot_no_basis"]
+    },
+    {
+      "job_id": "v18_bench_09_crossfreq_1h_to_4h_oi_free",
+      "compute_tier": "colab_cpu_highram",
+      "description": "Evaluate OI-free Huber-hardened 1h->4h cross-frequency laws (`compute_v18_crossfreq_1h_to_4h_panels`: late_m_early_168, intrabar_skew_168, smooth_path_168, intrabar_chop, rv_burst) on hourly_1h/u16_binance_1h_bundle.npz strictly <= 2026-09-01 + paired bootstrap on Hier2L + V18_Pure10.",
+      "entry_point": "compute_v18_crossfreq_1h_to_4h_panels(ret1_1h, vol_ref_4h, alive_1h, alive_4h)",
+      "bundle_1h_path": "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+    }
+  ],
+  "output_artifact_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/COLAB_V18_BENCH_RESULTS.json"
+}

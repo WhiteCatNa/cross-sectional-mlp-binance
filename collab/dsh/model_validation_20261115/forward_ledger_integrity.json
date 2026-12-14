@@ -1,0 +1,71 @@
+{
+  "checked_at": "2026-11-15T02:12:34.540104+08:00",
+  "cases": [
+    {
+      "config": "baseline_16w",
+      "cost": 1,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.3049,
+      "max_abs_net": 0.1235,
+      "max_coin": 0.1106,
+      "last_execution": "2026-11-13 04:00:00"
+    },
+    {
+      "config": "baseline_16w",
+      "cost": 2,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.3049,
+      "max_abs_net": 0.1235,
+      "max_coin": 0.1106,
+      "last_execution": "2026-11-13 04:00:00"
+    },
+    {
+      "config": "iter7_vhl15",
+      "cost": 1,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.4198,
+      "max_abs_net": 0.181,
+      "max_coin": 0.1752,
+      "last_execution": "2026-11-13 04:00:00"
+    },
+    {
+      "config": "iter7_vhl15",
+      "cost": 2,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.4198,
+      "max_abs_net": 0.181,
+      "max_coin": 0.1752,
+      "last_execution": "2026-11-13 04:00:00"
+    },
+    {
+      "config": "iter8_multiscale",
+      "cost": 1,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.4046,
+      "max_abs_net": 0.1743,
+      "max_coin": 0.1711,
+      "last_execution": "2026-11-13 04:00:00"
+    },
+    {
+      "config": "iter8_multiscale",
+      "cost": 2,
+      "decisions": 74,
+      "exec_delay_ok": true,
+      "all_finite": true,
+      "max_gross": 0.4046,
+      "max_abs_net": 0.1743,
+      "max_coin": 0.1711,
+      "last_execution": "2026-11-13 04:00:00"
+    }
+  ]
+}

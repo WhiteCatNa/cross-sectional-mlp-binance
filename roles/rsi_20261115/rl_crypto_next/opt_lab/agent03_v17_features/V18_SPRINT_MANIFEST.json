@@ -1,0 +1,110 @@
+{
+  "agent": "Opt-03 (V17/V18 Orthogonal Market-Physics & Alpha Feature Lab)",
+  "sprint_iteration": 9,
+  "cloud_rule_v4_compliant": true,
+  "v17_api_freeze_receipt": {
+    "v17_physics_features.py": {
+      "bytes": 26840,
+      "sha256": "ca2faa2790e8773611e4663094687d89d5af42f40588a738128896108f5b349c",
+      "mtime_epoch": 1797082899.2
+    },
+    "v17_actor_blueprint.py": {
+      "bytes": 19478,
+      "sha256": "342eaf1f374f1aac9b460e2bc8154e93114e3eb2c46e9eedb8d1bb34f687c514",
+      "mtime_epoch": 1797083685.8
+    }
+  },
+  "v18_deliverables": {
+    "v18_universal_physics.py": {
+      "bytes": 47646,
+      "sha256": "1582aedd808f141c744e379c14c9750cfd86753131c0f016b5d42500b33d6e83",
+      "mtime_epoch": 1797129903.3
+    },
+    "v18_universal_actor.py": {
+      "bytes": 34028,
+      "sha256": "15863f7edbd43b1fdae9cae633d9f87adabb26b4b09fdd2a79dcb256dab23a21",
+      "mtime_epoch": 1797129574.7
+    },
+    "v18_colab_bench_runner.py": {
+      "bytes": 25487,
+      "sha256": "5873319f61bd1507a65b27eb1d2432cd6b8dc304141ee2632c96b43a2d1802ab",
+      "mtime_epoch": 1797130143.6
+    },
+    "colab_bench_spec.json": {
+      "bytes": 10137,
+      "sha256": "bb6e512f4e3bd74a0ef36d6ebc955037f9348a407088ab4ad879a1faa8a5fa87",
+      "mtime_epoch": 1797129903.3
+    },
+    "test_v18_universal_physics.py": {
+      "bytes": 27253,
+      "sha256": "00cdb4eaa049d93ec2229629ff8013289233463925acc4859f11e0902efbe6f9",
+      "mtime_epoch": 1797129903.3
+    },
+    "test_v18_universal_actor.py": {
+      "bytes": 13366,
+      "sha256": "d99bc0f16e8d204bc89e77d868626902f1d6acbcca025ee3dc4112c8b596c96e",
+      "mtime_epoch": 1797129599.2
+    },
+    "V18_UNIVERSAL_HANDOFF_BLUEPRINT.md": {
+      "bytes": 9278,
+      "sha256": "b95984a3ef49da9575142841d6c4ed5724cf842f1be97e0b889cc6ea3b1bdcc0",
+      "mtime_epoch": 1797130143.7
+    }
+  },
+  "verified_synthetic_tests_passed": 22,
+  "synthetic_smoke": {
+    "mode": "synthetic_smoke",
+    "elapsed_sec": 0.053,
+    "shape_odd": [
+      64,
+      8,
+      14
+    ],
+    "shape_even": [
+      64,
+      8,
+      6
+    ],
+    "shape_exp_midcap": [
+      64,
+      8,
+      4
+    ],
+    "shape_cf_odd": [
+      64,
+      8,
+      3
+    ],
+    "shape_cf_even": [
+      64,
+      8,
+      2
+    ],
+    "oi_zero_max_diff": 0.0,
+    "spot_pure10_max_diff": 0.0,
+    "spot_exp_midcap_max_diff": 0.0,
+    "spot_fallback_diff": 0.0,
+    "router_finite": true,
+    "cf_finite": true,
+    "composites_finite": true
+  },
+  "actor_param_budgets": {
+    "v18_full_68x43_actor": 41780,
+    "v18_full_68x43_critic": 24458,
+    "v18_lean_16x12_actor": 10169,
+    "v18_lean_16x12_critic": 5482
+  },
+  "colab_spec_version": "1.5",
+  "colab_job_ids": [
+    "v18_bench_01_cross_universe_invariants",
+    "v18_bench_02_train_locked_alpha_u16_u44_u60",
+    "v18_bench_03_12phase_stagger_and_grand_apex_bootstrap",
+    "v18_bench_04_even_gate_regime_audit_no_oi",
+    "v18_bench_05_double_purged_6fold_meta_combiner",
+    "v18_bench_06_v18_universal_actor_colab_gpu_training",
+    "v18_bench_07_midcap_experimental_laws_and_oi_free_router",
+    "v18_bench_08_ultra_lean_16x12_generalization",
+    "v18_bench_09_crossfreq_1h_to_4h_oi_free"
+  ],
+  "one_command_colab_entrypoint": "PYTHONPATH=. python3 roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/v18_colab_bench_runner.py --allow-cloud-full-run"
+}

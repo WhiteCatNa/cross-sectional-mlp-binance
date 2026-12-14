@@ -1,0 +1,70 @@
+{
+  "gradient_audit": {
+    "traj_to_ann_at_init": 13.7,
+    "grad_norm_r_bud": 12.82477,
+    "ratio_cost_plus_dwquad_vs_rbud": 0.029,
+    "ratio_attached_dd_vs_rbud": 0.151,
+    "ratio_multicost_stress_vs_rbud": 0.0134,
+    "ratio_to_budget_barrier_vs_rbud": 0.1749,
+    "ratio_active_hhi_vs_rbud": 0.0051,
+    "module_grad_norms": {
+      "enc_macro_price": 3.970975,
+      "enc_macro_carry": 3.329761,
+      "enc_macro_crowd": 2.268816,
+      "enc_micro": 0.071282,
+      "micro_gate": 0.029748,
+      "deadzone_head": 0.046901,
+      "router": 0.518764
+    }
+  },
+  "fold0_purged_val_benchmark": {
+    "ModeB_v1_H1_Fam1_8iter": {
+      "ens_val_sr0": 3.1083,
+      "ens_val_sr1": 2.1445,
+      "ens_val_sr2": 1.1807,
+      "ens_val_mdd2_pct": -4.07,
+      "ens_val_to_x": 102.21,
+      "ens_mean_gross": 0.3329,
+      "mean_seed_sr1": 0.1155,
+      "mean_seed_to_x": 142.11,
+      "seed_pairwise_cos": 0.335,
+      "elapsed_sec": 9.15
+    },
+    "H1V2_Fam1_Macro24h_ProxL1_12hReb_8iter": {
+      "ens_val_sr0": 0.8964,
+      "ens_val_sr1": 0.6157,
+      "ens_val_sr2": 0.3346,
+      "ens_val_mdd2_pct": -3.16,
+      "ens_val_to_x": 20.75,
+      "ens_mean_gross": 0.2856,
+      "mean_seed_sr1": -0.0874,
+      "mean_seed_to_x": 27.32,
+      "seed_pairwise_cos": 0.1172,
+      "elapsed_sec": 9.04
+    },
+    "H1V2_Fam2_MacroAnchor_Slow24h_UltraLowTO_8iter": {
+      "ens_val_sr0": 1.2594,
+      "ens_val_sr1": 1.0951,
+      "ens_val_sr2": 0.9306,
+      "ens_val_mdd2_pct": -3.27,
+      "ens_val_to_x": 12.86,
+      "ens_mean_gross": 0.2897,
+      "mean_seed_sr1": -0.1121,
+      "mean_seed_to_x": 17.06,
+      "seed_pairwise_cos": 0.092,
+      "elapsed_sec": 8.1
+    },
+    "H1V2_Fam4_PurePriceTaker_Slow24h_ProxL1_8iter": {
+      "ens_val_sr0": 2.513,
+      "ens_val_sr1": 2.2348,
+      "ens_val_sr2": 1.9561,
+      "ens_val_mdd2_pct": -1.61,
+      "ens_val_to_x": 19.45,
+      "ens_mean_gross": 0.2423,
+      "mean_seed_sr1": 1.0228,
+      "mean_seed_to_x": 23.38,
+      "seed_pairwise_cos": 0.3856,
+      "elapsed_sec": 10.21
+    }
+  }
+}

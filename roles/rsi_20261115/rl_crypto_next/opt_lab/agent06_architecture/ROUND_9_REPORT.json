@@ -1,0 +1,74 @@
+{
+  "checks": {
+    "missing_oi_poison_err": {
+      "actor_mu": 0.0,
+      "simplex_w": 0.0,
+      "critic_q": 0.0,
+      "critic_cvar": 0.0,
+      "degenerate_1coin_oi_collapsed": true
+    },
+    "anti_mom_domination_adversarial_plus50_logit": {
+      "cap_mom": 0.45,
+      "observed_max_w_mom": 0.45,
+      "observed_min_w_carry": 0.195455,
+      "observed_min_w_nonbasis": 0.195455,
+      "simplex_sum_err": 0.0
+    },
+    "temporal_causal_prefix_err": 0.0,
+    "all_params_live_grad": true,
+    "adversarial_post_step_min_q_gap": 0.051252,
+    "isolated_stream_grad_norms": {
+      "mom": 0.00125,
+      "carry": 0.001784,
+      "nonbasis": 0.002049,
+      "crowd": 0.000484
+    }
+  },
+  "presets": {
+    "V18_Grand4Stream_d16": {
+      "actor_params": 20096,
+      "critic_params": 13811,
+      "total_params": 33907,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 9.3e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 6e-08,
+      "min_quantile_gap": 0.16023
+    },
+    "V18_Compact4Stream_d12": {
+      "actor_params": 14357,
+      "critic_params": 7451,
+      "total_params": 21808,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 8.9e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 1.5e-08,
+      "min_quantile_gap": 0.169826
+    },
+    "V18_BasisNonBasis_SealedMom_d16": {
+      "actor_params": 19968,
+      "critic_params": 13811,
+      "total_params": 33779,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 8.9e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 6e-08,
+      "min_quantile_gap": 0.162063
+    },
+    "V18_V15Compat_4Stream_d16": {
+      "actor_params": 19305,
+      "critic_params": 13163,
+      "total_params": 32468,
+      "odd_err": 0.0,
+      "inert_odd_err": 0.0,
+      "perm_actor_err": 8.9e-08,
+      "q_even_err": 0.0,
+      "q_perm_err": 6e-08,
+      "min_quantile_gap": 0.17409
+    }
+  },
+  "elapsed_sec": 0.495
+}

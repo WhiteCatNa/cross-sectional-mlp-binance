@@ -1,0 +1,46 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 11,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v18_domain_generalization.py",
+    "v17_r9_post_train_dg.py",
+    "test_v18_and_r9_tiny.py",
+    "colab_bench_spec.json",
+    "ROUND_11_SUMMARY.md"
+  ],
+  "new_capabilities": {
+    "v18_domain_generalization.py": [
+      "CrossUniverseLatentMomentAlign (0.00e+00 sign-even log-RMS action-scale + simplex stream-gate CORAL across K=4 random disjoint coin groups)",
+      "recompute_subuniverse_v18_batched (fused batched rank & broadcast recomputer for V15 54/37 & V17 67/42 tensors)",
+      "V18DomainGenCoordinator.compute_v18_regularization_loss (unified differentiable V18 loss combining Regime Invariance + Latent Alignment)"
+    ],
+    "v17_r9_post_train_dg.py": [
+      "build_aligned_dg_weight_soup (causally merges high-cosine basin checkpoints cos>=0.55 while preserving orthogonal basins for prediction-space ensembling; exact equivariance preservation)",
+      "compute_causal_dg_ensemble_weights_multifold (one-call drop-in multi-fold wrapper matching _compute_val_gated_weights_v17)"
+    ]
+  },
+  "verification": {
+    "py_compile": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 6,
+      "failed": 0,
+      "duration_sec": 2.35,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    }
+  },
+  "colab_bench_spec_ids": [
+    "OPT04_COLAB_B1_DG_VALGATE_V16_V17",
+    "OPT04_COLAB_B2_U45_TO_U15_TRANSFER_ALL6FOLDS",
+    "OPT04_COLAB_B3_BATCHED_RANK_GPU_SPEEDUP",
+    "OPT04_COLAB_B4_V18_LATENT_ALIGN_AND_MODEL_SOUP"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "fixed_at": "2026-11-15T01:50:21.446461+08:00",
+  "plan_item": "P2 screening alignment (stop loss)",
+  "files": {
+    "backtest.py": {
+      "after": "0c7cceebcca64c6e47fb005a5c9013810422e7bc35effb2aea871542f694904d",
+      "patch": "roles/code_audit_20261114/patches/backtest.patch"
+    },
+    "signal_research.py": {
+      "after": "4cd3e4eaf04c01bd15e8806c17e22272760b6f8eaf5aca3935a08f178712f994"
+    }
+  },
+  "changes": [
+    "Backtester(enable_stop_loss=True) switch; default preserves legacy behaviour, screening passes False",
+    "signal_research POLICY now disables the 3% stop; provenance says stop_loss_pct=None and still flags no eligibility mask"
+  ],
+  "tests": "roles/code_audit_20261114/tests/test_p2_no_stop_loss.py + test_p2_engine_label.py; 13 audit tests pass",
+  "regression": "tests/test_mlp_execution.py + fixed_signal_combinations + strategy_optimizations: 24 passed",
+  "not_done": "eligibility/min_dqv mask still absent from signal_research (needs market wiring); comparability flag stays False"
+}

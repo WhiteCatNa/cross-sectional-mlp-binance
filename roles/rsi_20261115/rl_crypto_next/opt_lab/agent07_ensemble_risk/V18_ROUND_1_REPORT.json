@@ -1,0 +1,66 @@
+{
+  "agent": "Opt-07",
+  "round": "V18_Round_1",
+  "execution_env": "mac_synthetic_only_cloud_rule_v4",
+  "synthetic_bounds": {
+    "T_max": 96,
+    "N_max": 8,
+    "historical_bundles_loaded": false
+  },
+  "pytest_status": "6/6 PASS",
+  "elapsed_sec": 0.226,
+  "invariants": {
+    "meta_prefix_caus_err": 0.0,
+    "shield_prefix_caus_err": 0.0,
+    "meta_fp32_sign_odd_err": 0.0,
+    "shield_fp32_sign_odd_err": 0.0,
+    "shield_coin_perm_err": 0.0,
+    "meta_family_order_err": 0.0,
+    "hard_c0_max_coin": 0.013525,
+    "hard_c0_max_gross": 0.055144,
+    "hard_c0_max_abs_net": 0.04354,
+    "max_realized_mult_flagship": 0.8708
+  },
+  "choppy_bear_dead_cat_stress": {
+    "raw_mdd_pct": -18.95,
+    "naive_2p5x_mdd_pct": -13.471,
+    "v18_shield_mdd_pct": -7.445,
+    "v18_dead_cat_max_mult": 0.35,
+    "v18_dead_cat_turnover": 0.0,
+    "naive_2p5x_dead_cat_turnover": 0.1029,
+    "v18_recovery_end_mult": 0.6474
+  },
+  "zero_static_drift_amplification": {
+    "homoskedastic_constant_drift": {
+      "raw_sr": 5.8838,
+      "shield_sr": 5.8838,
+      "sr_amplification_delta": -0.0,
+      "raw_mdd_pct": -1.2057,
+      "shield_mdd_pct": -1.0976,
+      "raw_exk4h": -0.22,
+      "shield_exk4h": -0.22,
+      "max_realized_mult": 0.9495,
+      "mean_mult": 0.9413
+    },
+    "stochastic_vol_jump_constant_drift": {
+      "raw_sr": -6.8084,
+      "shield_sr": -6.3299,
+      "sr_amplification_delta": 0.4784,
+      "raw_mdd_pct": -7.7116,
+      "shield_mdd_pct": -3.3132,
+      "raw_exk4h": 41.44,
+      "shield_exk4h": 22.67,
+      "max_realized_mult": 1.0,
+      "mean_mult": 0.5828
+    }
+  },
+  "colab_handoff": {
+    "spec_path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/colab_bench_spec.json",
+    "owner_runner": "Opt-16",
+    "universes": [
+      "u16",
+      "u44"
+    ],
+    "n_candidates": 10
+  }
+}

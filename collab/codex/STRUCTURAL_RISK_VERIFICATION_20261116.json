@@ -1,0 +1,14 @@
+{
+  "recorded_at": "2026-11-16T10:52:17.969307+08:00",
+  "status": "passed_saved_weight_risk_reconstruction",
+  "report": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/structural_risk_verification_20261116_01/FINAL_REVIEW.json",
+  "sha256": "4cff5ed005144aa2fa9374af19a0c3ff0ee19f07779c53112dfdbc73895a42c6",
+  "cases": 32,
+  "decision_rows": 15584,
+  "goal_achieved": false,
+  "next_policy": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_cap_20261116_01/protocol.json",
+  "next_policy_sha256": "9cb97f8ec0422b6e98145c6f5d6f977eda119df872472f7d1c19cd13ab2046a9",
+  "new_training": 0,
+  "new_inference": 0,
+  "new_economic_replays": 0
+}

@@ -1,0 +1,273 @@
+{
+  "agent": "Opt-18",
+  "owner": "Opt-18 (Un-Levered Scale-Down-Only Tail-Risk & MDD Control Lab)",
+  "executor": "Opt-16 (Colab CPU Benchmark Runner)",
+  "spec_version": "opt18_r2_scale_down_tail_shield",
+  "execution_target": "colab_cpu_only",
+  "requires_gpu": false,
+  "cloud_rule_v4_compliant": true,
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent18_tail_risk_drawdown_control.scale_down_tail_shield",
+  "cli_command_u16": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent18_tail_risk_drawdown_control.scale_down_tail_shield --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent18_tail_risk_drawdown_control/colab_bench_spec.json --universe u16 --out roles/rsi_20261115/rl_crypto_next/opt_lab/agent18_tail_risk_drawdown_control/colab_u16_results.json",
+  "data_scope_strict": {
+    "max_date_inclusive": "2026-09-01",
+    "allowed_bundles": [
+      "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+    ],
+    "evaluation_window": "OOS 2024-01-01 to 2026-09-01 ONLY (strictly <= 2026-09-01, zero blind lockbox access)"
+  },
+  "hard_invariants": {
+    "scale_min_lower_bound": 0.0,
+    "scale_max_upper_bound": 1.0,
+    "strictly_scale_down_only": true,
+    "exact_fp32_sign_odd_err": 0.0,
+    "exact_causal_prefix_err": 0.0,
+    "exact_online_step_vs_batch_err": 0.0,
+    "max_coin_cap": 0.18,
+    "max_gross_cap": 2.0,
+    "max_abs_net_cap": 0.05,
+    "zero_static_drift_amplification": true
+  },
+  "universes": [
+    {
+      "name": "u16",
+      "bundle_path": "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+      "oos_start": "2024-01-01",
+      "oos_end": "2026-09-01",
+      "weight_sources": [
+        {
+          "name": "Opt07_PreReg40F_AutoHier3_Unscaled_C0",
+          "npz_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_PreReg40F_AutoHier3_Unscaled_C0_oos.npz"
+        },
+        {
+          "name": "Opt07_R2_PreReg40F_Canon_StrongDD_Unscaled_C0",
+          "npz_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R2_PreReg40F_Canon_StrongDD_Unscaled_C0_oos.npz"
+        },
+        {
+          "name": "Opt07_R2_PreReg40F_EqSeed_StrongDD_Unscaled_C0",
+          "npz_path": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/candidates/Opt07_R2_PreReg40F_EqSeed_StrongDD_Unscaled_C0_oos.npz"
+        }
+      ]
+    },
+    {
+      "name": "u60",
+      "bundle_path": "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+      "oos_start": "2024-01-01",
+      "oos_end": "2026-09-01",
+      "weight_sources": []
+    }
+  ],
+  "candidates": [
+    {
+      "name": "Opt18_R2_Balanced_TailShield_C0",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {},
+      "description": "Round 2 default: downside-tilted variance (0.50) + asymmetric 4th-root time-matched tail-kurtosis (0.25) + L2/L4 CS dispersion + shadow DD velocity + calm-bar confirmation hysteresis (0.20 <= scale <= 1.00)."
+    },
+    {
+      "name": "Opt18_R2_Fortress_TailShield_C0",
+      "type": "scale_down_tail_shield",
+      "preset": "fortress",
+      "overrides": {},
+      "description": "Tighter MDD & tail-kurtosis compression preset (0.10 <= scale <= 1.00, 6-bar dead-cat cooldown)."
+    },
+    {
+      "name": "Opt18_R2_LightGuard_TailShield_C0",
+      "type": "scale_down_tail_shield",
+      "preset": "light_guard",
+      "overrides": {},
+      "description": "Ultra-sparse tail guard (0.35 <= scale <= 1.00, fires only on top extreme tail-cluster bars)."
+    },
+    {
+      "name": "Opt18_R2_Balanced_ExactZC_0000",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "exact_zero_center": true,
+        "max_net": 0.0
+      },
+      "description": "Exact zero-net (MaxNet=0.0000) scale-down-only tail shield."
+    },
+    {
+      "name": "Opt18_R2_Balanced_AbsVolCeil_0p08",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "ann_vol_ceil": 0.08
+      },
+      "description": "Adds hard un-levered 8% annualized realized vol ceiling (min(1, 0.08/vol), never > 1.0)."
+    },
+    {
+      "name": "Opt18_R2_Balanced_ZeroFloor_CashCapable",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "scale_floor": 0.0
+      },
+      "description": "Full [0.0, 1.0] scale-down range permitting cash contraction in catastrophic shocks."
+    },
+    {
+      "name": "Opt18_R2_Balanced_TelemetryLag1",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "telemetry_lag": 1
+      },
+      "description": "Strict 1-bar delayed telemetry stress test (scale[t] uses only <= t-1)."
+    },
+    {
+      "name": "Opt18_R2_Ablation_SymKurtVar",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "var_upside_weight": 1.0,
+        "kurt_upside_weight": 1.0
+      },
+      "description": "A/B ablation disabling downside-weighting to quantify positive-skew alpha preservation gain."
+    },
+    {
+      "name": "Opt18_R2_Ablation_NoHysteresis",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "cooldown_bars": 0,
+        "hyst_margin": 0.0,
+        "recovery_alpha": 0.85,
+        "recovery_max_step": 1.0,
+        "scale_deadband": 0.0
+      },
+      "description": "Ablation removing hysteresis/cooldown to quantify anti-whipsaw TO & MDD gain."
+    },
+    {
+      "name": "Opt18_R2_Plateau_Cooldown2",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "cooldown_bars": 2
+      },
+      "description": "Sensitivity plateau neighbor: cooldown_bars=2."
+    },
+    {
+      "name": "Opt18_R2_Plateau_Cooldown6",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "cooldown_bars": 6
+      },
+      "description": "Sensitivity plateau neighbor: cooldown_bars=6."
+    },
+    {
+      "name": "Opt18_R2_Ablation_VarKurtOnly",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "w_disp": 0.0,
+        "w_ddv": 0.0,
+        "w_ddd": 0.0
+      },
+      "description": "Single-pillar ablation: EWMA realized variance ceiling + tail-kurtosis only."
+    },
+    {
+      "name": "Opt18_R2_Ablation_DispOnly",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "w_var": 0.0,
+        "w_kurt": 0.0,
+        "w_ddv": 0.0,
+        "w_ddd": 0.0
+      },
+      "description": "Single-pillar ablation: Cross-sectional L2/L4 dispersion spike guard only."
+    },
+    {
+      "name": "Opt18_R2_Ablation_DDVelocityOnly",
+      "type": "scale_down_tail_shield",
+      "preset": "balanced",
+      "overrides": {
+        "w_var": 0.0,
+        "w_kurt": 0.0,
+        "w_disp": 0.0
+      },
+      "description": "Single-pillar ablation: Drawdown velocity & normalized depth guard only."
+    },
+    {
+      "name": "Ref_ProCyclical_VolTarget_MaxMult2p0",
+      "type": "reference_vol_target",
+      "kwargs": {
+        "target_vol_ann": 0.10,
+        "max_mult": 2.0,
+        "min_mult": 0.20,
+        "vol_hl": 8.0
+      },
+      "description": "Reference pro-cyclical vol-target comparator (max_mult=2.0) to contrast whipsaw & kurtosis."
+    }
+  ],
+  "benchmarks": [
+    {
+      "id": "B1_u16_ScaleDown_TailShield_Ablation_4h",
+      "description": "Full 2024-01-01..2026-09-01 u16 4h OOS comparison of Opt-18 Round 2 presets, asymmetric vs symmetric kurtosis, single-pillar & hysteresis ablations, cooldown plateau, lag-1 stress, and pro-cyclical vol-target comparator.",
+      "module": "scale_down_tail_shield",
+      "entrypoint": "apply_scale_down_tail_shield_bundle",
+      "requires_gpu": false,
+      "variants": [
+        {
+          "name": "balanced",
+          "module": "scale_down_tail_shield",
+          "config_factory": "TailShieldConfig.balanced"
+        },
+        {
+          "name": "fortress",
+          "module": "scale_down_tail_shield",
+          "config_factory": "TailShieldConfig.fortress"
+        },
+        {
+          "name": "light_guard",
+          "module": "scale_down_tail_shield",
+          "config_factory": "TailShieldConfig.light_guard"
+        },
+        {
+          "name": "for_1h",
+          "module": "scale_down_tail_shield",
+          "config_factory": "TailShieldConfig.for_1h"
+        }
+      ],
+      "required_metrics": [
+        "sharpe_4h_0x",
+        "sharpe_4h_1x",
+        "sharpe_4h_2x",
+        "sharpe_4h_3x",
+        "break_even_x",
+        "ann_ret_pct",
+        "ann_vol_pct",
+        "mdd_pct",
+        "calmar",
+        "ann_turnover_x",
+        "bear_sr_1x",
+        "julaug26_sr_1x",
+        "max_abs_net",
+        "max_scale",
+        "min_scale",
+        "mean_scale",
+        "pct_bars_scale_eq_1",
+        "scale_total_variation"
+      ],
+      "acceptance_criteria": {
+        "max_scale_le_1p0": true,
+        "min_scale_ge_0p0": true,
+        "max_abs_net_le_0p05": true,
+        "mdd_improved_vs_unshielded": true,
+        "lower_scale_tv_vs_no_hysteresis": true
+      }
+    },
+    {
+      "id": "B2_u60_VariableN_ScaleDown_TailShield_4h",
+      "description": "60-coin broad cross-sectional OOS benchmark (<= 2026-09-01) validating L4 dispersion and unit-gross scale invariance across N=60.",
+      "module": "scale_down_tail_shield",
+      "entrypoint": "apply_scale_down_tail_shield_bundle",
+      "requires_gpu": false,
+      "cli_command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent18_tail_risk_drawdown_control.scale_down_tail_shield --spec roles/rsi_20261115/rl_crypto_next/opt_lab/agent18_tail_risk_drawdown_control/colab_bench_spec.json --universe u60 --out roles/rsi_20261115/rl_crypto_next/opt_lab/agent18_tail_risk_drawdown_control/colab_u60_results.json"
+    }
+  ]
+}

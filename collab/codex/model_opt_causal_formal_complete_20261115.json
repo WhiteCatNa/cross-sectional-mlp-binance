@@ -1,0 +1,12 @@
+{
+  "recorded_at": "2026-11-15T10:52:07.818236+08:00",
+  "status": "formal_complete_extension_running",
+  "main_registration_sha256": "4875282adf750402d2747906a270ca8961abc06653257b42b5f2a41310db8e86",
+  "formal_complete_sha256": "845e35171e225e1067a49556eea51c1f89b2febeb80b431143d39f3f0c23e539",
+  "extension_registration_sha256": "4702e2920266b84491b6e456727b499252b2f28cd2f8a7778c12c1cd930ae856",
+  "feature_gate_sha256": "4834425da61f04b1b8fb2507af3a4ced022203317af60e791157fdd74377245a",
+  "formal_jobs": 18,
+  "formal_replays": 8,
+  "historical_feature_prefix_days": 2068,
+  "chronology": "Window and model/execution settings predeclared in main protocol. Extension wrapper sealed after main calculation, before reading candidate returns."
+}

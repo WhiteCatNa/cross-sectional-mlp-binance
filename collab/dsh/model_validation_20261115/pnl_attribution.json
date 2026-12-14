@@ -1,0 +1,98 @@
+{
+ "baseline_16w": {
+  "total_price_pnl_approx_pct": -2.344,
+  "worst": [
+   [
+    "BTCUSDT",
+    -1.36
+   ],
+   [
+    "ETHUSDT",
+    -0.72
+   ],
+   [
+    "AVAXUSDT",
+    -0.37
+   ]
+  ],
+  "best": [
+   [
+    "SOLUSDT",
+    0.1
+   ],
+   [
+    "LTCUSDT",
+    0.17
+   ],
+   [
+    "DOTUSDT",
+    0.53
+   ]
+  ],
+  "share_from_worst3": -1.044
+ },
+ "iter7_vhl15": {
+  "total_price_pnl_approx_pct": -1.816,
+  "worst": [
+   [
+    "BNBUSDT",
+    -1.45
+   ],
+   [
+    "BTCUSDT",
+    -1.11
+   ],
+   [
+    "ETHUSDT",
+    -0.79
+   ]
+  ],
+  "best": [
+   [
+    "DOTUSDT",
+    0.68
+   ],
+   [
+    "XRPUSDT",
+    0.78
+   ],
+   [
+    "SOLUSDT",
+    1.09
+   ]
+  ],
+  "share_from_worst3": -1.847
+ },
+ "iter8_multiscale": {
+  "total_price_pnl_approx_pct": -1.893,
+  "worst": [
+   [
+    "BTCUSDT",
+    -1.49
+   ],
+   [
+    "BNBUSDT",
+    -1.44
+   ],
+   [
+    "ETHUSDT",
+    -0.76
+   ]
+  ],
+  "best": [
+   [
+    "DOTUSDT",
+    0.74
+   ],
+   [
+    "XRPUSDT",
+    0.81
+   ],
+   [
+    "SOLUSDT",
+    1.22
+   ]
+  ],
+  "share_from_worst3": -1.946
+ }
+}

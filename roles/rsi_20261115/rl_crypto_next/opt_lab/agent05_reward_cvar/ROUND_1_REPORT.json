@@ -1,0 +1,230 @@
+{
+  "agent": "Opt-05: Differentiable CVaR-SHAC Reward & Tail-Risk Optimizer",
+  "round": 1,
+  "timestamp_utc": "2026-12-12T12:38:02.382522+00:00",
+  "workspace_dir": "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar",
+  "data_scope": "Strictly frozen <= 2026-09-01 bundles (4h u16 & 1h u16) and Fold-0 pre-2024 train/purged-val only.",
+  "pytest_status": {
+    "file": "test_v17_reward_loss.py",
+    "passed": 13,
+    "failed": 0
+  },
+  "invariants_verified": {
+    "tf32_disabled": true,
+    "sign_even_loss_4h_err": 0.0,
+    "sign_even_loss_1h_err": 0.0,
+    "sign_odd_grad_w_err": 0.0,
+    "dead_coin_corruption_err": 0.0,
+    "coin_permutation_err_lt_1e5": true,
+    "extreme_crash_30_60_95_pct_zero_nan_inf": true,
+    "end_to_end_v15_actor_sign_flip_loss_err": 0.0
+  },
+  "root_cause_diagnosis_v15_v16_and_1h": {
+    "finding_1_myopic_detached_dd_ulcer": {
+      "bug": "reward_step_v15_torch & reward_step_1h_torch detach equity, peak, and ema_dd at every bar.",
+      "measured_impact_4h": {
+        "ulcer_grad_ratio_detached": 0.00103,
+        "ulcer_grad_ratio_attached": 0.01383,
+        "boost_normal_x": 13.32,
+        "boost_crash30_x": 19.89
+      },
+      "measured_impact_1h": {
+        "ulcer_grad_ratio_detached": 0.00011,
+        "ulcer_grad_ratio_attached": 0.00189,
+        "boost_1h_x": 17.76
+      }
+    },
+    "finding_2_dead_reward_terms": {
+      "conc_pen_grad_norm": 0.0,
+      "conc_pen_reason": "rel_share_cap=0.105 forces HHI <= 0.105, strictly below hhi_free=1/(0.45*16)=0.1389 -> relu(HHI - hhi_free) is identically 0!",
+      "net_pen_grad_norm": 0.0,
+      "net_pen_reason": "_project_c0_v15_zc_torch forces |net| <= 0.05 < net_free_v13=0.06 -> relu(|net|-0.06) is identically 0!",
+      "r_risk_clamp_death": "r_risk = r_raw.clamp(-12, 12) kills quadratic var_pen and dn_pen gradients on extreme >12-sigma crash bars."
+    },
+    "finding_3_kurt32_and_julaug26_squeeze_drops": {
+      "empirical_v16_hier2l_bal": {
+        "skew": 1.761,
+        "excess_kurt": 29.36,
+        "top1_coin_share_worst_bars_pct": [
+          77,
+          38,
+          40,
+          50,
+          88
+        ]
+      },
+      "empirical_v16_fam1": {
+        "skew": 2.15,
+        "excess_kurt": 41.66,
+        "top1_coin_share_worst_bars_pct": [
+          93,
+          82,
+          39,
+          65,
+          39
+        ],
+        "julaug26_sr": -1.45
+      },
+      "gradient_cause": "dn_pen is only 1.5% of r_bud normally (9.5% on -30% crash); zero left-tail 4th-moment term; zero smooth single-coin idiosyncratic tail-dispersion guard."
+    },
+    "finding_4_h1_fam1_turnover_118_143x_explosion": {
+      "oos_seed_to_range_l1": [
+        117.7,
+        143.2
+      ],
+      "seed0_to_breakdown": {
+        "rebalance_mod6_0": 127.02,
+        "off_rebalance_squeeze_brake_bars": 16.15,
+        "off_reb_brake_active_pct_per_hour": 30.1
+      },
+      "gradient_cause": "1h total cost gradient (base_cost + cost_pen) is only 5.5% of price_term gradient (0.706 vs 13.081 = 18.5:1 drown); linear L1 fee gives zero convex penalty on 6h sign flips; h_step=0 has free entry; cost_jitter never stresses 3x."
+    }
+  },
+  "v17_calibrated_gradient_ratios_vs_rbud": {
+    "4h_normal": {
+      "actor_loss": 2.32038,
+      "ep_traj_mix": 1.46174,
+      "r_bud": 1.0,
+      "price_term": 1.01289,
+      "fund_term": 0.05981,
+      "base_cost_term": 0.01833,
+      "cost_extra_pen": 0.01191,
+      "var_pen": 0.01467,
+      "dn_semivar_pen": 0.03415,
+      "left_kurt4_pen": 0.0064,
+      "dd_vel_pen": 0.0452,
+      "maxdd_softmax_pen": 0.17338,
+      "ulcer_dur_pen": 0.12843,
+      "idio_disp_pen": 0.16851,
+      "idio_tail4_pen": 0.04394,
+      "sq_roll_pen": 0.03242,
+      "sq1_pen": 0.02354,
+      "to_quad_pen": 0.07533,
+      "to_budget_pen": 0.12102,
+      "conc_hhi_pen": 0.00585,
+      "vol_band_pen": 0.04476,
+      "beta_pen": 0.00064
+    },
+    "4h_crash30": {
+      "actor_loss": 8.44911,
+      "ep_traj_mix": 4.5122,
+      "r_bud": 1.0,
+      "price_term": 0.98911,
+      "fund_term": 0.04878,
+      "base_cost_term": 0.01444,
+      "cost_extra_pen": 0.00939,
+      "var_pen": 0.05398,
+      "dn_semivar_pen": 0.24697,
+      "left_kurt4_pen": 0.40812,
+      "dd_vel_pen": 0.08449,
+      "maxdd_softmax_pen": 0.26661,
+      "ulcer_dur_pen": 0.19163,
+      "idio_disp_pen": 0.42843,
+      "idio_tail4_pen": 1.46214,
+      "sq_roll_pen": 0.48463,
+      "sq1_pen": 0.28834,
+      "to_quad_pen": 0.05795,
+      "to_budget_pen": 0.09312,
+      "conc_hhi_pen": 0.00533,
+      "vol_band_pen": 0.03562,
+      "beta_pen": 0.00051
+    },
+    "1h_normal_at_100x_to": {
+      "actor_loss": 2.52623,
+      "ep_traj_mix": 1.51171,
+      "r_bud": 1.0,
+      "price_term": 1.03525,
+      "fund_term": 0.04937,
+      "base_cost_term": 0.04198,
+      "cost_extra_pen": 0.04618,
+      "var_pen": 0.00734,
+      "dn_semivar_pen": 0.03136,
+      "left_kurt4_pen": 0.01307,
+      "dd_vel_pen": 0.01674,
+      "maxdd_softmax_pen": 0.06576,
+      "ulcer_dur_pen": 0.07291,
+      "idio_disp_pen": 0.1196,
+      "idio_tail4_pen": 0.16993,
+      "sq_roll_pen": 0.04194,
+      "sq1_pen": 0.04197,
+      "to_quad_pen": 0.16594,
+      "to_budget_pen": 0.79501,
+      "conc_hhi_pen": 0.00398,
+      "vol_band_pen": 0.04525,
+      "beta_pen": 0.0007
+    },
+    "1h_crash15": {
+      "actor_loss": 4.89219,
+      "ep_traj_mix": 2.63266,
+      "r_bud": 1.0,
+      "price_term": 1.03247,
+      "fund_term": 0.02954,
+      "base_cost_term": 0.02393,
+      "cost_extra_pen": 0.02632,
+      "var_pen": 0.02395,
+      "dn_semivar_pen": 0.13082,
+      "left_kurt4_pen": 0.22669,
+      "dd_vel_pen": 0.02901,
+      "maxdd_softmax_pen": 0.06306,
+      "ulcer_dur_pen": 0.04722,
+      "idio_disp_pen": 0.22769,
+      "idio_tail4_pen": 0.74295,
+      "sq_roll_pen": 0.25198,
+      "sq1_pen": 0.16504,
+      "to_quad_pen": 0.09264,
+      "to_budget_pen": 0.45795,
+      "conc_hhi_pen": 0.00242,
+      "vol_band_pen": 0.02717,
+      "beta_pen": 0.00042
+    }
+  },
+  "fold0_purged_val_micro_benchmark_4h": {
+    "v15": {
+      "sr_0x": 1.432,
+      "sr_1x": 1.076,
+      "sr_2x": 0.72,
+      "sr_3x": 0.363,
+      "be_cost_mult": 4.02,
+      "ann_ret_pct": 11.22,
+      "mdd_pct": -5.57,
+      "calmar_1x": 2.01,
+      "ulcer_pct": 2.556,
+      "ann_to_x": 84.62,
+      "skew_1x": 1.131,
+      "excess_kurt_1x": 13.61,
+      "cvar05_bps": -48.96,
+      "worst5_top1_coin_share": 0.796
+    },
+    "v17": {
+      "sr_0x": 1.725,
+      "sr_1x": 1.384,
+      "sr_2x": 1.041,
+      "sr_3x": 0.699,
+      "be_cost_mult": 5.04,
+      "ann_ret_pct": 14.72,
+      "mdd_pct": -6.01,
+      "calmar_1x": 2.45,
+      "ulcer_pct": 2.472,
+      "ann_to_x": 80.95,
+      "skew_1x": 1.049,
+      "excess_kurt_1x": 12.05,
+      "cvar05_bps": -47.62,
+      "worst5_top1_coin_share": 0.588
+    }
+  },
+  "files_created": [
+    "v17_reward_loss.py",
+    "test_v17_reward_loss.py",
+    "audit_v15_v16_1h_gradients.py",
+    "benchmark_v17_vs_v15_gradients.py",
+    "gradient_audit_v15_v16_1h.json",
+    "benchmark_v17_vs_v15_r1.json",
+    "ROUND_1_REPORT.json",
+    "ROUND_1_SUMMARY.md"
+  ],
+  "next_round_plan": [
+    "Run 1h Fold-0 purged val micro-benchmark proving V17-1h slashes TO from >100x to <35x and flips 1x/2x Sharpe positive.",
+    "Sweep Pareto frontier of (w_to_budget, w_maxdd_softmax, w_left_kurt4, w_idio_tail4) on multi-fold pre-2024/val windows to push BE > 20x & MDD even lower.",
+    "Audit critic-target alignment (Quantile Huber loss vs non-additive trajectory DD penalties) and produce drop-in Colab patch blueprints for train_v17_gpu.py & hourly_1h/models_1h_gpu.py (Mode B v2)."
+  ]
+}

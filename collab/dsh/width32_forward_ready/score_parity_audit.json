@@ -1,0 +1,121 @@
+{
+  "jobs": 14,
+  "ok": 14,
+  "bad": [],
+  "threshold": 1e-06,
+  "parameter_count": 183009,
+  "results": [
+    {
+      "job": "2024-01-01/seed_0",
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "2cd60053831f6dfed70178aa6386731fb1bebbd99b274f03a73e27e196956226",
+      "scores_sha256": "e9ed86bd1421a6fe39a7a073ef14723501c9f4b7913b5a8a39a8c19a0a156105"
+    },
+    {
+      "job": "2024-01-01/seed_1",
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "8f26a59b93298a35a653805160013ce69a0369b68434005395595be47625cd09",
+      "scores_sha256": "5c6d5baaf022493013496aa5329dc256ef2475a135cbaecf080d476ed937cdd3"
+    },
+    {
+      "job": "2024-01-01/seed_2",
+      "rows": 182,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "412b6369c1f088d9018745bc98cd4c60bc07282f810014fea7e53b4524a26c38",
+      "scores_sha256": "b4e1598e4811cca55b058a29fab90a4bac2d830088a7add86f366c276ab3ce49"
+    },
+    {
+      "job": "2024-07-01/seed_0",
+      "rows": 184,
+      "max_abs_error": 1.341104507446289e-07,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "917edbdec3625e168435e2484b27ae5a0b9f1de027057049fe1e297f3f3d251f",
+      "scores_sha256": "547cd8978ef0c352a77ea8803b09fefa71357d1fe9b5f1050722da92556c10d9"
+    },
+    {
+      "job": "2024-07-01/seed_1",
+      "rows": 184,
+      "max_abs_error": 1.9371509552001953e-07,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "0dbfd1865da65889a382634556e0042896a54391acb4684206e2f616369011f6",
+      "scores_sha256": "eed4a93abf5dfa4ef0cd9a760bed892e78b47578c34193ba752c728fd0ecbd44"
+    },
+    {
+      "job": "2024-07-01/seed_2",
+      "rows": 184,
+      "max_abs_error": 2.384185791015625e-07,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "b2408f1f93d531947645a60ca834a1d8b183defabe037071408d14ccc7420996",
+      "scores_sha256": "8c342b848da965ec9d9b1a6caeba69536ff936f8170f33e14c21af9da1d787f7"
+    },
+    {
+      "job": "2025-01-01/seed_0",
+      "rows": 181,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "2fbf374aa97adca98c6cd2180c481f6bb504f9bfddb183efcc1cdf0fe2f33ffc",
+      "scores_sha256": "01e70b1b73410aa5fa37ccd664a19cb07150219de0e271b0d405b6199eaf7039"
+    },
+    {
+      "job": "2025-01-01/seed_1",
+      "rows": 181,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "6e5c8aad34944eb68a10446123a6ebdfeb4184dcf12ee851c5c9c7cb960f8e4f",
+      "scores_sha256": "3dd253d0550cac5fab6927eb0fe2e4a89d73d39ce63dbc673bcd8b9e5ca73f78"
+    },
+    {
+      "job": "2025-01-01/seed_2",
+      "rows": 181,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "c5c6d7c5ca17122f4aff6cc0a3133aefc5b8166d991163a78899719e04ba3d0c",
+      "scores_sha256": "df5055c9e9a8a2e0d0b546764179cd3e8d84df4ffeda7d5b6cd8f3410d6c530f"
+    },
+    {
+      "job": "2025-07-01/seed_0",
+      "rows": 184,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "eb5d4d165207790569fa1385118a2888697bbed331786042fe6fb4d69c1e1d76",
+      "scores_sha256": "d0d58d5cb1c2eda781ca6a7c4e9a38673446f3af941f39e6f28c59a546c06d5c"
+    },
+    {
+      "job": "2025-07-01/seed_1",
+      "rows": 184,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "0b0db85163ec81ed6c258237b7b560f99525acf51adca269cb806c61a7f1ad17",
+      "scores_sha256": "4add7ddaf6720a225389ddcd49b66504c9d94bbb92b190011bce8e1987f18e47"
+    },
+    {
+      "job": "2025-07-01/seed_2",
+      "rows": 184,
+      "max_abs_error": 0.0,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "55f7fc4fe68e6c870cc42a6f4d00bb0986c0616a7ab278ee621ef7ad5a66860f",
+      "scores_sha256": "1266576312e67469c33dfa6ace1c0ea794ba2a23714ae4fede8ac1fd25b6dee4"
+    },
+    {
+      "job": "2026-01-01/seed_0",
+      "rows": 181,
+      "max_abs_error": 2.1979212760925293e-07,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "583349e1eb74307988fa7eefc83fde645fe44d11d96971beb28883c5f1ae6ee0",
+      "scores_sha256": "b06c72d8131f2dbfc2fb8cb292a443cc1ff1c8c7990ab7d32eb24b08a7d82372"
+    },
+    {
+      "job": "2026-01-01/seed_1",
+      "rows": 181,
+      "max_abs_error": 2.3096799850463867e-07,
+      "finite_mask_equal": true,
+      "checkpoint_sha256": "2ff1f8ffcf434d217516863f29d034eb8bf3f7f1a2f1c4a33c60f2262bd76f84",
+      "scores_sha256": "83a4f99a402dbcf34fd73b462ed7794f2001557403b81a2078093e996c033ab0"
+    }
+  ]
+}

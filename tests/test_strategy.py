@@ -84,14 +84,24 @@ class TestAccountingIdentity(unittest.TestCase):
         self.close = {
             "AAAUSDT": helpers.deterministic_close(len(self.idx), level=100, drift=0.0002, wiggle=0.02, phase=0.0),
             "BBBUSDT": helpers.deterministic_close(len(self.idx), level=50, drift=-0.00015, wiggle=0.025, phase=2.1),
+            "CCCUSDT": helpers.deterministic_close(len(self.idx), level=25, drift=0.0001, wiggle=0.018, phase=1.1),
         }
-        # deterministic 8h funding, known rate per symbol -> exact expected sum over any window
-        self.funding_rate = {"AAAUSDT": 0.00012, "BBBUSDT": -0.00008}
+        # Time-varying deterministic funding across mixed 8h / 4h cadences (Issue #13):
+        # non-constant per-settlement rates ensure any 1-bar window shift changes the expected sum.
+        self.funding_spec = {
+            "AAAUSDT": (8, 0.00012, 0.00009, 0.3, 1.5e-7),
+            "BBBUSDT": (8, -0.00008, 0.00007, 1.7, -1.2e-7),
+            "CCCUSDT": (4, 0.00005, 0.00006, 2.9, 1.0e-7),
+        }
         self.tmpdir = tempfile.TemporaryDirectory()
         d = Path(self.tmpdir.name)
         for sym, c in self.close.items():
             kl = helpers.klines_frame(self.idx, c, 1e8)
-            fu = helpers.standard_funding(self.idx, self.funding_rate[sym])
+            every_h = self.funding_spec[sym][0]
+            step = every_h // helpers.BAR_HOURS
+            bars = np.arange(0, len(self.idx), step)
+            rates = np.array([self._settlement_rate(sym, int(i)) for i in bars], dtype=float)
+            fu = helpers.standard_funding(self.idx, lambda _sub, r=rates: r, every_hours=every_h)
             helpers.write_symbol(d, sym, kl, fu)
         self.market = DynamicMarket(list(self.close), data_dir=d)
         self.symbols = self.market.symbols
@@ -100,14 +110,18 @@ class TestAccountingIdentity(unittest.TestCase):
     def tearDown(self):
         self.tmpdir.cleanup()
 
-    def _expected_fund(self, t):
-        """Sum of the (known, 8h-cadence) funding settlements landing on bars t+1..t+H."""
+    def _settlement_rate(self, sym: str, bar_i: int) -> float:
+        _, base, amp, phase, slope = self.funding_spec[sym]
+        return float(base + amp * np.sin(bar_i / 11.0 + phase) + slope * bar_i)
+
+    def _expected_fund(self, t, lo_offset: int = 1):
+        """Sum of funding settlements landing on bars t+lo_offset .. t+lo_offset+H-1."""
         out = np.zeros(len(self.symbols))
         for j, sym in enumerate(self.symbols):
-            rate = self.funding_rate[sym]
-            for i in range(t + 1, t + H + 1):
-                if i % 2 == 0:  # standard_funding(every_hours=8) settles on every 2nd 4h bar, starting bar 0
-                    out[j] += rate
+            step = self.funding_spec[sym][0] // helpers.BAR_HOURS
+            for i in range(t + lo_offset, t + lo_offset + H):
+                if i % step == 0:
+                    out[j] += self._settlement_rate(sym, i)
         return out
 
     def _expected_ret(self, t):
@@ -118,7 +132,13 @@ class TestAccountingIdentity(unittest.TestCase):
         self.assertAlmostEqual(turnover, dw.sum(), places=9)
         fee_vec = ens.cost_rate(t)
         self.assertAlmostEqual(cost, float(dw @ fee_vec), places=9)
-        expected_net = float(w @ self._expected_ret(t) - w @ self._expected_fund(t) - cost)
+        expected_fund = self._expected_fund(t, lo_offset=1)
+        shifted_left = self._expected_fund(t, lo_offset=0)
+        self.assertFalse(
+            np.allclose(expected_fund, shifted_left, atol=1e-9),
+            "sanity: time-varying funding must distinguish [t+1..t+H] from shifted [t..t+H-1]",
+        )
+        expected_net = float(w @ self._expected_ret(t) - w @ expected_fund - cost)
         self.assertAlmostEqual(net, expected_net, places=9)
 
     def test_first_decision_no_smoothing_no_prior_position(self):
@@ -153,6 +173,47 @@ class TestAccountingIdentity(unittest.TestCase):
         expected_w2 = 0.5 * np.nan_to_num(target) + 0.5 * prev_w
         expected_w2[~E] = 0.0
         np.testing.assert_allclose(w2, expected_w2, atol=1e-9)
+
+    def test_funding_window_excludes_entry_bar_t_and_includes_exit_bar_t_plus_H(self):
+        """Explicitly verify boundary settlements at t (excluded), t+H (included), and t+H+1 (excluded)
+        across both 8h and 4h funding cadences."""
+        t0 = 900
+        self.assertEqual((t0 - LOOKBACK) % H, 0)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            for sym, every_h, spike_t, spike_end, spike_after in (
+                ("AAAUSDT", 8, 0.050, 0.0031, 0.070),
+                ("CCCUSDT", 4, 0.040, 0.0023, 0.060),
+            ):
+                kl = helpers.klines_frame(self.idx, self.close[sym], 1e8)
+                step = every_h // helpers.BAR_HOURS
+                bars = np.arange(0, len(self.idx), step)
+                rates = np.zeros(len(bars), dtype=float)
+                pos_map = {int(b): k for k, b in enumerate(bars)}
+                rates[pos_map[t0]] = spike_t
+                rates[pos_map[t0 + H]] = spike_end
+                # Post-exit boundary: t0+H+1 for 4h cadence, t0+H+2 for 8h cadence
+                after_bar = t0 + H + step
+                rates[pos_map[after_bar]] = spike_after
+                fu = helpers.standard_funding(self.idx, lambda _sub, r=rates: r, every_hours=every_h)
+                helpers.write_symbol(d, sym, kl, fu)
+
+            m = DynamicMarket(["AAAUSDT", "CCCUSDT"], data_dir=d)
+            ens = Ensemble(m, cost="flat", band=0.0, target_vol=0.20, smooth=1.0, max_net=None, budget={"trend": 1})
+            captured = []
+            df = ens.run((self.idx[t0 - 1], self.idx[t0 + H]), on_step=lambda **kw: captured.append(kw))
+            self.assertEqual(len(df), 1)
+            self.assertEqual(len(captured), 1)
+            step_rec = captured[0]
+            self.assertEqual(step_rec["t"], t0)
+            # Only the exit-bar settlement (t0 + H) should be included; t0 and post-exit spikes must be excluded
+            np.testing.assert_allclose(step_rec["fund"], [0.0031, 0.0023], atol=1e-12)
+            expected_ret = np.array([self.close[s][t0 + H] / self.close[s][t0] - 1 for s in m.symbols])
+            w = step_rec["w"]
+            self.assertTrue(np.any(w != 0), "sanity: non-zero weights required to verify funding impact on net")
+            cost = float(np.abs(w) @ ens.cost_rate(t0))
+            expected_net = float(w @ expected_ret - w @ np.array([0.0031, 0.0023]) - cost)
+            self.assertAlmostEqual(df["net"].iloc[0], expected_net, places=9)
 
 
 # ===========================================================================

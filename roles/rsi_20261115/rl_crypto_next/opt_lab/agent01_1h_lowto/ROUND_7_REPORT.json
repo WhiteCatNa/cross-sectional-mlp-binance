@@ -1,0 +1,36 @@
+{
+  "agent": "Opt-01: 1h Low-Turnover & Cost-Aware RL Architect",
+  "round": 7,
+  "sprint_cycle": 2,
+  "version": "Mode B v2.4 Extended (5th Orthogonal NoCrowd Anti-Squeeze Specialist + Strictly Convex Defensive MTF 4h+1h Combiner + Standalone Colab Benchmark Runner)",
+  "cloud_rule_v4_compliance": {
+    "heavy_local_mac_compute": false,
+    "local_mac_verification": "py_compile all *.py + test_mode_b_v24_fast.py (T=48, N=6 synthetic only -> 9/9 PASSED in 3.01s, 0 warnings, 0 forbidden hits)",
+    "colab_spec_jobs_ready_for_opt16": 8
+  },
+  "sprint_cycle_2_deliverables": {
+    "fam5_squeeze_defense_nocrowd": {
+      "name": "H1V24_Fam5_SqueezeDefense_NoCrowd_12h",
+      "spec_constant": "MODE_B_V24_SQUEEZE_DEFENSE_FAM5 (exposed in MODE_B_V24_EXTENDED_FAMILIES & --include-fam5)",
+      "design": "44o/19e Price + Basis ONLY, hard_mask_crowd=True, hard_mask_micro=True, carry_mode='basis_only', min_price_share=0.55, FirmBand2.5, reb=12h, cap_mkt_mult_at_one=True, vol_cluster_cap_th=1.45, max_risk_share_cap=0.115, w_loo_dom=1.80, w_topday_conc=2.00.",
+      "invariants_proven": "Exact 0.00e+00 invariance to +-50x perturbations of ALL Crowd odd, Crowd even, Funding, and Micro channels; 0.00e+00 FP32 sign-odd/even; <1e-5 perm; Price gate >= 0.55 & Crowd gate == 0.00."
+    },
+    "mtf_4h_1h_defensive_combiner": {
+      "function": "mode_b_v24_defensive.py::blend_mtf_4h_1h_defensive",
+      "design": "Strictly causal EWMA realized-vol risk-budgeting + trailing-DD exponential tilt normalized to convex simplex (alpha_a + alpha_b <= 1.0, ZERO pro-cyclical leverage!) + optional v2.4 defensive overlay (`max_mult <= 1.0`, single-coin risk-share cap, Hard C0).",
+      "invariants_proven": "0.00e+00 future-poison causality, 0.00e+00 FP32 sign-odd, Hard C0, strict_convex_no_leverage=True."
+    },
+    "standalone_colab_runner": "colab_eval_v24_defensive.py (wired cleanly into colab_bench_spec.json for Opt-16: audits all 5 v2.4 families on pre-2024 train_2022 + landed v2 checkpoints raw vs v2.4 defensive on native 1h & UTC 4h-compounded Sharpe/HAC/exK4h/Top-10-Day/Ex-ETH/Eff-N + convex MTF 4h+1h blends).",
+    "synthetic_eth_crash_and_squeeze_proof": "test_v24_synthetic_eth_crash_and_short_squeeze_stress proves v2.4 defensive overlay + Heavy-Side risk-share cap cuts peak drawdown by >1.0pp and max single-coin risk share by >10pp on a synthetic -29% ETH blowup + 3x vol-burst short squeeze."
+  },
+  "verification": {
+    "py_compile_all_py": "PASS",
+    "test_mode_b_v24_fast": "9/9 PASSED in 3.01s (0 warnings)",
+    "forbidden_token_hits": 0
+  },
+  "next_sprint_cycle_3_plan": [
+    "Audit & harden edge cases across all v2.4 modules (missing/partial UTC 4h blocks, all-dead coin bars, single-alive coin bars, extreme -50% flash crash NaN/Inf immunity, and exact sign-oddness of train_1h_v2_gpu --v24-preset --include-fam5 smoke on tiny synthetic T=48, N=6).",
+    "Wire blend_mtf_4h_1h_defensive directly into train_1h_v2_gpu.py MTF assembly under --v24-preset so Colab L4 assembly outputs MTF_4hModeA_1hModeBV24_DefensiveConvex alongside Eq50_50.",
+    "Write clean Coordinator-ready HANDOFF_MODE_B_V24.md summarizing full architecture, invariants, Colab L4 commands, and promotion checklist."
+  ]
+}

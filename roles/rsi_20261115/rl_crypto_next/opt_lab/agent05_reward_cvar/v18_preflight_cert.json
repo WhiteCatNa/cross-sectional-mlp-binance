@@ -1,0 +1,46 @@
+{
+  "certified": true,
+  "device": "cpu",
+  "torch_version": "2.15.0",
+  "gates_passed": "11/11",
+  "gates": {
+    "allow_tf32_disabled": true,
+    "fp32_sign_even_zero_4h_1h": true,
+    "bellman_alignment_lt_1e6": true,
+    "strict_tail4_single_gt_1": true,
+    "static_coin_bias_calibrated_and_0homog": true,
+    "concave_carry_bubble_suppression": true,
+    "rebalance_cadence_invariance_lt_1p05": true,
+    "monotone_sortino_cures_neg_mu_bug": true,
+    "modeb_v2_brake_sign_odd_zero": true,
+    "crash95_and_zero_gross_finite": true,
+    "popart_value_preservation_and_scale_invariance": true
+  },
+  "measurements": {
+    "fp32_sign_even_err_4h": 0.0,
+    "fp32_sign_even_err_1h": 0.0,
+    "bellman_rel_err_4h": 1.14e-07,
+    "bellman_rel_err_1h": 9.9e-08,
+    "tail4_single_4h": 3.0038,
+    "static_bias_dyn_grad_ratio": 0.0,
+    "static_bias_stat70_grad_ratio": 0.1938,
+    "static_bias_euler_radial_dc": 1e-09,
+    "carry_bubble_grad_ratio": 0.0013,
+    "cadence_spread_reb4_to_18": 1.0179,
+    "sortino_neg_mu_smooth_vs_choppy_delta": 0.231,
+    "brake_v2_odd_err": 0.0,
+    "popart_output_pres_err": 8.34e-07,
+    "critic_scale_inv_rel_diff_4h_vs_1h": 9.5e-08
+  },
+  "module_sha256": {
+    "v17_reward_loss.py": "d328f32d75881b139fcd0eaff1e4c2716337d6d7b6d822dd7f7dfad997156f98",
+    "v17_shac_adapter.py": "c70a2f48a49a8ec8907333e47c9c306f999392b75f6f2af076beeddfd48dbc5b",
+    "v17_val_gating.py": "d19144e91e851d828f6c2b937aeaffd418d4dfee0072066e5301f0fc836511fc",
+    "v18_reward_experimental.py": "34f2c8e3129ab63f8a5666d7930998bf038d48a28a9e2c0412c3198598ff3664",
+    "v18_shac_adapter.py": "ae7336adf14700795d9d6d65713393b32c5d02c9c824fd4f85980a86a196aa64",
+    "v18_modeb_adapter.py": "2aade912ced7ffd0393e754a539935acd85f45a0c48535fe1981b7d1a3d749d1",
+    "v18_colab_eval_hooks.py": "843f89d0b3100f11473dc7d147661da43091a6fe0e08ae12570ce150660dca64",
+    "v18_reward_health_monitor.py": "3c6da475cd85eb97123e8a680f7f5f7929d21084b650693a0bee9bbbc2f119f9",
+    "v18_critic_calibrator.py": "ad6724b00032afcf4ae82dc05b04c69bfc007ab77c100f306ae07f7521c7f99f"
+  }
+}

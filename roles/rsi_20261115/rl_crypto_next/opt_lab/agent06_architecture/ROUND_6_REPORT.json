@@ -1,0 +1,148 @@
+{
+  "round": 6,
+  "agent": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "pytest_count": 41,
+  "round6_upgrades": [
+    "Multi-scale per-head temperatures tau_heads=[0.25, 0.40, 0.65, 1.00] + safe diagonal self-exclusion when n_alive >= 2",
+    "Explicit bit-exact 0.00e+00 sign-even portfolio-vs-market alignment channels w_prev * [mom6, mom18, mom42, idio42, f42, prem6, dw_prev] in EvenQuantileCritic10V17 (+336 params)"
+  ],
+  "multiseed_5s_real_2021_2023_ablation_r6": {
+    "V16_Baseline_d64": {
+      "actor_params": 41814,
+      "critic_params": 23178,
+      "total_params": 64992,
+      "elapsed_5seeds_sec": 4.53,
+      "traj_rew_end5": {
+        "mean": 0.3499,
+        "std": 0.2888
+      },
+      "traj_rew_gain": {
+        "mean": 0.5366,
+        "std": 0.4466
+      },
+      "critic_loss_end": {
+        "mean": 0.9809,
+        "std": 0.2776
+      },
+      "mean_reb_to": {
+        "mean": 0.1346,
+        "std": 0.0278
+      },
+      "hold_frac": null,
+      "attn_norm_H": null,
+      "mean_per_head_norm_H": null,
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Snap_PairInert_d48_R6": {
+      "actor_params": 22473,
+      "critic_params": 13178,
+      "total_params": 35651,
+      "elapsed_5seeds_sec": 7.97,
+      "traj_rew_end5": {
+        "mean": 0.0517,
+        "std": 0.3572
+      },
+      "traj_rew_gain": {
+        "mean": 0.4702,
+        "std": 0.3374
+      },
+      "critic_loss_end": {
+        "mean": 1.091,
+        "std": 0.302
+      },
+      "mean_reb_to": {
+        "mean": 0.1289,
+        "std": 0.0237
+      },
+      "hold_frac": {
+        "mean": 0.5104,
+        "std": 0.0698
+      },
+      "attn_norm_H": {
+        "mean": 0.7142,
+        "std": 0.0503
+      },
+      "mean_per_head_norm_H": [
+        0.3791,
+        0.678,
+        0.8642,
+        0.9355
+      ],
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Full_d48_L16_R6": {
+      "actor_params": 26865,
+      "critic_params": 13178,
+      "total_params": 40043,
+      "elapsed_5seeds_sec": 16.04,
+      "traj_rew_end5": {
+        "mean": 0.2354,
+        "std": 0.2966
+      },
+      "traj_rew_gain": {
+        "mean": 0.3925,
+        "std": 0.4462
+      },
+      "critic_loss_end": {
+        "mean": 0.8897,
+        "std": 0.2022
+      },
+      "mean_reb_to": {
+        "mean": 0.1318,
+        "std": 0.0191
+      },
+      "hold_frac": {
+        "mean": 0.5417,
+        "std": 0.0836
+      },
+      "attn_norm_H": {
+        "mean": 0.7071,
+        "std": 0.0288
+      },
+      "mean_per_head_norm_H": [
+        0.4428,
+        0.6819,
+        0.7776,
+        0.9261
+      ],
+      "post_exact_zero_count": "5/5"
+    },
+    "V17_Compact_d32_L16_R6": {
+      "actor_params": 15177,
+      "critic_params": 7026,
+      "total_params": 22203,
+      "elapsed_5seeds_sec": 13.26,
+      "traj_rew_end5": {
+        "mean": -0.0295,
+        "std": 0.314
+      },
+      "traj_rew_gain": {
+        "mean": 0.1482,
+        "std": 0.3626
+      },
+      "critic_loss_end": {
+        "mean": 1.0304,
+        "std": 0.3456
+      },
+      "mean_reb_to": {
+        "mean": 0.1381,
+        "std": 0.0103
+      },
+      "hold_frac": {
+        "mean": 0.4885,
+        "std": 0.051
+      },
+      "attn_norm_H": {
+        "mean": 0.7022,
+        "std": 0.0352
+      },
+      "mean_per_head_norm_H": [
+        0.3791,
+        0.7128,
+        0.7977,
+        0.9191
+      ],
+      "post_exact_zero_count": "5/5"
+    }
+  }
+}

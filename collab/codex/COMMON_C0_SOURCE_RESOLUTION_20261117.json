@@ -1,0 +1,29 @@
+{
+  "recorded_at_local_utc_label": "2026-11-17T11:48:30.736534+00:00",
+  "source_directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_source_resolution_20261117_02",
+  "status": "passed_offline_same_source_funding_repair",
+  "evidence_level": "engineering_verification_not_new_strategy_performance",
+  "verification_sha256": "7b9d78be5cf558069e6ad76b5bf8edf055fc4c6217a1402f9675b2e8e93ec6d5",
+  "delivery_sha256": "8e0a2f3bd672990df42704b43b8214fd27225bc314045d302fa76d6421abdb61",
+  "goal_receipt_sha256": "dbb8ee491f8a2b8e80d2de90a4c0a1b2d54be38bfad855c78156e2eb47d10929",
+  "tests_passed": 133,
+  "fixed_execution_cases": 6,
+  "fixed_execution_events": 794,
+  "independent_decimal_max_errors": {
+    "before_cash": "7.89855815739E-12",
+    "corrected_cash": "8.90035134207E-12",
+    "duplicate_cash": "8.90035134207E-12",
+    "funding_delta": "1.774887880E-17",
+    "peak": "4.39371331848E-12",
+    "units": "4.10815E-13"
+  },
+  "external_review": {
+    "record_sha256": "44ca399b51fd8ed64f0efb90216b4adf7c5ed2e0768f0cef728da7b718c676d8",
+    "conversation_id": "0ffee78c-1e80-46c1-9b75-1c803b9ac114",
+    "final_response_sha256": "bb400ae7d0d31e4b325b19622abf6da46a076df236a76147e8c166ba638ce53c"
+  },
+  "new_training": 0,
+  "new_inference": 0,
+  "live_orders": 0,
+  "prospective_strategy_days": 0
+}

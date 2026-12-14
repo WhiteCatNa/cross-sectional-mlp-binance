@@ -1,0 +1,39 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 15,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_v17_sha256": {
+    "v17_generalization.py": "d1d6491a47d2f5496b930b67d0f3edc29a1063998b2f24648da9ba6890aa8b06",
+    "v17_trainer_hook.py": "a36dc0b5256d48f28bd35eb108122b733fd83cdde0c9f54abe4e7bd4337816b0",
+    "v17_presets_blueprint.py": "61373c916a4467365a852e60aa9ae368a0de9fab9c4b6fbda44bd336d6603df2"
+  },
+  "deliverables_updated_or_created": [
+    "v18_domain_generalization.py",
+    "colab_bench_spec.json",
+    "HANDOFF_V18_OPT04.md",
+    "test_v18_and_r9_tiny.py",
+    "ROUND_15_SUMMARY.md"
+  ],
+  "new_capabilities": {
+    "CausalOODCoinExposureGuard": "Zero-retrain inference (`apply_np`) & differentiable (`apply_torch`) unseen-coin vol + blind-OI spike dampener with exact 0.00e+00 bit-identity on calm bars, exact 0.00e+00 FP32 sign-odd & coin-permutation equivariance, and dollar-neutral zero-centering."
+  },
+  "colab_bench_spec_ids": [
+    "OPT04_COLAB_B1_DG_VALGATE_V16_V17",
+    "OPT04_COLAB_B2_U45_TO_U15_TRANSFER_ALL6FOLDS",
+    "OPT04_COLAB_B3_BATCHED_RANK_GPU_SPEEDUP",
+    "OPT04_COLAB_B4_V18_LATENT_ALIGN_AND_MODEL_SOUP",
+    "OPT04_COLAB_B5_CAUSAL_OOD_EXPOSURE_GUARD"
+  ],
+  "verification": {
+    "py_compile_all_agent04_py": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 11,
+      "failed": 0,
+      "duration_sec": 5.15,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    }
+  }
+}

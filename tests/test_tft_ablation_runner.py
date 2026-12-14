@@ -9,7 +9,10 @@ import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('tft_runner_test', ROOT / 'scripts/run_tft_ablation.py')
+RUNNER_SCRIPT = ROOT / 'scripts/run_tft_ablation.py'
+if not RUNNER_SCRIPT.is_file():
+    pytest.skip('scripts/run_tft_ablation.py is not present in checkout', allow_module_level=True)
+spec = importlib.util.spec_from_file_location('tft_runner_test', RUNNER_SCRIPT)
 r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)
 

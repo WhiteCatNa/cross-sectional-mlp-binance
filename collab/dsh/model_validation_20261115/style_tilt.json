@@ -1,0 +1,27 @@
+{
+ "window": [
+  "2026-09-01",
+  "2026-11-13"
+ ],
+ "majors_mean_pct": -16.77,
+ "alts_mean_pct": -9.47,
+ "spread_majors_minus_alts_pct": -7.3,
+ "per_coin_pct": {
+  "AVAXUSDT": 10.85,
+  "FILUSDT": 3.47,
+  "LTCUSDT": -1.8,
+  "DOTUSDT": -6.09,
+  "TRXUSDT": -6.25,
+  "ATOMUSDT": -7.4,
+  "BNBUSDT": -8.66,
+  "ETCUSDT": -12.15,
+  "BCHUSDT": -12.27,
+  "BTCUSDT": -12.36,
+  "LINKUSDT": -14.85,
+  "ADAUSDT": -16.19,
+  "ETHUSDT": -21.76,
+  "DOGEUSDT": -23.5,
+  "SOLUSDT": -24.3,
+  "XRPUSDT": -27.46
+ }
+}

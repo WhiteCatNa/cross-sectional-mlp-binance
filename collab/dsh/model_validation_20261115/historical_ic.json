@@ -1,0 +1,19 @@
+{
+ "days": 967,
+ "mean_ic": 0.12210608257417023,
+ "median_ic": 0.13519091847265222,
+ "std_ic": 0.3146236585800149,
+ "t_stat": 12.068662946555666,
+ "share_positive": 0.6452947259565667,
+ "rolling68_mean_ic": {
+  "mean": 0.12188626850158273,
+  "std": 0.0791813922917981,
+  "p05": 0.014695553552793388,
+  "p50": 0.10762684212352555,
+  "p95": 0.26214716552071904
+ },
+ "forward_ic": 0.01285,
+ "forward_percentile_vs_daily": 0.3640124095139607,
+ "forward_percentile_vs_rolling68": 0.04666666666666667,
+ "note": "in-sample IC (model trained on these rows) is upward biased; comparison is descriptive only"
+}

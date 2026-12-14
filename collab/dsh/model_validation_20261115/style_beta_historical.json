@@ -1,0 +1,20 @@
+{
+ "note": "daily strategy returns vs majors-minus-alts spread, historical span",
+ "rows": {
+  "baseline_16w": {
+   "days": 973,
+   "corr": 0.269,
+   "beta": 0.051
+  },
+  "iter7": {
+   "days": 973,
+   "corr": 0.218,
+   "beta": 0.04
+  },
+  "iter8": {
+   "days": 973,
+   "corr": 0.211,
+   "beta": 0.04
+  }
+ }
+}

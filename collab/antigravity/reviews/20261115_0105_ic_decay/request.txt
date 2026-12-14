@@ -1,0 +1,9 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=400 characters.
+
+Follow-up to your suggested discriminant check (same score/label convention, 60-coin panel, 7-day price-minus-funding labels, daily cross-sectional Spearman):
+- Historical (walk-forward predictions, 2024-01..2026-08): daily rank IC mean 0.122 (t=12.1, overlapping labels), by year 0.106 / 0.153 / 0.100; last 62 in-design rows 0.037.
+- Forward 2026-09..11: mean IC 0.0129 (t=0.40, 68 days).
+- 68-day rolling mean IC distribution: p05 = 0.0147; forward sits at the 4.7th percentile.
+- All three configs (including the unselected frozen baseline) lost in the forward window; baseline was worst.
+
+Questions: (1) Does this support "signal decay" as opposed to "selection artifact"? (2) Given overlapping labels and architecture/hyperparameter selection on the same history, what exactly may we claim? (3) One sentence on what to report.

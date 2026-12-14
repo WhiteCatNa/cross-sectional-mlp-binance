@@ -1,0 +1,73 @@
+{
+  "agent": "Opt-07",
+  "round": "V18_Round_2",
+  "execution_env": "mac_synthetic_only_cloud_rule_v4",
+  "synthetic_bounds": {
+    "T_max": 96,
+    "N_max": 8,
+    "historical_bundles_loaded": false
+  },
+  "pytest_status": "9/9 PASS",
+  "elapsed_sec": 2.589,
+  "invariants": {
+    "multi_horizon_prefix_caus_err": 0.0,
+    "shield_prefix_caus_err": 0.0,
+    "multi_horizon_fp32_sign_odd_err": 0.0,
+    "shield_fp32_sign_odd_err": 0.0,
+    "exact_zc_standalone_vs_cached_diff": 0.0,
+    "exact_zc_max_abs_net": 1.862645149230957e-09,
+    "meta_l1_to_no_db": 0.00548,
+    "meta_l1_to_with_db_0p06": 0.004992,
+    "n_alloc_held_db": 3
+  },
+  "double_fakeout_dead_cat_stress": {
+    "raw_mdd_pct": -14.371,
+    "naive_2p5x_mdd_pct": -10.169,
+    "v18_r1_single_ema_mdd_pct": -6.054,
+    "v18_r2_dual_ema_3state_mdd_pct": -5.915,
+    "r1_fakeout_peak_mult": 0.3932,
+    "r2_fakeout_peak_mult": 0.35,
+    "r2_recovery_end_mult": 0.9237,
+    "r2_recovery_end_state": 0
+  },
+  "monte_carlo_20seed_zero_static_drift": {
+    "n_seeds": 20,
+    "T": 84,
+    "N": 6,
+    "homoskedastic": {
+      "mean_sr_delta": 0.0089,
+      "median_sr_delta": 0.0,
+      "max_abs_sr_delta": 0.2253,
+      "mean_mult": 0.9928,
+      "max_realized_mult": 1.0
+    },
+    "mild_vol_drift_jitter": {
+      "mean_v18_sr_delta": -0.1343,
+      "mean_v18_mult": 0.9717,
+      "mean_naive_2p5x_sr_delta": 0.1213
+    },
+    "calm_to_surprise_gap_crash": {
+      "mean_raw_mdd_pct": -4.689,
+      "mean_v18_mdd_pct": -3.836,
+      "mean_naive_2p5x_mdd_pct": -7.708
+    },
+    "crisis_vol_jump_crash": {
+      "mean_raw_mdd_pct": -4.639,
+      "mean_shield_mdd_pct": -2.223,
+      "mean_raw_exk4h": 14.12,
+      "mean_shield_exk4h": 11.69
+    }
+  },
+  "colab_handoff": {
+    "spec_path": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/colab_bench_spec.json",
+    "spec_version": "v18_round2_eb_dualema",
+    "owner_runner": "Opt-16",
+    "universes": [
+      "u16",
+      "u44"
+    ],
+    "n_candidates": 11,
+    "n_plateau_grid_points": 10,
+    "n_stress_audit_candidates": 4
+  }
+}

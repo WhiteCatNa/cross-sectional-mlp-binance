@@ -1,0 +1,31 @@
+{
+  "registered": "2026-12-13T12:35:02.619763+08:00",
+  "category": "描述性证据 · 云端软件回归与档案完整性",
+  "source": "aacb2f9 加列明的工作区文件",
+  "inputs": {
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/test_mode_a_v2.py": "8fb8b06d94278b07da83e762229d578ceaf345dff487043e87ff166270352764",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/test_v17_features.py": "39bc527fc70c425c3c8e70e412b8bd50fa1b5c7762404da61b57815522b79d2d",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent04_generalization/test_v17_generalization.py": "60d0536a748a579995df16422b6b0a92b0b5dd1a05806a2c047c18b551dfcec7",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent04_generalization/test_v17_r9_post_train_dg.py": "2577a8c145de5308005caae21a73d1c2e79dc8820798686a56dbdabe9c20237a",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/test_v17_reward_loss.py": "4b4f8b7abc84ed71b1a8ed0d9be47a8dbcdec8b1b8cba0ad7a0dcc51ebf69b75",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent06_architecture/test_v17_arch.py": "89b490e82426bad1eb35cfda09d57b6e35f48e057364c78da6eaf959c909dfbb",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent03_v17_features/test_v18_universal_actor.py": "d99bc0f16e8d204bc89e77d868626902f1d6acbcca025ee3dc4112c8b596c96e",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/test_prereg_meta_opt.py": "4aca5219f391e32f634bd20c3c634195cd0c18a77d97bbd6f80c6d22e98f4eb7",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent07_ensemble_risk/test_v18_anti_whipsaw_meta.py": "5b843e794b9af8c2a4858ba945238115520fa6fe19a6c17b65549407224c5a33",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent05_reward_cvar/test_r3_to_geometry_ab.py": "b177fa217f6f718a8c151eee22b40e57fc9e3fd7632cebda41abb1db803bec65",
+    "roles/rsi_20261115/rl_crypto_next/opt_lab/agent02_mode_a_v2/candidates/MANIFEST.json": "fa76d58e6a260441bea623012d439d1ed86e64d4cc90d836d1e94693c31c6c23"
+  },
+  "observed_before_registration": "上一轮 18 份测试中有 10 份异常。Opt02 的旧清单为 v2.3，前两个候选为 v2.4，另四个与清单相符。",
+  "scope": [
+    "仅复查这 10 份的测试收集和工程正确性。按原断言执行九份测试，零收集脚本作入口分类，不启动研发评估。",
+    "使用历史冻结输入，时间戳严格早于 2026-09-01 UTC。云端只使用列明的三套特征缓存、测试直接依赖的候选和历史权重文件，不读取任何后验数据、密钥或实盘目录。",
+    "先保留原失败，再在隔离副本中用第四轮原清单保存的三个配置、冻结输入、原导出顺序重建跨版的两份，必须逐字节命中原清单的 SHA-256 方可视为还原。禁止据测试结果调整模型、策略、阈值或清单。",
+    "失败时只允许工程性修复，保留出现故障的日志，在隔离副本按相同断言复查并明确限制。不改他人成果，不推送。"
+  ],
+  "excludes": [
+    "新训练、筛选及参数搜索",
+    "策略业绩判断",
+    "保留窗口、未授权网络输入和账户操作"
+  ],
+  "success": "保留项独立隔离。每份测试至少一项，逐项记录通过、失败、跳过和超时。零收集不计通过。两份还原数据必须通过既有清单散列和原始单测。"
+}

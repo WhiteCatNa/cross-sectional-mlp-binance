@@ -1,0 +1,56 @@
+{
+  "recorded_at_local_utc_label": "2026-11-17T00:20:35.740938+00:00",
+  "directory": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance-risk-fixes-20261114/roles/common_c0_generation_20261117_01",
+  "delivery_sha256": "546e9c0fc7b8f2dfcd70498c00c79dd51d33a08df0b61fa6d5f00b0ff461a423",
+  "verification": {
+    "status": "passed_engineering_only",
+    "verified_at_local_utc_label": "2026-11-17T00:19:26.018779+00:00",
+    "tests_passed": 25,
+    "source_pins_verified": 86,
+    "output_pins_verified": 515,
+    "compute_block_byte_identical_to_frozen_source": true,
+    "actual_snapshot_present_files": 240,
+    "snapshot_available_utc_interval": [
+      "2026-11-17T00:17:46.743794510+00:00",
+      "2026-11-17T00:17:47.665066068+00:00"
+    ],
+    "clock_interval_width_seconds": 0.921271558,
+    "historical_signals_preserved": 7,
+    "pre_model_calendar_rejections": [
+      {
+        "output_created": false,
+        "reason": "Outside fixed forward calendar",
+        "requested_day": "2026-11-17",
+        "status": "correctly_rejected_before_model_entry"
+      },
+      {
+        "output_created": false,
+        "reason": "Snapshot may be available before feature cutoff",
+        "requested_day": "2026-12-01",
+        "status": "correctly_rejected_before_model_entry"
+      }
+    ],
+    "trade_symbols": 16,
+    "latest_kline_open_range": [
+      "2026-11-14T08:00:00+00:00"
+    ],
+    "latest_funding_event_range": [
+      "2026-11-14T08:00:00.001000+00:00"
+    ],
+    "new_training": 0,
+    "new_neural_inference": 0,
+    "public_clock_requests": 4,
+    "market_data_requests": 0,
+    "formal_execution_enabled": false,
+    "prospective_strategy_days": 0,
+    "goal_achieved": false,
+    "limitations": [
+      "Generation timing tests use a synthetic compute callback, not actual future model execution.",
+      "Full frozen compute block is preserved and source checked; actual future inference remains unexecuted.",
+      "Clock intervals rely on registered remote time precision and drift assumptions; not authenticated UTC.",
+      "Current local market coverage is stale for the registered prospective window.",
+      "Observed planner/fill activation, funding reconciliation recovery and terminal lifecycle remain incomplete."
+    ]
+  },
+  "goal_achieved": false
+}

@@ -1,0 +1,31 @@
+{
+  "round": 17,
+  "version": "v18.9",
+  "results": [
+    {
+      "model": "V18_Grand4Stream_d16",
+      "ckpt_size_kb": 177.52,
+      "weights_only_safe": true,
+      "sha256_prefix": "95b85173d4c409d0",
+      "actor_roundtrip_err": 0.0,
+      "critic_roundtrip_err": 0.0
+    },
+    {
+      "model": "V18_Compact4Stream_d12",
+      "ckpt_size_kb": 131.02,
+      "weights_only_safe": true,
+      "sha256_prefix": "eebc1d9d90d18866",
+      "actor_roundtrip_err": 0.0,
+      "critic_roundtrip_err": 0.0
+    },
+    {
+      "model": "V18_1H_4Stream_d16",
+      "ckpt_size_kb": 161.83,
+      "weights_only_safe": true,
+      "sha256_prefix": "4087455aa259eb9c",
+      "actor_roundtrip_err": 0.0,
+      "critic_roundtrip_err": 0.0
+    }
+  ],
+  "elapsed_sec": 0.339
+}

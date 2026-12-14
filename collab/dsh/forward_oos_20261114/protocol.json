@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "plan_id": "forward_oos_20261114",
+  "registered_at_local": "2026-11-14T22:48:00+08:00",
+  "registered_before_results": true,
+  "purpose": "First forward (post-cutoff) evaluation of the already-frozen institutional champion configurations. Diagnostic only; no retuning, no retraining, no promotion decision.",
+  "framing": "The 2024-01-01..2026-09-01 span was repeatedly examined while Iter 1..8 were designed, so its 2.5 Sharpe numbers are a controlled historical comparison, not out-of-sample evidence. This plan evaluates the same frozen configurations on data that no prior study in this project has used: 2026-09-01 onward.",
+  "window": {
+    "start": "2026-09-01T00:00:00Z",
+    "end": "2026-11-14T00:00:00Z",
+    "decision_bars": "daily 00:00Z bars, inherited from the frozen engine",
+    "expected_decision_days": 74,
+    "statistical_power": "LOW: ~74 daily decisions imply an annualized-Sharpe standard error of order sqrt(365/74) ~ 2.2. This window can detect gross failure or a broken pipeline; it cannot confirm Sharpe 2.2-2.5."
+  },
+  "frozen_inputs": {
+    "checkpoints": "/Users/jiangzhiwei/Projects/cross-sectional-mlp-binance/local_runs/tft_ablation_20261108_02/jobs/tft_rank_cost_state/2026-07-01/seed_{0,1,2}/state_dict.pt",
+    "checkpoint_role": "The 2026-07-01 refit is the last frozen walk-forward model. Its designed prediction window ends 2026-09-01; rows after that are genuinely out-of-window forecasts of an unchanged model. No new training is permitted.",
+    "architecture": "TFT(24, d=16, n_nodes=60); 52781 parameters; CPU inference, one decision day per call",
+    "signal_paths": "7-day-ahead prediction paths per seed, ensemble = mean of per-seed z-scores",
+    "structural_sleeve": "structured_carry_momentum_scores(exec_market) from institutional_signals.py (unchanged)",
+    "market": "DynamicMarket(trading_symbols, extras=True, extras_lag_days=2) over data_live (history copied from the frozen data/ directory, then extended by update_data.py); data/ itself must not be modified"
+  },
+  "configs": {
+    "baseline_16w": {
+      "neural_weights": {"tft": 1.0},
+      "factor_key": null,
+      "neural_fraction": 1.0,
+      "cov_halflife": null,
+      "cov_shrink": 0.0,
+      "vol_halflife": null,
+      "band": 0.005,
+      "score_ema_alphas": null,
+      "horizon_gamma": 1.0
+    },
+    "iter7_vhl15": {
+      "neural_weights": {"tft": 1.0},
+      "factor_key": "struct",
+      "neural_fraction": 0.60,
+      "cov_halflife": 25,
+      "cov_shrink": 0.25,
+      "vol_halflife": 15,
+      "band": 0.007,
+      "score_ema_alphas": {"tft": 0.42},
+      "horizon_gamma": 0.80
+    },
+    "iter8_multiscale": {
+      "neural_weights": {"tft": 2.0, "tft_slow": 1.0},
+      "factor_key": "struct",
+      "neural_fraction": 0.60,
+      "cov_halflife": 25,
+      "cov_shrink": 0.25,
+      "vol_halflife": null,
+      "band": 0.007,
+      "score_ema_alphas": {"tft": 0.45, "tft_slow": 0.25},
+      "horizon_gamma": 0.80
+    }
+  },
+  "config_admissibility_note": {
+    "iter7_vhl15": "vol_halflife=15 was motivated by pre-2024 IC evidence (vol_7 t=-6.77); treated as a candidate frozen before this forward window starts.",
+    "iter8_multiscale": "alpha_fast=0.45 / alpha_slow=0.25 / 2:1 were chosen while looking at 2024-2026 results; its historical 2.547 is therefore selection-contaminated. It is forward-tested only to measure how much of that number survives on unseen data, never promoted on this basis.",
+    "baseline_16w": "Unchanged reference configuration (frozen width16 signal, sample covariance, band 0.5%)."
+  },
+  "metrics": {
+    "primary": "annualized Sharpe of daily portfolio returns (canonical equity_stats / Backtester.calculate_metrics convention, same as all prior ledgers)",
+    "secondary": ["total return", "annualized return", "annualized volatility", "max drawdown", "turnover multiple", "mean_gross", "max_abs_net", "max coin weight", "ex-ante vol"],
+    "costs": [1, 2],
+    "no_significance_claim": "Point estimates only; no confidence interval is claimed to be informative at this sample size."
+  },
+  "acceptance": {
+    "parity": "Before any forward metric is produced, the extended pipeline must reproduce the frozen 2026-07-01..2026-09-01 scores to within 1e-6 (max abs) on the overlapping prediction rows, and must reproduce the frozen feature cache on the overlap exactly.",
+    "data_integrity": "data/ unchanged (verify hashes of a sample of files before/after); data_live/ built by update_data.py; no network calls during replay/inference.",
+    "no_retraining": "Only state_dict.pt inference; assert 52781 parameters and CPU device.",
+    "no_tuning": "No parameter, weight, band, alpha, or universe change is permitted in response to any intermediate result. All three configs are reported as frozen."
+  },
+  "outputs": {
+    "ledgers": "roles/forward_oos_20261114/ledgers/<config>__<cost>/ with equity.csv.gz, decisions.csv.gz, metrics.json, audit.json",
+    "summary": "roles/forward_oos_20261114/summary.csv and summary.json",
+    "provenance": "roles/forward_oos_20261114/manifest.json with source hashes (checkpoints, protocol, engine files, data_live fingerprint) and inference receipts",
+    "report": "roles/forward_oos_20261114/REPORT.md"
+  },
+  "safety": {
+    "no_live_orders": true,
+    "no_change_to_frozen_scheme": true,
+    "no_new_training_jobs": true,
+    "does_not_touch": ["data/", "roles/tft_width32_20261114/ (PID 5881 training)", "roles/sharpe22_collaboration_20261114/", "roles/strategy_optimization_20261114/"]
+  }
+}

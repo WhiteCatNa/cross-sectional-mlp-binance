@@ -1,0 +1,32 @@
+{
+ "note": "historical 2024-01..2026-09 daily decomposition",
+ "rows": {
+  "baseline": {
+   "days": 973,
+   "beta": 0.051,
+   "r2": 0.072,
+   "style_cum_pct": 80.83,
+   "strat_cum_pct": 25.9,
+   "style_contribution_pct": 4.08,
+   "share_of_return": 0.158
+  },
+  "iter7": {
+   "days": 973,
+   "beta": 0.04,
+   "r2": 0.047,
+   "style_cum_pct": 80.83,
+   "strat_cum_pct": 42.34,
+   "style_contribution_pct": 3.27,
+   "share_of_return": 0.077
+  },
+  "iter8": {
+   "days": 973,
+   "beta": 0.04,
+   "r2": 0.045,
+   "style_cum_pct": 80.83,
+   "strat_cum_pct": 44.13,
+   "style_contribution_pct": 3.26,
+   "share_of_return": 0.074
+  }
+ }
+}

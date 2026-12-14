@@ -1,0 +1,573 @@
+{
+  "round": 1,
+  "agent": "Opt-06: Equivariant Neural Policy Architecture Optimizer",
+  "v17_config": {
+    "odd_dim": 54,
+    "even_dim": 37,
+    "d_model": 48,
+    "d_critic": 48,
+    "d_temp": 16,
+    "temp_max_len": 24,
+    "temp_scale": 0.35,
+    "use_temporal": true,
+    "n_heads": 4,
+    "d_qk": 6,
+    "attn_scale": 0.45,
+    "tau_gate": 0.5,
+    "stream_target_rms": 0.35,
+    "odd_skip_scale": 0.25,
+    "price_mode": "full",
+    "carry_mode": "full",
+    "hard_mask_price": false,
+    "hard_mask_carry": false,
+    "hard_mask_crowd": false,
+    "use_inertial_head": true,
+    "inertia_g_min": 0.05,
+    "inertia_g_max": 0.95,
+    "deadzone_min": 0.015,
+    "deadzone_max": 0.35,
+    "raw_score_scale": 1.25,
+    "port_w_prev_idx": 40
+  },
+  "param_comparison": {
+    "v16_actor": 41814,
+    "v17_actor": 26861,
+    "actor_param_reduction_pct": 35.76,
+    "v16_critic": 23178,
+    "v17_critic": 12842,
+    "critic_param_reduction_pct": 44.59,
+    "v16_total": 64992,
+    "v17_total": 39703,
+    "total_param_reduction_pct": 38.91,
+    "v17_actor_breakdown": {
+      "enc_price": 1200,
+      "enc_carry": 624,
+      "enc_crowd": 144,
+      "even_enc": 4368,
+      "coll_glob_proj": 72,
+      "coll_coin_proj": 288,
+      "temporal_enc": 4392,
+      "even_ctx_ln": 96,
+      "reg_ln": 126,
+      "film_global": 1899,
+      "film_coin": 144,
+      "carry_brake": 49,
+      "pair_attn": 7336,
+      "film_mid": 2352,
+      "odd_mid": 2304,
+      "mu_head": 48,
+      "mu_skip": 48,
+      "gain_head": 49,
+      "inertial_head": 1322,
+      "_total": 26861
+    },
+    "v17_critic_breakdown": {
+      "enc_odd": 1296,
+      "enc_even": 4224,
+      "coin_mlp": 2352,
+      "head": 4970,
+      "_total": 12842
+    }
+  },
+  "invariance_verification_N8_16_60": {
+    "mu_sign_odd_snap_max_err": 0.0,
+    "mu_sign_odd_seq_max_err": 0.0,
+    "q10_sign_even_max_err": 0.0,
+    "cvar_sign_even_max_err": 0.0,
+    "perm_snap_max_err": 1.1920928955078125e-07,
+    "perm_seq_max_err": 2.384185791015625e-07,
+    "dead_coin_leak_actor_max_err": 0.0,
+    "dead_coin_leak_critic_max_err": 0.0,
+    "causal_prefix_max_err": 0.0,
+    "exact_fp32_zero": true
+  },
+  "v17_pair_attn_and_inertial_diagnostics": {
+    "N8": {
+      "pair_attn_norm_H": 0.8445,
+      "pair_attn_eff_peers": 5.17,
+      "pair_attn_xs_variance_ratio": 0.9791,
+      "inertial_hold_frac": 0.0893,
+      "inertial_to_reduction": 0.3572,
+      "mu_rms": 0.4741
+    },
+    "N16": {
+      "pair_attn_norm_H": 0.8363,
+      "pair_attn_eff_peers": 9.63,
+      "pair_attn_xs_variance_ratio": 0.9906,
+      "inertial_hold_frac": 0.0938,
+      "inertial_to_reduction": 0.4779,
+      "mu_rms": 0.5279
+    },
+    "N60": {
+      "pair_attn_norm_H": 0.8317,
+      "pair_attn_eff_peers": 29.7,
+      "pair_attn_xs_variance_ratio": 0.9977,
+      "inertial_hold_frac": 0.0895,
+      "inertial_to_reduction": 0.4938,
+      "mu_rms": 0.504
+    }
+  },
+  "real_2021_2023_u16_shac_gradient_audit": {
+    "v16_init": {
+      "warmup_steps": 0,
+      "actor_loss": -0.24282,
+      "actor_g2p_max_min_ratio": 4070.81,
+      "critic_g2p_max_min_ratio": 214.92,
+      "critic_enc_odd_g2p": 1.2e-05,
+      "critic_enc_even_g2p": 0.000171,
+      "actor_submodule_grads": {
+        "enc_price": {
+          "grad_l2": 5.695369,
+          "grad_to_param": 1.423842
+        },
+        "enc_carry": {
+          "grad_l2": 2.372991,
+          "grad_to_param": 0.822686
+        },
+        "enc_crowd": {
+          "grad_l2": 2.261426,
+          "grad_to_param": 1.632044
+        },
+        "even_enc": {
+          "grad_l2": 3.952396,
+          "grad_to_param": 0.284765
+        },
+        "coll_glob_proj": {
+          "grad_l2": 7.173869,
+          "grad_to_param": 1.694667
+        },
+        "coll_coin_proj": {
+          "grad_l2": 5.567937,
+          "grad_to_param": 1.315301
+        },
+        "reg_ln": {
+          "grad_l2": 0.197526,
+          "grad_to_param": 0.024886
+        },
+        "film_global": {
+          "grad_l2": 2.242078,
+          "grad_to_param": 0.462702
+        },
+        "film_coin": {
+          "grad_l2": 2.010903,
+          "grad_to_param": 1.451244
+        },
+        "carry_brake": {
+          "grad_l2": 0.727752,
+          "grad_to_param": 0.15544
+        },
+        "film_mid": {
+          "grad_l2": 1.566558,
+          "grad_to_param": 0.244775
+        },
+        "router": {
+          "grad_l2": 0.626462,
+          "grad_to_param": 0.054535
+        },
+        "odd_mid": {
+          "grad_l2": 6.263384,
+          "grad_to_param": 0.978654
+        },
+        "mu_head": {
+          "grad_l2": 12.17456,
+          "grad_to_param": 27.054581
+        },
+        "mu_skip": {
+          "grad_l2": 3.626643,
+          "grad_to_param": 16.484742
+        },
+        "inert_odd": {
+          "grad_l2": 0.161417,
+          "grad_to_param": 2.282786
+        },
+        "inert_gate": {
+          "grad_l2": 0.021922,
+          "grad_to_param": 0.006646
+        },
+        "gain_head": {
+          "grad_l2": 0.103669,
+          "grad_to_param": 0.022558
+        }
+      },
+      "critic_submodule_grads": {
+        "enc_even": {
+          "grad_l2": 0.001605,
+          "grad_to_param": 0.000171
+        },
+        "enc_odd": {
+          "grad_l2": 7.3e-05,
+          "grad_to_param": 1.2e-05
+        },
+        "coin_mlp": {
+          "grad_l2": 0.002222,
+          "grad_to_param": 0.000347
+        },
+        "head": {
+          "grad_l2": 0.01655,
+          "grad_to_param": 0.002579
+        }
+      }
+    },
+    "v16_after_5steps": {
+      "warmup_steps": 5,
+      "actor_loss": 0.14119,
+      "actor_g2p_max_min_ratio": 3492.83,
+      "critic_g2p_max_min_ratio": 155.19,
+      "critic_enc_odd_g2p": 2.1e-05,
+      "critic_enc_even_g2p": 0.000389,
+      "actor_submodule_grads": {
+        "enc_price": {
+          "grad_l2": 1.847299,
+          "grad_to_param": 0.461619
+        },
+        "enc_carry": {
+          "grad_l2": 2.099917,
+          "grad_to_param": 0.728055
+        },
+        "enc_crowd": {
+          "grad_l2": 1.081102,
+          "grad_to_param": 0.780198
+        },
+        "even_enc": {
+          "grad_l2": 2.27089,
+          "grad_to_param": 0.163627
+        },
+        "coll_glob_proj": {
+          "grad_l2": 2.442001,
+          "grad_to_param": 0.577043
+        },
+        "coll_coin_proj": {
+          "grad_l2": 2.712147,
+          "grad_to_param": 0.640522
+        },
+        "reg_ln": {
+          "grad_l2": 0.16051,
+          "grad_to_param": 0.020225
+        },
+        "film_global": {
+          "grad_l2": 1.568993,
+          "grad_to_param": 0.323872
+        },
+        "film_coin": {
+          "grad_l2": 1.377079,
+          "grad_to_param": 0.99359
+        },
+        "carry_brake": {
+          "grad_l2": 0.535996,
+          "grad_to_param": 0.114497
+        },
+        "film_mid": {
+          "grad_l2": 0.918692,
+          "grad_to_param": 0.143569
+        },
+        "router": {
+          "grad_l2": 0.375886,
+          "grad_to_param": 0.032728
+        },
+        "odd_mid": {
+          "grad_l2": 2.893055,
+          "grad_to_param": 0.452004
+        },
+        "mu_head": {
+          "grad_l2": 5.012836,
+          "grad_to_param": 11.145617
+        },
+        "mu_skip": {
+          "grad_l2": 1.602451,
+          "grad_to_param": 7.317194
+        },
+        "inert_odd": {
+          "grad_l2": 0.040753,
+          "grad_to_param": 0.596299
+        },
+        "inert_gate": {
+          "grad_l2": 0.010533,
+          "grad_to_param": 0.003191
+        },
+        "gain_head": {
+          "grad_l2": 0.1694,
+          "grad_to_param": 0.036836
+        }
+      },
+      "critic_submodule_grads": {
+        "enc_even": {
+          "grad_l2": 0.003646,
+          "grad_to_param": 0.000389
+        },
+        "enc_odd": {
+          "grad_l2": 0.000122,
+          "grad_to_param": 2.1e-05
+        },
+        "coin_mlp": {
+          "grad_l2": 0.004745,
+          "grad_to_param": 0.000741
+        },
+        "head": {
+          "grad_l2": 0.020937,
+          "grad_to_param": 0.003259
+        }
+      }
+    },
+    "v17_init": {
+      "warmup_steps": 0,
+      "actor_loss": 0.31325,
+      "actor_g2p_max_min_ratio": 985.86,
+      "critic_g2p_max_min_ratio": 25.82,
+      "critic_enc_odd_g2p": 0.001055,
+      "critic_enc_even_g2p": 0.00271,
+      "actor_submodule_grads": {
+        "enc_price": {
+          "grad_l2": 3.011101,
+          "grad_to_param": 0.752775
+        },
+        "enc_carry": {
+          "grad_l2": 2.992012,
+          "grad_to_param": 1.037293
+        },
+        "enc_crowd": {
+          "grad_l2": 0.139935,
+          "grad_to_param": 0.100989
+        },
+        "even_enc": {
+          "grad_l2": 5.572704,
+          "grad_to_param": 0.454404
+        },
+        "coll_glob_proj": {
+          "grad_l2": 4.153155,
+          "grad_to_param": 1.113162
+        },
+        "coll_coin_proj": {
+          "grad_l2": 13.805586,
+          "grad_to_param": 1.953968
+        },
+        "temporal_enc": {
+          "grad_l2": 4.418161,
+          "grad_to_param": 0.226694
+        },
+        "even_ctx_ln": {
+          "grad_l2": 0.616332,
+          "grad_to_param": 0.08896
+        },
+        "reg_ln": {
+          "grad_l2": 0.407824,
+          "grad_to_param": 0.051381
+        },
+        "film_global": {
+          "grad_l2": 3.307604,
+          "grad_to_param": 0.771929
+        },
+        "film_coin": {
+          "grad_l2": 3.277081,
+          "grad_to_param": 2.365029
+        },
+        "carry_brake": {
+          "grad_l2": 0.342043,
+          "grad_to_param": 0.267091
+        },
+        "pair_attn": {
+          "grad_l2": 2.042397,
+          "grad_to_param": 0.187038
+        },
+        "film_mid": {
+          "grad_l2": 2.175763,
+          "grad_to_param": 0.392555
+        },
+        "odd_mid": {
+          "grad_l2": 4.882122,
+          "grad_to_param": 0.880842
+        },
+        "mu_head": {
+          "grad_l2": 8.036267,
+          "grad_to_param": 16.072536
+        },
+        "mu_skip": {
+          "grad_l2": 2.431254,
+          "grad_to_param": 9.725015
+        },
+        "gain_head": {
+          "grad_l2": 0.424447,
+          "grad_to_param": 0.696668
+        },
+        "inertial_head": {
+          "grad_l2": 0.066504,
+          "grad_to_param": 0.016303
+        }
+      },
+      "critic_submodule_grads": {
+        "enc_odd": {
+          "grad_l2": 0.004134,
+          "grad_to_param": 0.001055
+        },
+        "enc_even": {
+          "grad_l2": 0.024048,
+          "grad_to_param": 0.00271
+        },
+        "coin_mlp": {
+          "grad_l2": 0.009371,
+          "grad_to_param": 0.001691
+        },
+        "head": {
+          "grad_l2": 0.123946,
+          "grad_to_param": 0.027239
+        }
+      }
+    },
+    "v17_after_5steps": {
+      "warmup_steps": 5,
+      "actor_loss": 0.15259,
+      "actor_g2p_max_min_ratio": 507.06,
+      "critic_g2p_max_min_ratio": 11.0,
+      "critic_enc_odd_g2p": 0.000666,
+      "critic_enc_even_g2p": 0.001415,
+      "actor_submodule_grads": {
+        "enc_price": {
+          "grad_l2": 2.891944,
+          "grad_to_param": 0.723197
+        },
+        "enc_carry": {
+          "grad_l2": 1.491134,
+          "grad_to_param": 0.516863
+        },
+        "enc_crowd": {
+          "grad_l2": 0.253821,
+          "grad_to_param": 0.183311
+        },
+        "even_enc": {
+          "grad_l2": 4.187265,
+          "grad_to_param": 0.341416
+        },
+        "coll_glob_proj": {
+          "grad_l2": 1.583555,
+          "grad_to_param": 0.424265
+        },
+        "coll_coin_proj": {
+          "grad_l2": 7.098519,
+          "grad_to_param": 1.004588
+        },
+        "temporal_enc": {
+          "grad_l2": 3.713075,
+          "grad_to_param": 0.190507
+        },
+        "even_ctx_ln": {
+          "grad_l2": 0.421796,
+          "grad_to_param": 0.060883
+        },
+        "reg_ln": {
+          "grad_l2": 0.193154,
+          "grad_to_param": 0.024323
+        },
+        "film_global": {
+          "grad_l2": 1.848099,
+          "grad_to_param": 0.431095
+        },
+        "film_coin": {
+          "grad_l2": 2.278385,
+          "grad_to_param": 1.643533
+        },
+        "carry_brake": {
+          "grad_l2": 0.254144,
+          "grad_to_param": 0.198667
+        },
+        "pair_attn": {
+          "grad_l2": 1.80288,
+          "grad_to_param": 0.165054
+        },
+        "film_mid": {
+          "grad_l2": 1.488179,
+          "grad_to_param": 0.268483
+        },
+        "odd_mid": {
+          "grad_l2": 4.13482,
+          "grad_to_param": 0.745801
+        },
+        "mu_head": {
+          "grad_l2": 6.164436,
+          "grad_to_param": 12.333224
+        },
+        "mu_skip": {
+          "grad_l2": 2.083145,
+          "grad_to_param": 8.397901
+        },
+        "gain_head": {
+          "grad_l2": 0.353848,
+          "grad_to_param": 0.578846
+        },
+        "inertial_head": {
+          "grad_l2": 0.143582,
+          "grad_to_param": 0.035197
+        }
+      },
+      "critic_submodule_grads": {
+        "enc_odd": {
+          "grad_l2": 0.002615,
+          "grad_to_param": 0.000666
+        },
+        "enc_even": {
+          "grad_l2": 0.012546,
+          "grad_to_param": 0.001415
+        },
+        "coin_mlp": {
+          "grad_l2": 0.003752,
+          "grad_to_param": 0.000677
+        },
+        "head": {
+          "grad_l2": 0.033284,
+          "grad_to_param": 0.007323
+        }
+      }
+    }
+  },
+  "cpu_speed_flops_memory_benchmarks": [
+    {
+      "B": 16,
+      "N": 8,
+      "L": 16,
+      "v16_actor_fwd_ms": 1.083,
+      "v16_actor_fwdbwd_ms": 2.753,
+      "v16_critic_fwdbwd_ms": 0.419,
+      "v17_snap_actor_fwd_ms": 1.233,
+      "v17_snap_actor_fwdbwd_ms": 3.084,
+      "v17_seq_actor_fwd_ms": 2.801,
+      "v17_seq_actor_fwdbwd_ms": 9.13,
+      "v17_critic_fwdbwd_ms": 0.49,
+      "v16_est_mflops_fwd": 12.851,
+      "v17_snap_est_mflops_fwd": 7.225,
+      "v17_seq_est_mflops_fwd": 18.087,
+      "v17_pair_attn_peak_mb": 0.062
+    },
+    {
+      "B": 16,
+      "N": 16,
+      "L": 16,
+      "v16_actor_fwd_ms": 1.459,
+      "v16_actor_fwdbwd_ms": 3.382,
+      "v16_critic_fwdbwd_ms": 0.525,
+      "v17_snap_actor_fwd_ms": 1.661,
+      "v17_snap_actor_fwdbwd_ms": 3.939,
+      "v17_seq_actor_fwd_ms": 3.808,
+      "v17_seq_actor_fwdbwd_ms": 15.902,
+      "v17_critic_fwdbwd_ms": 0.52,
+      "v16_est_mflops_fwd": 25.702,
+      "v17_snap_est_mflops_fwd": 14.941,
+      "v17_seq_est_mflops_fwd": 36.666,
+      "v17_pair_attn_peak_mb": 0.25
+    },
+    {
+      "B": 16,
+      "N": 60,
+      "L": 16,
+      "v16_actor_fwd_ms": 3.314,
+      "v16_actor_fwdbwd_ms": 7.502,
+      "v16_critic_fwdbwd_ms": 1.593,
+      "v17_snap_actor_fwd_ms": 6.599,
+      "v17_snap_actor_fwdbwd_ms": 12.441,
+      "v17_seq_actor_fwd_ms": 10.909,
+      "v17_seq_actor_fwdbwd_ms": 33.739,
+      "v17_critic_fwdbwd_ms": 1.478,
+      "v16_est_mflops_fwd": 96.384,
+      "v17_snap_est_mflops_fwd": 66.165,
+      "v17_seq_est_mflops_fwd": 147.635,
+      "v17_pair_attn_peak_mb": 3.516
+    }
+  ]
+}

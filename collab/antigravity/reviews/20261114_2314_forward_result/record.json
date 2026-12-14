@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-11-14T23:14:59.107134+08:00",
+  "agent": "antigravity (agy CLI, plan mode, read-only)",
+  "conversation_id": "399cf6f0-0685-473c-b216-782c6a412e40",
+  "status": "SUCCESS",
+  "duration_seconds": 21.398305,
+  "request_sha256": "3dc0c75ca52e668629fe3ca0232a05826dcea4602be4a576ee1306fcdfbc2677",
+  "response_sha256": "588d070620984f8a50b5025c1f5aa9f70dc286312e7e2036fba7f57cef4a1595",
+  "scope": "supplied-evidence review only; no tools",
+  "review": "20261114_2314_forward_result",
+  "source_dir": "roles/forward_oos_20261114",
+  "files": {
+    "request.txt": "3dc0c75ca52e668629fe3ca0232a05826dcea4602be4a576ee1306fcdfbc2677",
+    "response.raw.json": "2f516f67033bcc6e9959404fbbc87334a0ae97cbdef192a52f9b2d8242938fe4",
+    "response.md": "588d070620984f8a50b5025c1f5aa9f70dc286312e7e2036fba7f57cef4a1595"
+  }
+}

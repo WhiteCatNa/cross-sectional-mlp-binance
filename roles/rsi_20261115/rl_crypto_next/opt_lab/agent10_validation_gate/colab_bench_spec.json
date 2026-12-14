@@ -1,0 +1,98 @@
+{
+  "spec_version": "opt10_colab_bench_spec_v2.3",
+  "owner": "agent10_validation_gate",
+  "agent": "agent10_validation_gate",
+  "author": "安徽铁建工程有限公司 蒋志伟",
+  "target_round": 7,
+  "gate_version": "opt10_promotion_gate_v2.3",
+  "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent10_validation_gate.promotion_gate",
+  "execution_target": "google_colab_cpu",
+  "requires_gpu": false,
+  "cloud_rule_v4_compliant": true,
+  "mac_execution_prohibited": true,
+  "recommended_colab_runtime": {
+    "accelerator": "none",
+    "machine_tier": "cpu_highmem",
+    "estimated_wall_sec": 180,
+    "peak_ram_gb": 6.0,
+    "python_version": "3.11",
+    "required_packages": ["numpy", "pandas", "scipy", "pytest"]
+  },
+  "data_firewall": {
+    "allowed_dataset_scope": "frozen_le_2026_09_01_only",
+    "max_allowed_date": "2026-09-01",
+    "allowed_bundles": [
+      "checkpoints/rl_crypto_next/bundles/u16_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/bundles/u60_binance_4h_bundle.npz",
+      "checkpoints/rl_crypto_next/hourly_1h/u16_binance_1h_bundle.npz"
+    ],
+    "allowed_checkpoints": [
+      "checkpoints/rl_crypto_next/v7..v16/*_oos.npz",
+      "checkpoints/rl_crypto_next/hourly_1h/*_oos.npz",
+      "checkpoints/rl_crypto_next/hourly_1h_v2/*_oos.npz",
+      "roles/rsi_20261115/rl_crypto_next/opt_lab/agent*/**/*.npz"
+    ],
+    "exclude_dirs": ["agent10_validation_gate"]
+  },
+  "anti_overfitting_v2_upgrades": [
+    "fix_r6_wrapper_bugs_window_kwarg_and_twap_vol_ref",
+    "within_cohort_cscv_pbo_and_median_dilution_audit",
+    "true_cumulative_trial_ledger_tier_a_b_c_recursive_nested_grids",
+    "mandatory_utc_4h_compounded_sharpe_gate_and_vr_inflation_guard",
+    "phipson_smyth_clopper_pearson_and_separated_paired_bootstrap_vs_null_permutation",
+    "static_coin_bias_vs_dynamic_timing_attribution_gate",
+    "disjoint_u44_cross_universe_transfer_gate",
+    "live_bit_for_bit_certification_opt07_r1_to_r5_opt08_r2_to_r7_opt09_r6_r13_opt02_r2_r3",
+    "hierarchical_corr_cluster_and_spectral_entropy_n_eff_diagnostics",
+    "colab_isolated_tar_fallback_without_evolution_summary_or_raw_quote_vol",
+    "universal_20agent_statistical_hygiene_auditor_soft_dsr_zero_p_unadjusted_1h_vr"
+  ],
+  "benchmarks": [
+    {
+      "id": "opt10_v22_lite_smoke",
+      "description": "Fast synthetic unit tests verifying all v2.2 anti-overfitting primitives, Colab isolated-tar fallbacks, and Opt-16 spec firewall compatibility",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent10_validation_gate.promotion_gate",
+      "entrypoint": "compute_effective_trials_diagnostics",
+      "requires_gpu": false,
+      "command": "PYTHONPATH=. python3 -m pytest -v roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/test_promotion_gate_v2_lite.py",
+      "expected_duration_sec": 3
+    },
+    {
+      "id": "opt10_v22_full_regression_tests",
+      "description": "Full frozen-bundle regression tests (Colab CPU only, never locally on Mac)",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent10_validation_gate.promotion_gate",
+      "entrypoint": "evaluate_disjoint_universe_transfer",
+      "requires_gpu": false,
+      "command": "PYTHONPATH=. python3 -m pytest -v roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/test_promotion_gate.py",
+      "expected_duration_sec": 25
+    },
+    {
+      "id": "opt10_round7_full_gatekeeper",
+      "description": "Execute full Opt-10 Round 7 (v2.2) across V7-V16 (118) + Mode B v1/v2 (16) + all opt_lab sibling candidates with Colab isolated-tar fallback, exact S=16 CSCV (within-cohort + full-pool + median dilution), B=5000 calibrated Hansen SPA & Romano-Wolf StepM, hierarchical correlation-cluster N_eff, live bit-for-bit callable verification, Tier A/B/C trial ledger, UTC 4h-compounded Gate 4, static-vs-dynamic attribution, and paired calibrated benchmark comparisons.",
+      "module": "roles.rsi_20261115.rl_crypto_next.opt_lab.agent10_validation_gate.promotion_gate",
+      "entrypoint": "run_gatekeeper_round",
+      "requires_gpu": false,
+      "command": "PYTHONPATH=. python3 -m roles.rsi_20261115.rl_crypto_next.opt_lab.agent10_validation_gate.promotion_gate --round 7 --boot-reps 2000 --spa-reps 5000 --seed 42",
+      "expected_duration_sec": 180,
+      "expected_outputs": [
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/ROUND_7_REPORT.json",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/ROUND_7_REPORT.json.sha256",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/LEADERBOARD_ROUND_7.json",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/LEADERBOARD_ROUND_7.json.sha256",
+        "roles/rsi_20261115/rl_crypto_next/opt_lab/agent10_validation_gate/ROUND_7_SUMMARY.md"
+      ],
+      "acceptance_assertions": [
+        "report['gate_version'] == 'opt10_promotion_gate_v2.3'",
+        "'within_cohort_opt_lab_4h' in report['cscv_pbo']",
+        "'within_cohort_opt_lab_1h' in report['cscv_pbo']",
+        "'within_cohort_strict_pass_4hclock' in report['cscv_pbo']",
+        "'median_dilution_audit' in report",
+        "'trial_tiers' in report['trial_ledger']",
+        "'n_eff_corr_clusters_085' in report['trial_ledger']['correlation_structure']",
+        "report['hansen_spa']['all_live_plus_candidates']['1x']['p_spa_consistent'] >= 1.0 / 5001.0",
+        "all(e['sr_1x_4h_equiv'] is not None for e in report['leaderboard_summary']['top10_pass'])",
+        "len(report['paired_benchmark_comparisons']) > 0"
+      ]
+    }
+  ]
+}

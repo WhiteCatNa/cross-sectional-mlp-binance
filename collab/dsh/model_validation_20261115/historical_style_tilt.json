@@ -1,0 +1,65 @@
+{
+ "note": "historical 2024-01-01..2026-09-01, mean target weights",
+ "rows": {
+  "baseline_16w": {
+   "days": 974,
+   "major_net_weight": 0.1218,
+   "alt_net_weight": -0.0402,
+   "major_share_of_gross": 0.456,
+   "top_long": [
+    [
+     "TRXUSDT",
+     0.04
+    ],
+    [
+     "BNBUSDT",
+     0.044
+    ],
+    [
+     "BTCUSDT",
+     0.053
+    ]
+   ]
+  },
+  "iter7_vhl15": {
+   "days": 974,
+   "major_net_weight": 0.1164,
+   "alt_net_weight": -0.0341,
+   "major_share_of_gross": 0.43,
+   "top_long": [
+    [
+     "BTCUSDT",
+     0.04
+    ],
+    [
+     "TRXUSDT",
+     0.049
+    ],
+    [
+     "BNBUSDT",
+     0.051
+    ]
+   ]
+  },
+  "iter8_multiscale": {
+   "days": 974,
+   "major_net_weight": 0.1179,
+   "alt_net_weight": -0.0352,
+   "major_share_of_gross": 0.429,
+   "top_long": [
+    [
+     "BTCUSDT",
+     0.041
+    ],
+    [
+     "TRXUSDT",
+     0.049
+    ],
+    [
+     "BNBUSDT",
+     0.051
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,32 @@
+{
+  "agent": "Opt-04 (Anti-Overfit & Cross-Universe Domain Generalization Optimizer)",
+  "round": 16,
+  "cloud_rule_v4_compliant": true,
+  "live_v17_api_freeze_respected": true,
+  "frozen_files_untouched": [
+    "v17_generalization.py",
+    "v17_trainer_hook.py",
+    "v17_presets_blueprint.py"
+  ],
+  "deliverables_updated_or_created": [
+    "v18_domain_generalization.py",
+    "colab_run_opt04_benchmarks.py",
+    "test_v18_and_r9_tiny.py",
+    "ROUND_16_SUMMARY.md"
+  ],
+  "new_capabilities": {
+    "LossWeightedEMAAveragerV18": "Bounded invariance-weighted late-tail weight averager (`[0.65..1.0]`, bounded weights `[0.35, 1.50]`) that downweights noisy high-invariance-penalty outlier iterates while preserving exact `0.00e+00` FP32 sign-odd equivariance.",
+    "colab_run_opt04_benchmarks_B5": "Direct CLI execution path (`--bench B5` / `--bench all`) for zero-retrain `CausalOODCoinExposureGuard.apply_np` on Colab V16/V17 checkpoints, verified via `--synthetic-smoke` (`b5_calm_identity_err == 0.0`)."
+  },
+  "verification": {
+    "py_compile_all_agent04_py": "PASSED",
+    "forbidden_token_scan": "CLEAN_ZERO_FORBIDDEN_MATCHES",
+    "pytest_tiny_synthetic": {
+      "file": "test_v18_and_r9_tiny.py",
+      "passed": 12,
+      "failed": 0,
+      "duration_sec": 3.26,
+      "tensor_budget": "T<=48, N<=8, B<=8 (zero .npz loads on Mac)"
+    }
+  }
+}

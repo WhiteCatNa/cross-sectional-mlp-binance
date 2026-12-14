@@ -1,0 +1,33 @@
+{
+ "verified_at": "2026-11-15T02:15:00.515304+08:00",
+ "rows": [
+  {
+   "config": "opt_pre24_structural_ema_vhl15",
+   "expected": 2.504,
+   "recomputed": 2.5037,
+   "diff": -0.0003,
+   "points": 5844,
+   "total_return_pct": 42.31,
+   "max_dd_pct": -2.65
+  },
+  {
+   "config": "opt_pre24_structural_multiscale_ema",
+   "expected": 2.547,
+   "recomputed": 2.5468,
+   "diff": -0.0002,
+   "points": 5844,
+   "total_return_pct": 44.1,
+   "max_dd_pct": -2.76
+  },
+  {
+   "config": "baseline_16w",
+   "expected": 1.673,
+   "recomputed": 1.6734,
+   "diff": 0.0004,
+   "points": 5844,
+   "total_return_pct": 26.05,
+   "max_dd_pct": -4.27
+  }
+ ],
+ "passes": true
+}

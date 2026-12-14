@@ -1,0 +1,9 @@
+You are the skeptical reviewer. Read-only, no tools. Reply in Chinese <=350 characters.
+
+Same 16-coin traded universe, 7-day labels. Per-feature rank IC, 35 features:
+- 2024-01..2026-09 (974 days) vs 2026-09..11 (74 days): cross-feature correlation of ICs 0.395; 10 of 35 features flipped sign.
+- Stable: vol_28 -0.123 -> -0.126, beta_28 -0.111 -> -0.116, max_28, vol_7, fund_7d, fund_1d, fund_28d.
+- Flipped hardest: baz_8_24 +0.037 -> -0.114, r_28d -0.041 -> -0.187, dvol_30 +0.064 -> -0.071, amihud_28 -0.099 -> +0.038, oi_to_vol +0.059 -> +0.185.
+- Mean |IC| forward 0.075 > historical 0.047.
+
+Questions: (1) Does this argue for regime shift over model overfit, or neither is identifiable? (2) Is "use only sign-stable features" a defensible pre-registered direction, or does it smuggle in forward-window selection? (3) One sentence to report.

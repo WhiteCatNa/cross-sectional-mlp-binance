@@ -1,0 +1,13 @@
+继续合作。你负责一个很小的实现任务，使用现有文件编辑工具完成，不调用终端/RunCommand，不启动计算、训练、网络数据下载。你不是工作区唯一操作者，不要回滚或修改他人文件。我同时编写run.py，只允许你创建下面两个文件：
+roles/sharpe22_collaboration_20261114/horizon_ic_01/weights.py
+roles/sharpe22_collaboration_20261114/horizon_ic_01/test_weights.py
+先读取同目录已经冻结的protocol.json，不得修改协议；不改任何公共核心模块或正在运行的tft_width32目录。
+
+weights.py API固定如下：
+fit_horizon_weights(paths_by_seed, labels, inference_mask, timestamps, label_end, refit) -> JSON可序列化dict。
+输入形状paths_by_seed=(3,D,N,7), labels=(D,N,7), mask=(D,N), timestamps及label_end=(D,)日期；仅接收被调用方选出的原validation_rows。严格检查所有timestamps、label_end非NaT且严格早于refit，时间唯一且递增；维度、seed=3、horizon=7匹配；拒绝inf（允许NaN作为缺失）。对每seed/day/h，取mask及预测/标签有限交集；>=5币且预测、标签平均秩均非常数才计算Spearman。可用scipy.stats.rankdata(method='average')和numpy。先每seed/h对有效日求均值，若无有效日该值为0；再三个seed等权平均。正部clip到0，正部总和>1e-12则归一，否则1/7等权。返回keys必须包含weights(list7), per_seed_ic(list3x7), mean_ic(list7), valid_day_counts(list3x7), fallback(bool), validation_days(int)。不要看任何预测期收益，不加可调超参数。
+score_paths(paths, weights, inference_mask) -> numpy(D,N)，paths=(D,N,7)；weights7个非负有限且和为1，所有mask内路径7步均须有限否则报错；mask外输出NaN；score=7*加权和。不得接收标签。uniform fallback直接复用原scores由我的runner处理。
+
+test_weights.py：只测上述两个函数，采用本地importlib方式载入同目录weights.py，不依赖项目根import。包含有区分力的反例：label_end晚于refit拒绝（即使signal早于refit）；NaT/维度/非法权重拒绝；一条完美正相关horizon与负相关/常数horizon得到解析可知权重；非正IC退化等权；添加被mask排除的异常币不改变结果；并列平均秩正确；score不让mask外或future标签进入资格。不得运行测试，我来以CPU1线程验证。
+
+请使用文件编辑工具实际保存这两个文件，完成后只报告文件路径、API和未执行的测试。如果编辑工具被拒绝，则返回完整代码让我保存，不要使用危险跳过权限参数。另纠正上轮两点：缺少事前记录不能证明有人故意用后段调参；不采用你临时提出的-4.50%回撤阈值，主目标仍是全周期正常成本Sharpe>=2.2，全部阶段和双倍成本照常披露。

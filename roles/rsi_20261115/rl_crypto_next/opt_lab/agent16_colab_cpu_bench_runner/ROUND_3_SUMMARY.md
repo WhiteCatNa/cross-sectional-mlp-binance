@@ -1,0 +1,7 @@
+# Opt-16 Round 3 Summary — 14/14 Sibling CLI `--help` Audit & Complete `include_data=True` Fixture Closure
+
+- **Status**: `CLI_HELP_14_OF_14_VERIFIED_AND_DATA_FIXTURES_COMPLETE` (`11/11` preflight tests passed in `6.31s`, `CLEAN_IMPORT_CLOSURE_OK`, `ZERO_FORBIDDEN_REFS_OK`).
+- **Round 3 Verification & Improvements**:
+  1. **14/14 Sibling CPU CLI `--help` & Flag Audit**: Verified every extracted sibling CLI command across `agent01`, `agent02`, `agent07` (`u16` & `u44`), `agent08`, `agent09`, `agent10`, `agent12`, `agent13` (newly landed `OPT13_COLAB_B1_HIST_MISSING_OI_AUDIT_U16_U60_1H`), `agent14`, `agent15`, `agent17`, and `agent18` (`u16` & `u60`) — **14/14 returned `help_rc=0` with `0` missing/typo flags**!
+  2. **Complete `include_data=True` Candidate Closure (Strict Firewall)**: Verified all `121` `<= 2026-09-01` `opt_lab/agent{01..18}_*/**/*.npz` (`17.70 MB` total, `0` rejections) + `7` `MANIFEST.json` fixtures are packaged ONLY when `include_data=True` (`include_data=False` keeps strictly `0` `.npz` & `0` `MANIFEST.json`, verified by `test_code_vs_data_tar_plan_isolation`).
+  3. **Full Sibling Output Mirroring**: Remote bootstrap now mirrors all 14 sibling CPU outputs (`colab_*.json*`, `COLAB_BENCH_RESULTS*.json*`, `*COLAB_REPORT*.json*`, `V18_COLAB*.json*`, `LEADERBOARD_ROUND_*.json*`, `agent10_validation_gate/ROUND_7_REPORT.json*`) strictly into `agent16_colab_cpu_bench_runner/colab_outputs/sibling_reports/<agent>/`.
